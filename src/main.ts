@@ -1,6 +1,6 @@
-import { appTitle } from "./app";
+import { mountSnapScreen } from "./shell/snapScreen";
 
 const root = document.querySelector<HTMLDivElement>("#app");
 if (root) {
-  root.textContent = appTitle();
+  mountSnapScreen(root);
 }
