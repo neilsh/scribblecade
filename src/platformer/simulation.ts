@@ -114,6 +114,10 @@ export async function createPlatformerSimulation(
     controller.enableSnapToGround(smallest * STEP_UP_FRACTION);
   }
 
+  // Collision checks only see colliders that have been through a step, so
+  // take one empty step before the first real one.
+  world.step();
+
   const respawnY = level.pageHeight + RESPAWN_DEPTH * PAGE_LONG_EDGE;
   let events: PlatformerEvent[] = [];
   let tick = 0;
@@ -144,7 +148,18 @@ export async function createPlatformerSimulation(
     // Heroes are the only kinematic bodies, so this keeps them from blocking
     // each other.
     controller.computeColliderMovement(hero.collider, wanted, QueryFilterFlags.EXCLUDE_KINEMATIC);
-    const moved = controller.computedMovement();
+    let moved = controller.computedMovement();
+    if (wanted.y > 0 && moved.y < wanted.y * 0.5 && Math.abs(moved.x) < Math.abs(wanted.x) * 0.5) {
+      // Falling while pushing into a wall on the right: Rapier's controller
+      // (0.21) holds the hero still instead of letting it slide down. Fall
+      // straight down instead.
+      controller.computeColliderMovement(
+        hero.collider,
+        { x: 0, y: wanted.y },
+        QueryFilterFlags.EXCLUDE_KINEMATIC,
+      );
+      moved = controller.computedMovement();
+    }
     const grounded = controller.computedGrounded();
     hero.grounded = grounded;
 
@@ -187,6 +202,9 @@ export async function createPlatformerSimulation(
       for (const hero of heroes) moveHero(hero, actions, jumpPressed);
       world.step();
       respawnFallenHeroes();
+      // Move respawned colliders with their bodies now, so the next step's
+      // collision checks start from the right place.
+      world.propagateModifiedBodyPositionsToColliders();
       tick++;
     },
     get tick() {
@@ -252,10 +270,13 @@ function createHero(world: World, box: Box): HeroPiece {
   );
   // A capsule, not a box: Rapier's character controller (0.21) gets stuck
   // on the small steps between cell rectangles with a box, but climbs them
-  // with a capsule. The hero still looks like a rectangle.
+  // with a capsule. The hero still looks like a rectangle. A hero wider than
+  // it is tall gets a capsule lying on its side, so it is as wide as it looks.
   const radius = Math.min(box.width, box.height) / 2;
+  const lying = box.width > box.height;
+  const halfSegment = Math.max(box.width, box.height) / 2 - radius;
   const collider = world.createCollider(
-    ColliderDesc.capsule(box.height / 2 - radius, radius),
+    ColliderDesc.capsule(halfSegment, radius).setRotation(lying ? Math.PI / 2 : 0),
     body,
   );
   return {

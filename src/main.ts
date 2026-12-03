@@ -21,20 +21,30 @@ async function start(root: HTMLElement): Promise<void> {
 
   let last = performance.now();
   const frame = (now: number): void => {
-    const steps = stepper.advance((now - last) / 1000);
-    last = now;
-    for (let i = 0; i < steps; i++) simulation.step(input.actions);
-    simulation.writeTransforms(transforms);
-    renderer.render(transforms);
+    try {
+      const steps = stepper.advance((now - last) / 1000);
+      last = now;
+      for (let i = 0; i < steps; i++) simulation.step(input.next());
+      simulation.writeTransforms(transforms);
+      renderer.render(transforms);
+    } catch (error) {
+      input.dispose();
+      showOops(root, error);
+      return;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
 
+function showOops(root: HTMLElement, error: unknown): void {
+  console.error(error);
+  root.textContent = "Oops! The game stopped. Try reloading the page.";
+}
+
 const root = document.querySelector<HTMLElement>("#app");
 if (root) {
   start(root).catch((error: unknown) => {
-    console.error(error);
-    root.textContent = "Oops! The game could not start. Try reloading the page.";
+    showOops(root, error);
   });
 }

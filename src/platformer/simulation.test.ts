@@ -91,6 +91,26 @@ const STEP_UP = [
   "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
 ].map(pad);
 
+/** Jump while pushing toward `push`, keep pushing, and see where each hero ends. */
+async function jumpIntoWalls(rows: readonly string[], push: Actions): Promise<number[]> {
+  const { sim } = await play(rows, [
+    [10, IDLE],
+    [5, { ...push, jump: true }],
+    [85, push],
+  ]);
+  return [0, 1].map((piece) => sim.heroPosition(piece).y + HERO_HALF_HEIGHT);
+}
+
+// Tall walls with a hero beside each, then heroes at both page edges.
+const WALLED_ROOM = Array.from({ length: 16 }, (_row, y) => {
+  if (y >= 14) return "k".repeat(32);
+  const hero = y >= 11 ? "gg" : "..";
+  return pad(`kk${hero}${".".repeat(8)}${hero}kk`);
+});
+const OPEN_ROOM = ["", "", "", "", "gg", "gg", "gg", "k".repeat(32)].map((row) =>
+  row.startsWith("gg") ? `gg${".".repeat(28)}gg` : pad(row),
+);
+
 describe("platformer simulation", () => {
   it("rests a hero on the floor under it", async () => {
     const { sim } = await play(STEP_UP, [[60, IDLE]]);
@@ -149,13 +169,122 @@ describe("platformer simulation", () => {
     expect(feet).toBeLessThan(24 * 0.125 + 0.05);
   });
 
-  it("only jumps again after jump is let go", async () => {
+  it("jumps again only after jump is let go and pressed again", async () => {
     const { path } = await play(STEP_UP, [
       [20, IDLE],
-      [120, JUMP],
+      [90, JUMP],
+      [10, IDLE],
+      [60, JUMP],
     ]);
-    const lastSecond = path.slice(-60);
-    expect(lastSecond.every((p) => p.y === lastSecond[0]?.y)).toBe(true);
+    const restY = path[19]?.y ?? 0;
+    const peakIn = (from: number, to: number): number =>
+      restY - Math.min(...path.slice(from, to).map((p) => p.y));
+    expect(peakIn(20, 60)).toBeGreaterThan(2); // first press jumps
+    expect(peakIn(80, 110)).toBeLessThan(0.01); // holding does not bounce
+    expect(peakIn(120, 180)).toBeGreaterThan(2); // pressing again jumps
+  });
+
+  it("still jumps just after walking off a ledge", async () => {
+    // Find the tick the hero walks off the platform's edge.
+    const dry = await play(STEP_DOWN, [[60, RIGHT]]);
+    const restY = dry.path[0]?.y ?? 0;
+    const leftGround = dry.path.findIndex((p) => p.y > restY + 0.001);
+    expect(leftGround).toBeGreaterThan(0);
+
+    const { path } = await play(STEP_DOWN, [
+      [leftGround + 3, RIGHT],
+      [1, RIGHT_JUMP],
+      [20, RIGHT],
+    ]);
+    const after = path.slice(leftGround + 3);
+    expect(Math.min(...after.map((p) => p.y))).toBeLessThan(restY - 1);
+  });
+
+  it("jumps on landing when jump was pressed just before", async () => {
+    // Drop from a little height and find the tick the hero lands.
+    const drop = ["..gg", "..gg", "..gg", "", "", "", "", "", "k".repeat(32)].map(pad);
+    const dry = await play(drop, [[60, IDLE]]);
+    const floorY = dry.path.at(-1)?.y ?? 0;
+    const landed = dry.path.findIndex((p) => Math.abs(p.y - floorY) < 0.001);
+    expect(landed).toBeGreaterThan(5);
+
+    const { path } = await play(drop, [
+      [landed - 3, IDLE],
+      [1, JUMP],
+      [40, IDLE],
+    ]);
+    expect(Math.min(...path.slice(landed).map((p) => p.y))).toBeLessThan(floorY - 1);
+  });
+
+  it("falls back down at once after bumping a ceiling", async () => {
+    // A ceiling one cell above the hero's head.
+    const cave = [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "k".repeat(32),
+      "",
+      "..gg",
+      "..gg",
+      "..gg",
+      "k".repeat(32),
+    ].map(pad);
+    const { path } = await play(cave, [
+      [10, IDLE],
+      [1, JUMP],
+      [30, IDLE],
+    ]);
+    const restY = path[9]?.y ?? 0;
+    // Back on the floor well before a full jump would come down (48 ticks).
+    const backDown = path.findIndex((p, i) => i > 11 && Math.abs(p.y - restY) < 0.01);
+    expect(backDown).toBeGreaterThan(10);
+    expect(backDown).toBeLessThan(25);
+  });
+
+  it.each([
+    ["right", RIGHT],
+    ["left", LEFT],
+  ])("slides down terrain walls while pushing %s into them", async (_side, push) => {
+    // Floor top is row 14, y = 7.
+    for (const feet of await jumpIntoWalls(WALLED_ROOM, push)) expect(feet).toBeCloseTo(7, 1);
+  });
+
+  it.each([
+    ["right", RIGHT],
+    ["left", LEFT],
+  ])("slides down the page edges while pushing %s into them", async (_side, push) => {
+    // Floor top is row 7, y = 3.5.
+    for (const feet of await jumpIntoWalls(OPEN_ROOM, push)) expect(feet).toBeCloseTo(3.5, 1);
+  });
+
+  it("respawns clear of a wall beside the start", async () => {
+    // A black post right beside the hero, and nothing below.
+    const post = ["....kk", "..ggkk", "..ggkk", "..ggkk", "....kk", "", "", ""].map(pad);
+    const { sim, events } = await play(post, [[120, RIGHT]]);
+    expect(events.length).toBeGreaterThan(0);
+    // The post starts at x 2; the hero is never pushed into it.
+    expect(sim.heroPosition(0).x + HERO_HALF_WIDTH).toBeLessThanOrEqual(2.001);
+
+    const fresh = await play(post, [[1, RIGHT]]);
+    expect(fresh.sim.heroPosition(0).x + HERO_HALF_WIDTH).toBeLessThanOrEqual(2.001);
+  });
+
+  it("keeps a wide hero as wide as it looks", async () => {
+    // Drawn 4 cells wide and 1 tall: a 0.96 x 0.5 box.
+    const wide = ["", "", "..gggg", "k".repeat(32)].map(pad);
+    const { sim } = await play(wide, [[120, LEFT]]);
+    expect(sim.heroPosition(0).x - HERO_HALF_WIDTH).toBeGreaterThanOrEqual(-0.001);
+    expect(sim.heroPosition(0).x - HERO_HALF_WIDTH).toBeLessThan(0.05);
+  });
+
+  it("lets hero pieces pass through each other", async () => {
+    const two = ["", "", "", "gg....gg", "gg....gg", "gg....gg", "k".repeat(32)].map(pad);
+    const { sim } = await play(two, [[30, RIGHT]]);
+    // Both walk the same distance: the one behind isn't blocked by the other.
+    expect(sim.heroPosition(0).x).toBeCloseTo(0.5 + 30 * (5.6 / 60), 2);
+    expect(sim.heroPosition(1).x).toBeCloseTo(3.5 + 30 * (5.6 / 60), 2);
   });
 
   it("stops at the left and right page edges", async () => {

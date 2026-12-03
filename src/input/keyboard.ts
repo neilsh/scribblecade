@@ -15,8 +15,12 @@ const KEY_ACTIONS: Readonly<Record<string, Action>> = {
 };
 
 export interface KeyboardInput {
-  /** The actions held right now. Updated in place as keys go down and up. */
-  readonly actions: Readonly<Actions>;
+  /**
+   * The actions for the next simulation step: what is held now, plus a jump
+   * if jump was tapped since the last call, so a tap shorter than one step
+   * still jumps. The returned object is reused.
+   */
+  next(): Readonly<Actions>;
   dispose(): void;
 }
 
@@ -26,38 +30,41 @@ type KeyTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 export function createKeyboardInput(target: KeyTarget): KeyboardInput {
   const actions = noActions();
   const held = new Map<string, Action>();
+  let jumpTapped = false;
 
-  const refresh = (): void => {
-    actions.left = false;
-    actions.right = false;
-    actions.jump = false;
-    for (const action of held.values()) actions[action] = true;
-  };
   const onKeyDown = (event: Event): void => {
     const code = keyCode(event);
     const action = code === undefined ? undefined : KEY_ACTIONS[code];
-    if (code === undefined || action === undefined) return;
+    // Leave browser shortcuts such as Ctrl+D alone. On macOS a key pressed
+    // with Cmd never sends keyup, so it would stay held.
+    if (code === undefined || action === undefined || hasModifier(event)) return;
     // Arrows and Space would otherwise scroll the page.
     event.preventDefault();
     held.set(code, action);
-    refresh();
+    if (action === "jump") jumpTapped = true;
   };
   const onKeyUp = (event: Event): void => {
     const code = keyCode(event);
-    if (code === undefined || !held.delete(code)) return;
-    refresh();
+    if (code !== undefined) held.delete(code);
   };
   // Keys released while the page is in the background never send keyup.
   const onBlur = (): void => {
     held.clear();
-    refresh();
+    jumpTapped = false;
   };
 
   target.addEventListener("keydown", onKeyDown);
   target.addEventListener("keyup", onKeyUp);
   target.addEventListener("blur", onBlur);
   return {
-    actions,
+    next() {
+      actions.left = false;
+      actions.right = false;
+      actions.jump = jumpTapped;
+      jumpTapped = false;
+      for (const action of held.values()) actions[action] = true;
+      return actions;
+    },
     dispose() {
       target.removeEventListener("keydown", onKeyDown);
       target.removeEventListener("keyup", onKeyUp);
@@ -69,4 +76,12 @@ export function createKeyboardInput(target: KeyTarget): KeyboardInput {
 /** The physical key of a keyboard event (`KeyboardEvent.code`). */
 function keyCode(event: Event): string | undefined {
   return "code" in event && typeof event.code === "string" ? event.code : undefined;
+}
+
+function hasModifier(event: Event): boolean {
+  return (
+    ("ctrlKey" in event && event.ctrlKey === true) ||
+    ("metaKey" in event && event.metaKey === true) ||
+    ("altKey" in event && event.altKey === true)
+  );
 }
