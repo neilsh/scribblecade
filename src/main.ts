@@ -7,11 +7,17 @@ import { createPlatformerSimulation } from "./platformer/simulation";
 import { STEPS_PER_SECOND } from "./platformer/tuning";
 import { createPixiRenderer } from "./renderer/pixi-renderer";
 import { TRANSFORM_STRIDE } from "./scene/scene";
+import { mountSnapScreen } from "./shell/snapScreen";
 
 /** Most simulation steps to run for one animation frame. */
 const MAX_STEPS_PER_FRAME = 5;
 
-async function start(root: HTMLElement): Promise<void> {
+/**
+ * Plays the hand-made level until photos become levels (#6). Opened with
+ * `#play` on the app's address.
+ */
+async function playHandMadeLevel(root: HTMLElement): Promise<void> {
+  document.body.classList.add("playing");
   const level = compilePlatformer(HAND_MADE_LEVEL);
   const simulation = await createPlatformerSimulation(level);
   const renderer = await createPixiRenderer(root, platformerScene(level));
@@ -43,8 +49,10 @@ function showOops(root: HTMLElement, error: unknown): void {
 }
 
 const root = document.querySelector<HTMLElement>("#app");
-if (root) {
-  start(root).catch((error: unknown) => {
+if (root && location.hash === "#play") {
+  playHandMadeLevel(root).catch((error: unknown) => {
     showOops(root, error);
   });
+} else if (root) {
+  mountSnapScreen(root);
 }

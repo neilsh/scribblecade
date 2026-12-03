@@ -48,7 +48,8 @@ Rules:
   faces, the word "end"). Small gaps in scribbled fills close.
 - Blue and red entities never ride on purple objects.
 - Purple objects fall at level start by default. The editor can switch one to
-  "stay put until touched".
+  "stay put until touched"; the choice is stored in the edits as a property
+  of that entity.
 - Hero pieces do not push each other.
 - When every hero piece is destroyed, the whole level restarts: hero pieces,
   goals and pushables go back to their start. There is no game over. _Open:
@@ -56,20 +57,206 @@ Rules:
 
 ### Later modes
 
-Each mode maps the same five colors to its own roles. Write half-page sanity
-notes for maze and slingshot before building them (step 1b).
+Each mode maps the same five colors to its own roles. These are sanity notes
+from the fixtures, not settled rules; each mode gets its own rules table when
+it is built.
+
+#### Maze (`maze` fixture)
+
+- **View.** Top-down, no gravity. All four page edges are walls, so the
+  platformer's "falls off the bottom" rule does not apply.
+- **Green** is the ball the kid steers: a single green dot here. Steering by
+  drag or on-screen arrows; tilt is a nice extra but needs a permission tap
+  on iPad and iPhone.
+- **Blue** is the finish. Here it is the word "end", so the word must merge
+  into one entity.
+- **Black** is walls, drawn as single thin strokes. A fast ball can pass
+  through a stroke a few cells thick, so the simulation needs continuous
+  collision detection or a speed cap.
+- **Red** is traced beside most black walls, on either side and sometimes
+  both. Read as "touching red sends the ball back to its start", this is a
+  don't-touch-the-walls maze, which looks like the kid's intent. The ball
+  starts a few cells from red, so the platformer's open question about
+  starting on red applies here too.
+- **Purple** is unused here. Candidates: pushable blocks or doors.
+- **Surprises.** A dense black scribble in the bottom right covers a green
+  dot: a crossed-out start. If any green survives the color reading, it
+  becomes a second ball; dense black scribble should win over the color under
+  it, or the kid erases it. Most of the page is one big empty room. The
+  route to "end" stays inside the drawing: right from the ball, up the
+  corridor beside the "F", out past the end of the inner top wall, back left
+  along the top and down into the "end" pocket. Counting the red lining,
+  those corridors are only a little wider than the ball.
+
+#### Slingshot (`slingshot-castle` fixture)
+
+- **View.** Side-on with gravity. The black line along the bottom is the
+  ground.
+- **Green** is the shots: five green faces stacked on the left, launched one
+  at a time. No slingshot is drawn, so the launcher needs a default spot,
+  such as the bottom face's position. The faces nearly touch, so merging must
+  keep them apart. Each face is about a sixth of the page tall, large next to
+  the gaps in the castle.
+- **Blue** is the targets: a lollipop, a sun (or spider) and two faces
+  inside the castle. Win when every target is hit or knocked down. Thin
+  parts (the lollipop stick, the sun's rays) must merge with their target.
+- **Purple** is the castle: pillars and beams drawn as outlines, which should
+  become solid blocks. The page uses two purple markers: a blue-violet dome
+  around the castle and red-violet blocks. The color key must accept both as
+  purple, and the blue-violet is close to blue, so the dome risks reading as
+  a target. One big dynamic arch over everything is also odd; the dome may be
+  better static.
+- **Black** is static: the ground, a winged creature drawn on top of the dome
+  (probably meant as the boss), and one stray stroke inside the dome. As
+  terrain, the creature is a fixed obstacle that shots bounce off.
+- **Red** is dozens of small spark strokes around the creature (fire breath).
+  Its role is open: a hazard that destroys a shot, or an explosive. Proximity
+  merge turns the sparks into a few clouds; the speck rule must not drop them
+  all.
 
 ## World rules
 
 - Left, right and top page edges are walls. A hero piece that falls off the
-  bottom respawns at its start.
+  bottom respawns at its start. A pushable that falls off the bottom is gone
+  until the level restarts.
 - Red outlines: only the ink is deadly, not the area inside.
-- Black marks inside or touching a colored object are decoration on that
-  object. Free-standing black text stays terrain unless erased.
+- Black is always its own entity, never part of another color's entity, and
+  always terrain. That holds for the ground under a hero piece's feet, a
+  black top on a red shape (a safe ledge over a deadly underside), an
+  outline around a colored shape, and black drawn on a colored object (a
+  face, wheels, a lamp shade). Free-standing black text stays terrain
+  unless erased.
+- So black drawn on or inside a hero piece or pushable holds it in place:
+  wheels under a cart hold the cart up, and black eyes on a hero piece pin
+  it. The kid erases black they don't want to be solid.
 - Blue and red stay where drawn: they don't fall or move (for now).
+- Specks a few cells across (dust, pencil dots, stray marker dots) are
+  dropped when the level is built, so no tiny invisible hazard or goal is
+  left behind.
 - Physics scales to the page: jump height and speed are constant relative to
   the page's long edge, whatever the cell count. The hero's collision box is
   clamped to a sensible range; its sprite keeps the drawn look.
+
+## Platformer rules table
+
+What each kind of drawn element becomes under the color and world rules
+above. The walkthroughs below check it against both platformer fixtures.
+
+| Drawn                                  | Becomes                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------- |
+| Black line, shape or text              | Terrain, unless erased.                                                       |
+| Black touching or inside another color | Terrain, separate from that color's entity.                                   |
+| Green figure, after merging            | One hero piece (a capsule in v1).                                             |
+| Several green figures                  | Several hero pieces on the same controls; they don't push each other.         |
+| Blue shape or word                     | A goal. Stays where drawn.                                                    |
+| Red ink, filled or outline             | A hazard. Stays where drawn; only the ink is deadly.                          |
+| Purple shape                           | A pushable. Falls at start, or "stay put until touched" if set in the editor. |
+| Blue or red drawn on purple            | Stays where drawn; the purple moves away under it.                            |
+| Hero piece off the bottom edge         | Respawns at its start.                                                        |
+| Pushable off the bottom edge           | Gone until the level restarts.                                                |
+| Left, right and top page edges         | Walls.                                                                        |
+| Specks a few cells across              | Dropped.                                                                      |
+| Ink past the printed frame             | Cut at the page edge; strokes crossing the frame are kept up to it.           |
+
+Distances below are in the 2048 px fixture photos, where the page is about
+1900 px wide and 1500 px tall (about 3.7 px per cell). The verdicts assume
+the hero's collision box is clamped well below the drawn figures, which are
+about 19% of page height; at full height, red hanging over some ledges gets
+in the way.
+
+### Walkthrough: `platformer-triangles`
+
+A climb. Two stick figures stand on a ground line above a red band; nine
+black-topped red triangles step up and to the right toward a blue raindrop
+at the top; a purple square sits on the triangle at the far right.
+
+| Element                                               | Becomes                              | Plays well?                                                                                                                                                                                                                                  |
+| ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red scribbled band along the bottom, past the frame   | Hazard                               | Yes. A hero piece that falls in is destroyed before it reaches the bottom edge.                                                                                                                                                              |
+| Long black ground line above the red band             | Terrain                              | Yes. The start floor. Its left end sits under the red side of the bottom-left triangle.                                                                                                                                                      |
+| Short black line at the far left                      | Terrain                              | Yes. Unused, harmless.                                                                                                                                                                                                                       |
+| Nine triangles: black top, red sides                  | Terrain ledge on top of a red hazard | Yes, and it is the point of the level. Standing on a ledge is safe; touching a side or a corner is not. The four-sided one's red left side pokes up past its ledge on the side the hero lands from.                                          |
+| Two green stick figures (one with a curl by its head) | Two hero pieces                      | Mostly. The right one's head is 30 to 50 px under a triangle's red side, so jumping before walking left destroys it. The level goes on with one.                                                                                             |
+| Purple square on the right triangle                   | Pushable, resting on the ledge       | Yes, carefully. It is the step up to the top triangle. Its right edge is flush with the ledge end and only about 50 px of ledge is free, so landing hard pushes it off. Without it the level can't be won until a restart (open question 3). |
+| Dark strokes inside the purple square                 | Part of the square, or terrain       | Yes. As purple, nothing changes. As black, they pin the square in place, and it is still a step. As blue, they'd be a stray goal.                                                                                                            |
+| Blue raindrop above the top triangle                  | Goal                                 | Yes. Reached from the top ledge.                                                                                                                                                                                                             |
+| Small specks in the middle of the page                | Dropped                              | Yes.                                                                                                                                                                                                                                         |
+
+Route: ground, bottom-left triangle, the one above it, the four-sided one,
+the one to its right, the purple square's ledge, the top of the square, the
+top triangle, the goal. Each step is up to about 200 px up (about 13% of
+page height) and up to about 190 px across (about 10% of page width).
+Winnable.
+
+### Walkthrough: `platformer-fire-boat`
+
+A green stick figure starts on a short black ledge at the top left, next to
+"3 2 1 GO" in black. Below is a large red shape (the boat) with a black
+outline along its sides and bottom, a tall black line on its left and a
+hooked black line on its right; its red top is bare. On the right are a
+purple cart with black wheels carrying a red fire, and straight below it a
+purple lamp post on a purple dock with a blue raindrop on it. The left part
+of the dock is drawn as coils, maybe a spring.
+
+| Element                                         | Becomes                   | Plays well?                                                                                                                        |
+| ----------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| "3 2 1 GO"                                      | Terrain                   | Yes. Floating blocks above and left of the start ledge; the kid can erase them.                                                    |
+| Green stick figure                              | Hero piece                | Yes.                                                                                                                               |
+| Black ledge under the figure                    | Terrain                   | Yes.                                                                                                                               |
+| Red boat                                        | Hazard                    | Yes. Walking off either end of the start ledge lands on its bare red top; the hero must jump right over it.                        |
+| Black outline, left line and right hook of boat | Terrain                   | Yes. The hook's short arm is the only safe landing between the boat and the dock.                                                  |
+| Red fire on the cart                            | Hazard, stays where drawn | Accepted for v1. If the cart moves, the fire hangs in midair, as "never ride on purple" says.                                      |
+| Purple cart                                     | Pushable, falls at start  | Yes, by luck. It rests on its own black wheels, so it stays up until the hero pushes it off them; then it lands on the lamp below. |
+| Black wheels                                    | Terrain                   | Yes. Four small fixed bumps that hold the cart up.                                                                                 |
+| Purple lamp post and dock (one entity)          | Pushable, falls at start  | Probably. Its ring hangs on the black shade inside it, so the lamp and dock hang there instead of falling off the page.            |
+| Black lamp shade                                | Terrain                   | Yes. It is the hook the lamp hangs from.                                                                                           |
+| Blue raindrop on the dock                       | Goal, stays where drawn   | Yes, while the dock hangs.                                                                                                         |
+
+Verdict: probably winnable, but only because the black wheels and shade hold
+the cart and the lamp up; the kid drew them as fixed structures. Without that
+black, both would fall off the page at the start and leave the fire and the
+goal in midair. The route: jump right from the start ledge past the boat to
+the hook, jump down to the dock, then get over the lamp post to the goal,
+which needs a jump of about 300 px (about 20% of page height), or erase the
+post. See open question 1.
+
+### Measured from these drawings
+
+- **Merge distance.** The tightest gap between separate figures is between
+  the bottom two slingshot faces: about 10 to 20 px, 3 to 5 cells. The two
+  stick figures in `platformer-triangles` are about 70 px (about 20 cells)
+  apart. Merging must join a head to its body but stay under about 3 cells,
+  or some separate figures become one piece.
+- **Jump.** The triangles route needs about 13% of page height up and 10% of
+  page width across. A default jump of about 15% of page height is a good
+  first target; the fire-boat lamp post needs more.
+- **Color reading.** Both photos of each drawing give the same entities by
+  eye. The no-flash fire has small dark flecks inside it; as black they stay
+  terrain inside red, which is harmless. Dark strokes inside a fill should
+  read as the fill's color. The fire-boat purple is the same blue-violet as
+  the slingshot dome, so purple read as blue (a cart or dock turned into
+  goals) is a risk in the platformer too.
+
+### Open questions
+
+1. **Purple drawn as a fixed structure.** Each purple object already has a
+   per-object editor toggle, "falls at start" (the default) or "stay put
+   until touched", stored in the edits as an entity property. Is a third
+   choice, "never moves" (a fixed purple ledge), also needed? In
+   `platformer-fire-boat` the cart and dock stay up only because black holds
+   them; drawn without it, neither existing choice would keep them there.
+2. **What "touched" means.** Does "stay put until touched" wake on a hero
+   piece only, or on any body, such as the cart landing on the lamp?
+3. **Pushables against red and blue.** Do pushables collide with red and
+   blue, or pass through? If red is solid to purple, a purple square on the
+   red band becomes a safe step.
+4. **Hero piece starting on red.** If every hero piece starts touching red,
+   the level restarts forever. Lean: the editor marks the piece and asks the
+   kid to move or erase it, and the capsule is never grown into red ink.
+5. **Restart button.** If a pushable the route needs falls off the page, the
+   only way to restart is to lose every hero piece, and with no red in reach
+   there is no way at all, since falling off the bottom respawns. Lean: a
+   restart button on the play screen.
 
 ## Level format
 
@@ -126,6 +313,7 @@ Layers, each testable on its own:
    Avoid per-frame allocations. **No PixiJS types leak out of the
    renderer**, so a 2.5D renderer can replace it later.
 5. **App shell.** Preact screens: snap, corners, check, edit, play, gallery.
+   Until Preact arrives with the kid flow (step 3), screens are plain DOM.
 
 ### v1 simplifications
 
