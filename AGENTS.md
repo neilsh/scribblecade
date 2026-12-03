@@ -14,7 +14,8 @@ goal, color rules, level format, architecture, and roadmap. Use the words in
 
 - `npm run dev`: local dev server
 - `npm run check`: typecheck, lint, format check, unused-code check, and
-  tests (run before pushing; CI also runs shellcheck, coverage and the build)
+  tests (run before pushing; CI also runs shellcheck, coverage, the build and
+  `scripts/check-site.sh`, then deploys `main` to GitHub Pages)
 - `npm test`: tests only; `npx vitest run <path>` for one file
 - `npm run test:coverage`: tests with a coverage report in `coverage/`
 - `npm run format`: format everything with oxfmt
