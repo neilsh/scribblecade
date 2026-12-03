@@ -66,8 +66,8 @@ notes for maze and slingshot before building them (step 1b).
   object. Free-standing black text stays terrain unless erased.
 - Blue and red stay where drawn: they don't fall or move (for now).
 - Physics scales to the page: jump height and speed are constant relative to
-  page size. The hero's collision box is clamped to a sensible range; its
-  sprite keeps the drawn look.
+  the page's long edge, whatever the cell count. The hero's collision box is
+  clamped to a sensible range; its sprite keeps the drawn look.
 
 ## Level format
 
