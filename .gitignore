@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env*
+!.env.example
+
+# Full-resolution original photos stay on your machine, never in git.
+# See docs/spec.md, "Fixtures".
+fixtures/originals/
