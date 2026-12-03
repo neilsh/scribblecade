@@ -35,6 +35,8 @@
     "typescript/no-unnecessary-type-parameters": "error",
     "typescript/no-unnecessary-template-expression": "error",
     "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/related-getter-setter-pairs": "error",
     "typescript/no-confusing-void-expression": "error",
     "typescript/no-deprecated": "error",
     "typescript/no-mixed-enums": "error",
