@@ -4,6 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Scribblecade</title>
+    <style>
+      /* The play screen fills the window with no scrolling. */
+      html:has(body.playing),
+      body.playing {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #d8d2c4;
+      }
+      body.playing #app {
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+      }
+      body.playing #app canvas {
+        display: block;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

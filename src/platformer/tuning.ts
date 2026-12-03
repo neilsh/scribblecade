@@ -1,0 +1,37 @@
+/**
+ * Platformer feel. Lengths are fractions of the page's long edge and times
+ * are in seconds, so a level plays the same whatever its cell count
+ * (docs/spec.md, World rules).
+ */
+
+/** Simulation steps per second. */
+export const STEPS_PER_SECOND = 60;
+
+/** Length of the page's long edge in physics units (meters for Rapier). */
+export const PAGE_LONG_EDGE = 16;
+
+/** Highest jump, from feet on the ground to feet at the top. */
+export const JUMP_HEIGHT = 0.16;
+/** Time from leaving the ground to the top of a full jump. */
+export const JUMP_RISE_SECONDS = 0.4;
+/** Walking speed, in page long edges per second. */
+export const RUN_SPEED = 0.35;
+/** Fastest fall, in page long edges per second. */
+export const MAX_FALL_SPEED = 1.2;
+
+/** A jump still works this long after walking off a ledge. */
+export const COYOTE_SECONDS = 0.1;
+/** A jump pressed this long before landing still happens on landing. */
+export const JUMP_BUFFER_SECONDS = 0.1;
+
+/** The hero's collision box stays within these sizes; its look does not. */
+export const HERO_MIN_WIDTH = 0.02;
+export const HERO_MAX_WIDTH = 0.06;
+export const HERO_MIN_HEIGHT = 0.03;
+export const HERO_MAX_HEIGHT = 0.09;
+
+/** Steps up to this fraction of the hero's height are climbed by walking. */
+export const STEP_UP_FRACTION = 0.3;
+
+/** How far below the page a hero piece falls before it respawns. */
+export const RESPAWN_DEPTH = 0.1;

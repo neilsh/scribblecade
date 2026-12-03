@@ -134,8 +134,8 @@ it is built.
   dropped when the level is built, so no tiny invisible hazard or goal is
   left behind.
 - Physics scales to the page: jump height and speed are constant relative to
-  page size. The hero's collision box is clamped to a sensible range; its
-  sprite keeps the drawn look.
+  the page's long edge, whatever the cell count. The hero's collision box is
+  clamped to a sensible range; its sprite keeps the drawn look.
 
 ## Platformer rules table
 
@@ -308,15 +308,21 @@ Layers, each testable on its own:
 4. **Presentation.** Renderer, input-to-actions, audio. The renderer gets a
    plain scene description: a per-level setup call (textures, outlines,
    sprites with stable ids), a reused per-frame numeric transform array
-   (id, x, y, angle), and an event list. Avoid per-frame allocations. **No
-   PixiJS types leak out of the renderer**, so a 2.5D renderer can replace it
-   later.
+   (id, x, y, angle), and an event list. The event list isn't wired yet: the
+   simulation emits events, but nothing plays them until sounds arrive.
+   Avoid per-frame allocations. **No PixiJS types leak out of the
+   renderer**, so a 2.5D renderer can replace it later.
 5. **App shell.** Preact screens: snap, corners, check, edit, play, gallery.
    Until Preact arrives with the kid flow (step 3), screens are plain DOM.
 
 ### v1 simplifications
 
 - Each merged green figure is one simple capsule hero.
+  Until the step 1b spike picks a controller, heroes use Rapier's kinematic
+  character controller with a capsule collider sized to the clamped box and
+  drawn as that box. A box collider got stuck on the small steps between
+  cell rectangles. The rounded bottom lets a hero sink a little at ledge
+  edges.
 - Colliders are merged cell rectangles, for terrain and purple objects alike.
   Upgrade to traced outlines only if play feels bad.
 - Corners: auto-guess plus drag. Colors: fixed anchors plus tap-to-teach plus
