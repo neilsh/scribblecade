@@ -61,24 +61,34 @@ export function mountSnapScreen(root: HTMLElement): void {
     const ctx = canvas.getContext("2d");
     const pixels = new ImageData(current.data, current.width, current.height);
     const hint = el("p", { className: "hint" }, hintText);
+    // Set from the 4th tap until the flattened page arrives; taps are frozen meanwhile.
+    let busy = false;
     const undo = button("Undo", () => {
+      if (busy) return;
       taps.pop();
       draw();
     });
 
     function draw(): void {
-      if (!ctx) return;
-      ctx.putImageData(pixels, 0, 0);
-      drawTaps(ctx, taps, Math.max(current.width, current.height));
-      undo.disabled = taps.length === 0;
+      if (ctx) {
+        ctx.putImageData(pixels, 0, 0);
+        drawTaps(ctx, taps, Math.max(current.width, current.height));
+      }
+      undo.disabled = busy || taps.length === 0;
     }
 
-    canvas.addEventListener("pointerdown", (event) => {
-      if (taps.length >= 4) return;
+    // The padded frame around the photo also takes taps, so a corner right at
+    // the photo's edge is easy to hit with a finger.
+    const frame = el("div", { className: "photo-frame" }, [canvas]);
+    frame.addEventListener("pointerdown", (event) => {
+      if (busy || taps.length >= 4 || !event.isPrimary || event.button !== 0) return;
       const box = canvas.getBoundingClientRect();
+      // Content box only: skip the canvas border.
+      const x = event.clientX - box.left - canvas.clientLeft;
+      const y = event.clientY - box.top - canvas.clientTop;
       taps.push({
-        x: ((event.clientX - box.left) * canvas.width) / box.width,
-        y: ((event.clientY - box.top) * canvas.height) / box.height,
+        x: clamp((x * canvas.width) / canvas.clientWidth, 0, canvas.width),
+        y: clamp((y * canvas.height) / canvas.clientHeight, 0, canvas.height),
       });
       draw();
       if (taps.length < 4) return;
@@ -90,6 +100,8 @@ export function mountSnapScreen(root: HTMLElement): void {
         return;
       }
       hint.textContent = "Flattening…";
+      busy = true;
+      draw();
       void flatten(corners);
     });
 
@@ -109,7 +121,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     root.replaceChildren(
       el("div", { className: "snap" }, [
         hint,
-        canvas,
+        frame,
         el("div", { className: "buttons" }, [
           undo,
           button("New photo", () => {
@@ -144,6 +156,10 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   showPick();
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
 
 function drawTaps(ctx: CanvasRenderingContext2D, taps: readonly Point[], longEdge: number): void {

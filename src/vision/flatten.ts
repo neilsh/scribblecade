@@ -35,21 +35,81 @@ export function cornersArea([tl, tr, br, bl]: Corners): number {
 }
 
 /**
- * Size of the flattened page: the average length of opposite sides, shrunk to
- * fit `maxLongEdge`.
+ * Size of the flattened page, shrunk to fit `maxLongEdge`.
+ *
+ * The height is the average of the left and right sides; the width follows
+ * from the page's true shape (see `pageAspect`).
  */
 export function flattenedSize(
   corners: Corners,
+  photo: { readonly width: number; readonly height: number },
   maxLongEdge: number = PHOTO_LONG_EDGE,
 ): { width: number; height: number } {
   const [tl, tr, br, bl] = corners;
-  const width = (distance(tl, tr) + distance(bl, br)) / 2;
   const height = (distance(tl, bl) + distance(tr, br)) / 2;
+  const width = height * pageAspect(corners, photo);
   const scale = Math.min(1, maxLongEdge / Math.max(width, height));
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   };
+}
+
+/** Focal lengths as a share of the photo's long edge: very wide to 5x zoom. */
+const FOCAL_MIN = 0.4;
+const FOCAL_MAX = 4;
+/** A phone's main camera, about 26 mm full-frame equivalent. */
+const FOCAL_TYPICAL = 0.75;
+
+/**
+ * Width over height of the real page, undoing the camera's tilt.
+ *
+ * Averaging opposite sides squashes a page photographed at an angle (about
+ * 13% at 30 degrees). Instead this recovers the camera's focal length from the
+ * corners, assuming square pixels and the optical center at the photo's
+ * center, then measures the page's sides in 3D (Zhang and He, "Whiteboard
+ * scanning and image enhancement", 2007).
+ *
+ * The focal length is clamped to what phone and tablet cameras use. When a
+ * pair of sides is parallel in the photo (the camera tipped straight forward)
+ * the corners can't pin it down, so a typical main-camera focal length stands
+ * in. Tipped forward 40 degrees, that is within about 6% for main cameras
+ * and about 15% for a 2x zoom, against 13% to 30% for averaging sides.
+ */
+export function pageAspect(
+  [tl, tr, br, bl]: Corners,
+  photo: { readonly width: number; readonly height: number },
+): number {
+  const cx = photo.width / 2;
+  const cy = photo.height / 2;
+  const longEdge = Math.max(photo.width, photo.height);
+  // Homogeneous corners relative to the optical center.
+  const m1: Vec3 = [tl.x - cx, tl.y - cy, 1];
+  const m2: Vec3 = [tr.x - cx, tr.y - cy, 1];
+  const m3: Vec3 = [bl.x - cx, bl.y - cy, 1];
+  const m4: Vec3 = [br.x - cx, br.y - cy, 1];
+  const m14 = cross(m1, m4);
+  const k2 = dot(m14, m3) / dot(cross(m2, m4), m3);
+  const k3 = dot(m14, m2) / dot(cross(m3, m4), m2);
+  // Directions of the top and left sides, with z scaled by the focal length.
+  const n2: Vec3 = [k2 * m2[0] - m1[0], k2 * m2[1] - m1[1], k2 - 1];
+  const n3: Vec3 = [k3 * m3[0] - m1[0], k3 * m3[1] - m1[1], k3 - 1];
+  // The two sides are square to each other in 3D, which fixes the focal length,
+  // unless a pair of sides is parallel in the photo (z is then rounding noise).
+  const parallel =
+    Math.abs(n2[2]) * longEdge < 1e-9 * Math.hypot(n2[0], n2[1]) ||
+    Math.abs(n3[2]) * longEdge < 1e-9 * Math.hypot(n3[0], n3[1]);
+  const estimate = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2]);
+  const f2 =
+    !parallel && estimate > 0
+      ? clamp(estimate, (FOCAL_MIN * longEdge) ** 2, (FOCAL_MAX * longEdge) ** 2)
+      : (FOCAL_TYPICAL * longEdge) ** 2;
+  const ratio = Math.sqrt(
+    (n2[0] ** 2 + n2[1] ** 2 + f2 * n2[2] ** 2) / (n3[0] ** 2 + n3[1] ** 2 + f2 * n3[2] ** 2),
+  );
+  // Corners that aren't a real page can give nonsense; fall back to averaging.
+  const naive = (distance(tl, tr) + distance(bl, br)) / (distance(tl, bl) + distance(tr, br));
+  return Number.isFinite(ratio) && ratio > naive / 3 && ratio < naive * 3 ? ratio : naive;
 }
 
 /**
@@ -109,7 +169,7 @@ export function mapPoint(map: SquareToQuad, u: number, v: number): Point {
 export function flattenPage(
   photo: RgbaImage,
   corners: Corners,
-  size: { width: number; height: number } = flattenedSize(corners),
+  size: { width: number; height: number } = flattenedSize(corners, photo),
 ): RgbaImage {
   const { width, height } = size;
   const map = squareToQuad(corners);
@@ -154,6 +214,16 @@ export function flattenPage(
 /** Twice the signed area of triangle abc; positive when a, b, c run clockwise on screen. */
 function turn(a: Point, b: Point, c: Point): number {
   return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+}
+
+type Vec3 = readonly [number, number, number];
+
+function cross(a: Vec3, b: Vec3): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+function dot(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
 function distance(a: Point, b: Point): number {

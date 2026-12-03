@@ -8,6 +8,7 @@ import {
   flattenPage,
   mapPoint,
   orderCorners,
+  pageAspect,
   squareToQuad,
 } from "./flatten";
 import type { Point, RgbaImage } from "./image";
@@ -70,15 +71,129 @@ describe("cornersArea", () => {
   });
 });
 
-describe("flattenedSize", () => {
-  it("averages opposite sides", () => {
-    const trapezoid: Corners = [
-      { x: 10, y: 0 },
-      { x: 90, y: 0 },
-      { x: 100, y: 50 },
-      { x: 0, y: 50 },
+function radians(degrees = 0): number {
+  return (degrees * Math.PI) / 180;
+}
+
+/** Corners of a `width` x `height` page seen by a pinhole camera, rounded to whole pixels like taps. */
+function photograph(options: {
+  width: number;
+  height: number;
+  tiltX?: number;
+  tiltY?: number;
+  roll?: number;
+  shiftX?: number;
+  focal: number;
+  distance: number;
+  photo: { width: number; height: number };
+}): Corners {
+  const { width, height, focal, distance, photo } = options;
+  const [ax, ay, az] = [radians(options.tiltX), radians(options.tiltY), radians(options.roll)];
+  const project = (px: number, py: number): Point => {
+    // Rotate about x, then y, then z, then move in front of the camera.
+    let [x, y, z] = [px, py, 0];
+    [y, z] = [y * Math.cos(ax) - z * Math.sin(ax), y * Math.sin(ax) + z * Math.cos(ax)];
+    [x, z] = [x * Math.cos(ay) + z * Math.sin(ay), -x * Math.sin(ay) + z * Math.cos(ay)];
+    [x, y] = [x * Math.cos(az) - y * Math.sin(az), x * Math.sin(az) + y * Math.cos(az)];
+    x += options.shiftX ?? 0;
+    z += distance;
+    return {
+      x: Math.round((focal * x) / z + photo.width / 2),
+      y: Math.round((focal * y) / z + photo.height / 2),
+    };
+  };
+  return [
+    project(-width / 2, -height / 2),
+    project(width / 2, -height / 2),
+    project(width / 2, height / 2),
+    project(-width / 2, height / 2),
+  ];
+}
+
+describe("pageAspect", () => {
+  const photo = { width: 2048, height: 1536 };
+  const letter = 11 / 8.5;
+
+  // A phone's main camera: focal length about 0.75 of the long edge.
+  it.each([0, 15, 30, 45, 55])("recovers a Letter page tilted %i degrees", (tiltX) => {
+    const corners = photograph({
+      width: 1100,
+      height: 850,
+      tiltX,
+      focal: 1536,
+      distance: 1700,
+      photo,
+    });
+    expect(pageAspect(corners, photo) / letter).toBeCloseTo(1, 2);
+  });
+
+  // Tilting straight forward keeps the top and bottom parallel, which hides
+  // the focal length, so the typical one stands in. Phone and tablet main
+  // cameras sit between about 0.65 and 0.85 of the long edge.
+  it.each([1330, 1740])("stays close when the focal length is %i px", (focal) => {
+    const corners = photograph({
+      width: 1100,
+      height: 850,
+      tiltX: 40,
+      focal,
+      distance: focal * 1.1,
+      photo,
+    });
+    expect(Math.abs(pageAspect(corners, photo) / letter - 1)).toBeLessThan(0.07);
+  });
+
+  it.each([
+    { tiltX: 30, tiltY: 20, roll: 8, shiftX: 150, focal: 1500 },
+    { tiltX: -25, tiltY: -15, roll: -5, shiftX: -100, focal: 1100 },
+    { tiltX: 20, tiltY: 10, roll: 0, shiftX: 0, focal: 4000 },
+  ])("recovers a page tilted both ways (%o)", ({ focal, ...tilt }) => {
+    const corners = photograph({
+      width: 850,
+      height: 1100,
+      ...tilt,
+      focal,
+      distance: focal * 1.3,
+      photo,
+    });
+    expect(pageAspect(corners, photo) / (8.5 / 11)).toBeCloseTo(1, 1.5);
+  });
+
+  it("falls back to averaging sides when the corners are no real page", () => {
+    const kite: Corners = [
+      { x: 500, y: 100 },
+      { x: 1900, y: 700 },
+      { x: 600, y: 800 },
+      { x: 100, y: 700 },
     ];
-    expect(flattenedSize(trapezoid)).toEqual({ width: 90, height: 51 });
+    const ratio = pageAspect(kite, photo);
+    expect(Number.isFinite(ratio)).toBe(true);
+    expect(ratio).toBeGreaterThan(0);
+  });
+});
+
+describe("flattenedSize", () => {
+  it("keeps an upright rectangle's size", () => {
+    const rect: Corners = [
+      { x: 100, y: 100 },
+      { x: 900, y: 100 },
+      { x: 900, y: 700 },
+      { x: 100, y: 700 },
+    ];
+    expect(flattenedSize(rect, { width: 1000, height: 800 })).toEqual({ width: 800, height: 600 });
+  });
+
+  it("gives a tilted page its real shape", () => {
+    const photo = { width: 2048, height: 1536 };
+    const corners = photograph({
+      width: 1100,
+      height: 850,
+      tiltX: 40,
+      focal: 1536,
+      distance: 1700,
+      photo,
+    });
+    const { width, height } = flattenedSize(corners, photo);
+    expect(width / height).toBeCloseTo(11 / 8.5, 2);
   });
 
   it("shrinks to the long edge limit, keeping the shape", () => {
@@ -88,7 +203,10 @@ describe("flattenedSize", () => {
       { x: 4000, y: 3000 },
       { x: 0, y: 3000 },
     ];
-    expect(flattenedSize(big, 2048)).toEqual({ width: 2048, height: 1536 });
+    expect(flattenedSize(big, { width: 4000, height: 3000 }, 2048)).toEqual({
+      width: 2048,
+      height: 1536,
+    });
   });
 });
 

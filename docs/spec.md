@@ -125,6 +125,7 @@ Layers, each testable on its own:
    PixiJS types leak out of the renderer**, so a 2.5D renderer can replace it
    later.
 5. **App shell.** Preact screens: snap, corners, check, edit, play, gallery.
+   Until Preact arrives with the kid flow (step 3), screens are plain DOM.
 
 ### v1 simplifications
 
