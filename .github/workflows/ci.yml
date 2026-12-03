@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  # Cancel superseded runs on PR branches, never on main.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -18,8 +23,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test
-      - run: npm run build
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint (type-aware)
+        run: npm run lint
+      - name: Format
+        run: npm run format:check
+      - name: Unused files, exports and dependencies
+        run: npm run knip
+      - name: Shell scripts
+        run: shellcheck scripts/*.sh
+      - name: Tests with coverage
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build

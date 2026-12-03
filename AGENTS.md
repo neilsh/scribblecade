@@ -13,10 +13,19 @@ goal, color rules, level format, architecture, and roadmap. Use the words in
 ## Commands
 
 - `npm run dev`: local dev server
-- `npm run check`: typecheck, lint, format check, and tests (run before
-  pushing)
+- `npm run check`: typecheck, lint, format check, unused-code check, and
+  tests (run before pushing; CI also runs shellcheck, coverage and the build)
 - `npm test`: tests only; `npx vitest run <path>` for one file
-- `npm run format`: apply Prettier
+- `npm run test:coverage`: tests with a coverage report in `coverage/`
+- `npm run format`: format everything with oxfmt
+- `npm run lint:fix`: apply oxlint's automatic fixes
+
+Tooling: TypeScript 7 (`npm run typecheck` checks browser code in `src/`
+without Node types via `tsconfig.app.json`, and tests plus config with Node
+types via `tsconfig.node.json`), oxlint with
+type-aware rules (`.oxlintrc.json`), oxfmt (`.oxfmtrc.json`), knip for unused
+files, exports and dependencies (`knip.json`), Vitest. A husky pre-commit hook
+formats and lints staged files.
 
 Node 22.12 or newer (see `.nvmrc`).
 
@@ -26,8 +35,8 @@ Node 22.12 or newer (see `.nvmrc`).
   the spec, update the spec in the same pull request.
 - Vision code is pure functions over typed arrays, with no DOM access, so it
   runs in a Web Worker and in Vitest under Node.
-- No PixiJS types outside the renderer module. Game modes emit events and
-  never draw.
+- No PixiJS types outside the renderer module (`src/renderer/`); oxlint
+  blocks PixiJS imports elsewhere. Game modes emit events and never draw.
 - The level map stores key colors, never roles. Game modes assign roles.
 - Simulation is fixed-step and deterministic given its inputs. Test it with
   scripted inputs on small synthetic levels.
@@ -35,8 +44,10 @@ Node 22.12 or newer (see `.nvmrc`).
   touch targets, and friendly fallbacks over error messages.
 - Test photos live in `fixtures/` and are already sanitized. Never commit a
   full-resolution original, a photo with EXIF/GPS data, or printed sheet text.
-- TypeScript is strict, including `noUncheckedIndexedAccess`. Don't loosen
-  compiler or lint settings to make code pass.
+- TypeScript is strict, including `noUncheckedIndexedAccess` and
+  `erasableSyntaxOnly` (no enums, namespaces or parameter properties). Don't
+  loosen compiler or lint settings to make code pass; if a rule is wrong for
+  a line, disable it on that line with a reason.
 
 ## Agent skills
 
