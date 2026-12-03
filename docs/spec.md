@@ -48,8 +48,8 @@ Rules:
 - Purple objects fall at level start by default. The editor can switch one to
   "stay put until touched".
 - Hero pieces do not push each other.
-- When every hero piece is destroyed, the level restarts with all pieces back
-  at their start. There are no lives and no game over.
+- When every hero piece is destroyed, the whole level restarts: hero pieces,
+  goals and pushables go back to their start. There is no game over.
 
 ### Later modes
 
