@@ -393,8 +393,9 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   beside the page on the left and a jump button on the right, never over
   the page. Every finger counts on its own, so holding right and tapping
   jump works, and a finger sliding from one button to the other switches.
-  While playing the page doesn't scroll, zoom or select text. On a small
-  phone the page shrinks to make room for the buttons.
+  While playing the page doesn't scroll, zoom or select text. Held upright,
+  the buttons sit in a row under the page instead; on a small phone held
+  sideways the page shrinks to make room for them.
 - Purple is drawn where it was read but has no role in play yet; pushables
   come in step 2. A black stroke across a purple object (the cart's wheels)
   splits it into separate entities.

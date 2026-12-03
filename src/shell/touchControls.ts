@@ -1,5 +1,5 @@
 import type { ActionInput } from "../input/combine";
-import { createTouchInput } from "../input/touch";
+import { buttonUnder, createTouchInput } from "../input/touch";
 import type { Actions } from "../platformer/actions";
 
 /** Extra room around each button that still counts as pressing it, in CSS pixels. */
@@ -8,29 +8,28 @@ const SLOP = 12;
 /**
  * The on-screen left, right and jump buttons: left and right in `leftPad`
  * for the left thumb, jump in `rightPad` for the right thumb. They show on
- * touch screens (see `watchForTouch`).
+ * touch screens (see `watchForTouch`). They do nothing while `isActive`
+ * says no.
  */
-export function mountTouchControls(leftPad: HTMLElement, rightPad: HTMLElement): ActionInput {
+export function mountTouchControls(
+  leftPad: HTMLElement,
+  rightPad: HTMLElement,
+  isActive: () => boolean,
+): ActionInput {
+  // U+FE0E asks for the plain symbol, not the emoji some phones draw instead.
   const buttons: [keyof Actions, HTMLElement][] = [
-    ["left", padButton("◀", "Left")],
-    ["right", padButton("▶", "Right")],
-    ["jump", padButton("▲", "Jump")],
+    ["left", padButton("\u25C0\uFE0E")],
+    ["right", padButton("\u25B6\uFE0E")],
+    ["jump", padButton("\u25B2\uFE0E")],
   ];
   leftPad.append(...buttons.slice(0, 2).map(([, button]) => button));
   rightPad.append(...buttons.slice(2).map(([, button]) => button));
 
   const input = createTouchInput(window, (x, y) => {
-    for (const [action, button] of buttons) {
-      const box = button.getBoundingClientRect();
-      if (box.width === 0) continue;
-      const inside =
-        x >= box.left - SLOP &&
-        x <= box.right + SLOP &&
-        y >= box.top - SLOP &&
-        y <= box.bottom + SLOP;
-      if (inside) return action;
-    }
-    return undefined;
+    if (!isActive()) return undefined;
+    const boxes = buttons.map(([, button]) => button.getBoundingClientRect());
+    const index = buttonUnder(boxes, x, y, SLOP);
+    return index === undefined ? undefined : buttons[index]?.[0];
   });
   for (const pad of [leftPad, rightPad]) pad.addEventListener("contextmenu", noMenu);
   return {
@@ -69,13 +68,13 @@ function noMenu(event: Event): void {
   event.preventDefault();
 }
 
-function padButton(symbol: string, label: string): HTMLElement {
+function padButton(symbol: string): HTMLElement {
   // A div, not a button: pointer events drive it, and a button would also
-  // take keyboard focus and clicks.
+  // take keyboard focus and clicks. Hidden from screen readers, since the
+  // keyboard does the same things.
   const button = document.createElement("div");
   button.className = "pad-button";
   button.textContent = symbol;
-  button.setAttribute("role", "button");
-  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-hidden", "true");
   return button;
 }

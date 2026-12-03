@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTouchInput } from "./touch";
+import { buttonUnder, createTouchInput } from "./touch";
 
 /** Buttons side by side on one row: left at x 0-99, right 100-199, jump 300-399. */
 function buttonAt(x: number): "left" | "right" | "jump" | undefined {
@@ -71,10 +71,35 @@ describe("createTouchInput", () => {
     expect(input.next().right).toBe(false);
   });
 
-  it("stops scrolling and zooming from presses on buttons only", () => {
+  it("stops the mouse events browsers send after a press, on buttons only", () => {
     const { send } = setUp();
     expect(send("pointerdown", 1, 50).defaultPrevented).toBe(true);
     expect(send("pointerdown", 2, 250).defaultPrevented).toBe(false);
+  });
+
+  it("lets go when the page is hidden", () => {
+    const { target, input, send } = setUp();
+    send("pointerdown", 1, 150);
+    target.dispatchEvent(new Event("visibilitychange"));
+    expect(input.next().right).toBe(false);
+  });
+
+  it("presses a button a finger slides onto from the page", () => {
+    const { input, send } = setUp();
+    send("pointerdown", 1, 250);
+    expect(input.next().right).toBe(false);
+    send("pointermove", 1, 150);
+    expect(input.next().right).toBe(true);
+  });
+
+  it("jumps again when a finger slides off jump and back on", () => {
+    const { input, send } = setUp();
+    send("pointerdown", 1, 350);
+    expect(input.next().jump).toBe(true);
+    send("pointermove", 1, 250);
+    expect(input.next().jump).toBe(false);
+    send("pointermove", 1, 350);
+    expect(input.next().jump).toBe(true);
   });
 
   it("stops listening once disposed", () => {
@@ -82,5 +107,33 @@ describe("createTouchInput", () => {
     input.dispose();
     send("pointerdown", 1, 50);
     expect(input.next().left).toBe(false);
+  });
+});
+
+describe("buttonUnder", () => {
+  // Left at x 0-100, right at x 112-212 (a 12 px gap), and a hidden button.
+  const boxes = [
+    { left: 0, top: 0, right: 100, bottom: 100 },
+    { left: 112, top: 0, right: 212, bottom: 100 },
+    { left: 0, top: 0, right: 0, bottom: 0 },
+  ];
+
+  it("finds the button under a point", () => {
+    expect(buttonUnder(boxes, 50, 50, 12)).toBe(0);
+    expect(buttonUnder(boxes, 150, 50, 12)).toBe(1);
+  });
+
+  it("counts a point just outside a button, up to the slop", () => {
+    expect(buttonUnder(boxes, 50, 110, 12)).toBe(0);
+    expect(buttonUnder(boxes, 50, 113, 12)).toBeUndefined();
+  });
+
+  it("picks the closer button in the gap between two", () => {
+    expect(buttonUnder(boxes, 103, 50, 12)).toBe(0);
+    expect(buttonUnder(boxes, 109, 50, 12)).toBe(1);
+  });
+
+  it("never picks a hidden button", () => {
+    expect(buttonUnder([{ left: 0, top: 0, right: 0, bottom: 0 }], 0, 0, 12)).toBeUndefined();
   });
 });

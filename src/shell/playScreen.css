@@ -3,7 +3,7 @@ body.playing #app .play-layout {
   position: absolute;
   inset: 0;
   display: flex;
-  --button: min(96px, 22vh);
+  --button: min(96px, 22vh, 18vw);
   --gap: 12px;
 }
 
@@ -44,13 +44,39 @@ body.playing #app .pad-button {
   background: rgb(255 255 255 / 80%);
   font-size: calc(var(--button) * 0.45);
   color: #222;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Upright phones and tablets: the page on top, the buttons in a row below it. */
+@media (orientation: portrait) {
+  body.playing.touch #app .play-layout {
+    display: grid;
+    grid-template:
+      "stage stage" minmax(0, 1fr)
+      "left right" auto / 1fr 1fr;
+  }
+
+  body.playing.touch #app .stage {
+    grid-area: stage;
+  }
+
+  body.playing.touch #app .left-pad {
+    grid-area: left;
+    justify-content: flex-start;
+  }
+
+  body.playing.touch #app .right-pad {
+    grid-area: right;
+    justify-content: flex-end;
+  }
 }
 
 body.playing #app .pad-button.pressed {
   background: #ffd84d;
 }
 
-/* No scrolling, zooming, text selection or callouts while playing. */
+/* No scrolling, zooming, text selection or callouts while playing.
+   touch-action is what stops scrolling and zooming on touch screens. */
 body.playing {
   touch-action: none;
   overscroll-behavior: none;

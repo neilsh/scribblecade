@@ -29,7 +29,8 @@ export function createTouchInput(
     const action = buttonAt(event.clientX, event.clientY);
     if (action === "jump" && fingers.get(event.pointerId) !== "jump") jumpTapped = true;
     fingers.set(event.pointerId, action);
-    // No scrolling, zooming or text selection from a press on the controls.
+    // No mouse events or text drag after a press on the controls. (CSS
+    // touch-action stops scrolling and zooming; this can't.)
     if (isNew && action !== undefined) event.preventDefault();
   };
   const onDown = (event: Event): void => {
@@ -41,7 +42,8 @@ export function createTouchInput(
   const onUp = (event: Event): void => {
     if (isPointer(event)) fingers.delete(event.pointerId);
   };
-  // Fingers lifted while the page is in the background never send pointerup.
+  // Fingers lifted while the page is in the background, or another app is
+  // in front, never send pointerup.
   const onBlur = (): void => {
     fingers.clear();
     jumpTapped = false;
@@ -52,6 +54,7 @@ export function createTouchInput(
   target.addEventListener("pointerup", onUp);
   target.addEventListener("pointercancel", onUp);
   target.addEventListener("blur", onBlur);
+  target.addEventListener("visibilitychange", onBlur);
   return {
     next() {
       actions.left = false;
@@ -67,8 +70,43 @@ export function createTouchInput(
       target.removeEventListener("pointerup", onUp);
       target.removeEventListener("pointercancel", onUp);
       target.removeEventListener("blur", onBlur);
+      target.removeEventListener("visibilitychange", onBlur);
     },
   };
+}
+
+/** A button's box in client coordinates. */
+interface ButtonBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * Which of `boxes` a point presses: the nearest one within `slop` pixels,
+ * so a finger in the gap between two buttons picks the closer. Boxes with
+ * no size (hidden buttons) never count.
+ */
+export function buttonUnder(
+  boxes: readonly ButtonBox[],
+  x: number,
+  y: number,
+  slop: number,
+): number | undefined {
+  let best: number | undefined;
+  let bestDistance = slop;
+  boxes.forEach((box, index) => {
+    if (box.right <= box.left || box.bottom <= box.top) return;
+    const dx = Math.max(box.left - x, 0, x - box.right);
+    const dy = Math.max(box.top - y, 0, y - box.bottom);
+    const distance = Math.hypot(dx, dy);
+    if (distance <= bestDistance) {
+      best = index;
+      bestDistance = distance;
+    }
+  });
+  return best;
 }
 
 interface PointerFields {

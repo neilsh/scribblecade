@@ -35,13 +35,11 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
   const layout = el("div", "play-layout");
   layout.append(leftPad, stage, rightPad);
   root.replaceChildren(layout, counter, win);
-  const stopWatching = watchForTouch();
   let stopped = false;
   // A function, so checks after each await see a Back tap made meanwhile.
   const isStopped = (): boolean => stopped;
   let stop = (): void => {
     stopped = true;
-    stopWatching();
   };
   const goBack = (): void => {
     stop();
@@ -61,7 +59,6 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     renderer = await createPixiRenderer(stage, platformerScene(level));
   } catch (error) {
     simulation.free();
-    stopWatching();
     throw error;
   }
   if (isStopped()) {
@@ -69,7 +66,13 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     simulation.free();
     return;
   }
-  const input = combineInputs([createKeyboardInput(window), mountTouchControls(leftPad, rightPad)]);
+  // From here on, `stop` undoes everything below, so nothing set up can leak.
+  const stopWatching = watchForTouch();
+  const input = combineInputs([
+    createKeyboardInput(window),
+    // The buttons do nothing while "You win!" covers them.
+    mountTouchControls(leftPad, rightPad, () => win.hidden === true),
+  ]);
   const sounds = createSounds(window);
   const showGoalsLeft = (): void => {
     counter.hidden = level.goals.length === 0;
