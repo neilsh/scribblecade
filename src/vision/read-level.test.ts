@@ -50,13 +50,14 @@ const FIXTURE_CORNERS: Readonly<Record<string, readonly (readonly [number, numbe
  * and the short line at the far left; the nine red triangle sides plus the
  * red band; two stick figures; one raindrop; one purple square. In
  * `platformer-fire-boat`: "3 2 1 GO" as four black pieces (3, 2, "1." and
- * "GO"), the start ledge, the boat's outline with its left line, the hook,
+ * "GO"), the start ledge, the boat's outline, its tall left line (they meet
+ * only under red ink), the hook,
  * four wheels and the lamp shade; the boat and the fire; one stick figure;
  * one raindrop; the cart and the lamp with its dock.
  */
 const EXPECTED: Readonly<Record<string, Readonly<Record<KeyColor, number>>>> = {
   "platformer-triangles": { black: 11, green: 2, blue: 1, red: 10, purple: 1 },
-  "platformer-fire-boat": { black: 11, green: 1, blue: 1, red: 2, purple: 2 },
+  "platformer-fire-boat": { black: 12, green: 1, blue: 1, red: 2, purple: 2 },
 };
 
 function readFixture(name: string): LevelMap {

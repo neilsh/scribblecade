@@ -142,12 +142,14 @@ it is built.
   - A colored fleck touching only black is the camera's fringe on a black
     stroke and is dropped. So tiny colored marks drawn on a black line
     vanish.
-  - A black fleck wholly inside one colored shape, with no paper around it,
-    is a dark stroke of that shape's marker (the dense scribble in a
-    figure's head) and joins the shape. Black that touches paper anywhere,
-    or is bigger, stays terrain as above.
+  - Black flecks never change: black is always terrain.
 
   _Proposed with step 1a; open for Neil to confirm._
+
+- Details belong in the shape's own color, as on Pixicade: a face drawn on
+  a green hero in green stays part of the hero, while black eyes are
+  terrain that pins it (Neil, 2026-12-03). Dense, dark scribble in a
+  marker's color still reads as that color (see Color reading in v1).
 
 - Physics scales to the page: jump height and speed are constant relative to
   the page's long edge, whatever the cell count. The hero's collision box is
@@ -345,7 +347,9 @@ What `src/vision/` does today, from the flattened page to the level map:
    paper to its anchor passes closest to it, and counts as ink when it is
    at least halfway along that line. So the soft edge of a stroke, or a
    light marker, keeps its hue instead of snapping to whichever anchor its
-   washed-out shade is nearest. A cell takes the color most of its ink
+   washed-out shade is nearest. Past its anchor, each key color's line
+   bends halfway on toward black, so heavy scribble in dark green still
+   reads green; anything darker reads black. A cell takes the color most of its ink
    pixels have, when at least 30% of its pixels are ink.
 3. **Clean up.** Remove the printed frame: when thin black runs (6 cells or
    fewer, starting within 2% of the long edge) hug at least 3 edges along

@@ -105,19 +105,12 @@ describe("absorbFlecks", () => {
     expect(rows(absorbFlecks(map))).toEqual(["........", "kkkk..bb", "......bb"]);
   });
 
-  it("turns a black fleck wholly inside a fill into the fill's color", () => {
+  it("keeps black details on a colored shape: black is always terrain", () => {
     const map = page(14, (grid) => {
       head(grid);
       set(grid, 6, 6, "k");
       set(grid, 7, 6, "k");
-    });
-    expect(rows(absorbFlecks(map))[6]).toBe("..gggggggggg..");
-  });
-
-  it("keeps black that touches paper, like an eye on the face's edge, and the ledge", () => {
-    const map = page(14, (grid) => {
-      head(grid);
-      set(grid, 2, 6, "k");
+      set(grid, 2, 8, "k");
     });
     expect(absorbFlecks(map)).toEqual(map);
   });

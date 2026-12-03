@@ -42,6 +42,11 @@ const MIN_INK = 0.5;
  * of that line's length, and still count as that color.
  */
 const MAX_OFF_LINE = 0.45;
+/**
+ * How far a marker's dense scribble darkens its color toward black, as a
+ * share of the way from the anchor to black. Darker than this is black.
+ */
+const DARKEST = 0.5;
 /** A cell takes an ink color when at least this share of its pixels are ink. */
 const MIN_INK_SHARE = 0.3;
 
@@ -121,6 +126,7 @@ function pixelRanges(cells: number, pixels: number): Uint32Array {
 
 interface Ink {
   readonly code: number;
+  readonly anchor: Shade;
   /** From paper to the anchor. */
   readonly dr: number;
   readonly dg: number;
@@ -135,6 +141,7 @@ function ink(color: KeyColor, [r, g, b]: Shade): Ink {
   const db = b - PAPER[2];
   return {
     code: keyColorCode(color),
+    anchor: [r, g, b],
     dr,
     dg,
     db,
@@ -142,10 +149,36 @@ function ink(color: KeyColor, [r, g, b]: Shade): Ink {
   };
 }
 
+/** Squared distance from a pixel (relative to paper) to the paper-to-anchor line. */
+function offLine(pr: number, pg: number, pb: number, along: number, line: Ink): number {
+  const or = pr - along * line.dr;
+  const og = pg - along * line.dg;
+  const ob = pb - along * line.db;
+  return or * or + og * og + ob * ob;
+}
+
 /**
- * The key color code of one pixel, or `EMPTY_CELL` for paper. The pixel
- * takes the key color whose line from paper passes closest to it, then
- * counts as ink only if it is far enough along that line.
+ * Squared distance from a pixel to the line from an anchor down to black,
+ * where a marker's heavy, dense scribble lies: dark green is still green.
+ */
+function offDarkLine(r: number, g: number, b: number, line: Ink): number {
+  const [ar, ag, ab] = line.anchor;
+  const darkLength2 = Math.max(1, ar * ar + ag * ag + ab * ab);
+  const t = Math.min(
+    DARKEST,
+    Math.max(0, ((ar - r) * ar + (ag - g) * ag + (ab - b) * ab) / darkLength2),
+  );
+  const or = r - ar * (1 - t);
+  const og = g - ag * (1 - t);
+  const ob = b - ab * (1 - t);
+  return or * or + og * og + ob * ob;
+}
+
+/**
+ * The key color code of one pixel, or `EMPTY_CELL` for paper. Each key
+ * color is a path from paper through its anchor on to black. The pixel
+ * takes the key color whose path passes closest to it, then counts as ink
+ * only if it is at least `MIN_INK` of the way from paper to the anchor.
  */
 function classifyPixel(r: number, g: number, b: number, inks: readonly Ink[]): number {
   const pr = r - PAPER[0];
@@ -158,10 +191,7 @@ function classifyPixel(r: number, g: number, b: number, inks: readonly Ink[]): n
     // How far along the line from paper to this anchor, 0 to 1 and beyond.
     const along = (pr * line.dr + pg * line.dg + pb * line.db) / line.length2;
     if (along <= 0) continue;
-    const or = pr - along * line.dr;
-    const og = pg - along * line.dg;
-    const ob = pb - along * line.db;
-    const off = or * or + og * og + ob * ob;
+    const off = along <= 1 ? offLine(pr, pg, pb, along, line) : offDarkLine(r, g, b, line);
     if (off < bestOff) {
       best = line;
       bestAlong = along;

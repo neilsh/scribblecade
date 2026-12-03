@@ -149,9 +149,8 @@ export function clearFringes(map: LevelMap): LevelMap {
  *   black aside, such as a purple fleck on the edge of a green figure's arm.
  * - A colored fleck touching only black is the lens's fringe on a black
  *   stroke and is cleared. Nothing turns black.
- * - A black fleck wholly inside one colored shape is a dark stroke of that
- *   shape's marker, such as the dense scribble in a figure's head, and takes
- *   its color. Black anywhere else stays its own terrain.
+ * - Black never changes: details drawn in black are terrain, so kids draw
+ *   details in the shape's own color, as on Pixicade.
  */
 export function absorbFlecks(map: LevelMap): LevelMap {
   const { width, height } = map;
@@ -159,6 +158,7 @@ export function absorbFlecks(map: LevelMap): LevelMap {
   const black = keyColorCode("black");
   const touching = new Uint32Array(KEY_COLORS.length + 1);
   for (const color of KEY_COLORS) {
+    if (color === "black") continue;
     const code = keyColorCode(color);
     for (const { cells: members } of findEntities(map, color, 0)) {
       if (members.length >= FLECK_CELLS) continue;
@@ -177,10 +177,7 @@ export function absorbFlecks(map: LevelMap): LevelMap {
         (other) => other !== EMPTY_CELL && other !== black && (touching[other] ?? 0) > 0,
       );
       let recolor: number | undefined;
-      if (code === black) {
-        const enclosed = touching[EMPTY_CELL] === 0 && colors.length === 1;
-        if (enclosed) recolor = colors[0];
-      } else if (colors.length > 0) {
+      if (colors.length > 0) {
         recolor = colors.reduce((best, other) =>
           (touching[other] ?? 0) > (touching[best] ?? 0) ? other : best,
         );

@@ -60,6 +60,18 @@ describe("readColors", () => {
     expect(readColors(image, DEFAULT_COLOR_KEY, 1).cells[0]).toBe(keyColorCode("green"));
   });
 
+  it("reads dense, dark scribble as the marker's color, and near-black as black", () => {
+    const image = paint(200, 100, [
+      // Dark green, as in a stick figure's heavily scribbled head.
+      { x: 0, y: 0, w: 100, h: 100, shade: [12, 84, 36] },
+      { x: 100, y: 0, w: 100, h: 100, shade: [25, 30, 22] },
+    ]);
+    expect([...readColors(image, DEFAULT_COLOR_KEY, 2).cells]).toEqual([
+      keyColorCode("green"),
+      keyColorCode("black"),
+    ]);
+  });
+
   it("reads faint marks, pencil and odd colors as paper", () => {
     const image = paint(300, 100, [
       { x: 0, y: 0, w: 100, h: 100, shade: mix(DEFAULT_COLOR_KEY.black, 0.3) },
