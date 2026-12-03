@@ -1,5 +1,6 @@
 import type { Actions } from "../platformer/actions";
 import { noActions } from "../platformer/actions";
+import type { ActionInput } from "./combine";
 
 type Action = keyof Actions;
 
@@ -14,20 +15,10 @@ const KEY_ACTIONS: Readonly<Record<string, Action>> = {
   Space: "jump",
 };
 
-export interface KeyboardInput {
-  /**
-   * The actions for the next simulation step: what is held now, plus a jump
-   * if jump was tapped since the last call, so a tap shorter than one step
-   * still jumps. The returned object is reused.
-   */
-  next(): Readonly<Actions>;
-  dispose(): void;
-}
-
 type KeyTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
 /** Listens for game keys on `target`, usually `window`. */
-export function createKeyboardInput(target: KeyTarget): KeyboardInput {
+export function createKeyboardInput(target: KeyTarget): ActionInput {
   const actions = noActions();
   const held = new Map<string, Action>();
   let jumpTapped = false;

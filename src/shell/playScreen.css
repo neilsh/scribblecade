@@ -1,6 +1,62 @@
-body.playing #app .stage {
+/* Buttons beside the page, never over it: left pad, page, right pad. */
+body.playing #app .play-layout {
   position: absolute;
   inset: 0;
+  display: flex;
+  --button: min(96px, 22vh);
+  --gap: 12px;
+}
+
+body.playing #app .stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+body.playing #app .pad {
+  display: none;
+}
+
+body.playing.touch #app .pad {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
+  padding: var(--gap);
+  padding-bottom: max(var(--gap), env(safe-area-inset-bottom));
+}
+
+body.playing.touch #app .left-pad {
+  padding-left: max(var(--gap), env(safe-area-inset-left));
+}
+
+body.playing.touch #app .right-pad {
+  padding-right: max(var(--gap), env(safe-area-inset-right));
+}
+
+body.playing #app .pad-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--button);
+  height: var(--button);
+  border: 3px solid #222;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 80%);
+  font-size: calc(var(--button) * 0.45);
+  color: #222;
+}
+
+body.playing #app .pad-button.pressed {
+  background: #ffd84d;
+}
+
+/* No scrolling, zooming, text selection or callouts while playing. */
+body.playing {
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #app .back-button {

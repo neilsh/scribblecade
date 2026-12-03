@@ -388,6 +388,13 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - Until the check and edit steps arrive, tapping the fourth corner goes
   straight to play, and Back returns to the corners. With no green on the
   page, the app shows the page and asks for a green hero instead.
+- Controls: arrow keys, WASD and Space, plus on touch screens (a finger
+  as the main pointer, or from the first touch) big left and right buttons
+  beside the page on the left and a jump button on the right, never over
+  the page. Every finger counts on its own, so holding right and tapping
+  jump works, and a finger sliding from one button to the other switches.
+  While playing the page doesn't scroll, zoom or select text. On a small
+  phone the page shrinks to make room for the buttons.
 - Purple is drawn where it was read but has no role in play yet; pushables
   come in step 2. A black stroke across a purple object (the cart's wheels)
   splits it into separate entities.

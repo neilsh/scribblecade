@@ -32,6 +32,12 @@ export async function createPixiRenderer(host: HTMLElement, scene: SceneSetup): 
     autoStart: false,
   });
   host.append(app.canvas);
+  // `resizeTo` only follows the window; the host also changes size when the
+  // touch buttons appear beside it.
+  const resized = new ResizeObserver(() => {
+    app.resize();
+  });
+  resized.observe(host);
 
   const page = new Container();
   app.stage.addChild(page);
@@ -74,6 +80,7 @@ export async function createPixiRenderer(host: HTMLElement, scene: SceneSetup): 
       if (sprite) sprite.visible = visible;
     },
     destroy() {
+      resized.disconnect();
       app.destroy(true, { children: true });
     },
   };

@@ -1,5 +1,6 @@
 import { cueFor } from "../audio/cues";
 import { createSounds } from "../audio/sounds";
+import { combineInputs } from "../input/combine";
 import { createKeyboardInput } from "../input/keyboard";
 import type { LevelMap } from "../level/level-map";
 import { createFixedStepper } from "../loop/fixed-step";
@@ -12,28 +13,35 @@ import { createPixiRenderer } from "../renderer/pixi-renderer";
 import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
+import { mountTouchControls, watchForTouch } from "./touchControls";
 
 /** Most simulation steps to run for one animation frame. */
 const MAX_STEPS_PER_FRAME = 5;
 
 /**
- * Plays a level map in the platformer, filling `root`, with a goal counter
- * and a "You win!" message. With `onBack`, a Back button stops the game and
- * calls it.
+ * Plays a level map in the platformer, filling `root`, with a goal counter,
+ * a "You win!" message, and on touch screens left, right and jump buttons
+ * beside the page. With `onBack`, a Back button stops the game and calls it.
  */
 export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () => void) {
   document.body.classList.add("playing");
   const stage = el("div", "stage");
+  const leftPad = el("div", "pad left-pad");
+  const rightPad = el("div", "pad right-pad");
   const counter = el("div", "goal-counter");
   counter.setAttribute("aria-label", "Goals left");
   const win = el("div", "win");
   win.hidden = true;
-  root.replaceChildren(stage, counter, win);
+  const layout = el("div", "play-layout");
+  layout.append(leftPad, stage, rightPad);
+  root.replaceChildren(layout, counter, win);
+  const stopWatching = watchForTouch();
   let stopped = false;
   // A function, so checks after each await see a Back tap made meanwhile.
   const isStopped = (): boolean => stopped;
   let stop = (): void => {
     stopped = true;
+    stopWatching();
   };
   const goBack = (): void => {
     stop();
@@ -53,6 +61,7 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     renderer = await createPixiRenderer(stage, platformerScene(level));
   } catch (error) {
     simulation.free();
+    stopWatching();
     throw error;
   }
   if (isStopped()) {
@@ -60,7 +69,7 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     simulation.free();
     return;
   }
-  const input = createKeyboardInput(window);
+  const input = combineInputs([createKeyboardInput(window), mountTouchControls(leftPad, rightPad)]);
   const sounds = createSounds(window);
   const showGoalsLeft = (): void => {
     counter.hidden = level.goals.length === 0;
@@ -106,6 +115,7 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
   let frameRequest = 0;
   stop = () => {
     stopped = true;
+    stopWatching();
     cancelAnimationFrame(frameRequest);
     input.dispose();
     sounds.dispose();
