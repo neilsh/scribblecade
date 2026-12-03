@@ -29,7 +29,7 @@ Requires Node 22.12 or newer.
 ```sh
 npm install
 npm run dev      # local dev server
-npm run check    # typecheck, lint, format check, tests
+npm run check    # typecheck, lint, format, unused code, tests
 npm run build    # production build in dist/
 ```
 
