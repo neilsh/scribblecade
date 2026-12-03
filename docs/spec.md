@@ -48,9 +48,8 @@ Rules:
 - Purple objects fall at level start by default. The editor can switch one to
   "stay put until touched".
 - Hero pieces do not push each other.
-- When every hero piece is destroyed, a life is lost. _Open: whether that
-  restarts the level with all pieces, and whether lives run out. The earlier
-  rule was "respawn at start, no game over"._
+- When every hero piece is destroyed, the level restarts with all pieces back
+  at their start. There are no lives and no game over.
 
 ### Later modes
 
@@ -59,19 +58,18 @@ notes for maze and slingshot before building them (step 1b).
 
 ## World rules
 
-Settled:
-
+- Left, right and top page edges are walls. A hero piece that falls off the
+  bottom respawns at its start.
+- Red outlines: only the ink is deadly, not the area inside.
+- Black marks inside or touching a colored object are decoration on that
+  object. Free-standing black text stays terrain unless erased.
 - Physics scales to the page: jump height and speed are constant relative to
   page size. The hero's collision box is clamped to a sensible range; its
   sprite keeps the drawn look.
 
-Defaults, pending Neil's confirmation:
+Still a default, pending Neil's confirmation:
 
-- Left, right and top page edges are walls. Falling off the bottom respawns.
-- Red outlines: only the ink is deadly, not the area inside.
 - Blue and red stay where drawn (they don't fall or move).
-- Black marks inside or touching a colored object are decoration on that
-  object. Free-standing black text stays terrain unless erased.
 
 ## Level format
 
