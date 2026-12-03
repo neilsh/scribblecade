@@ -26,6 +26,18 @@ const NOTES: Readonly<Record<Cue, readonly Note[]>> = {
 };
 
 const VOLUME = 0.15;
+/** Seconds for a note to fade in, so it starts without a click. */
+const FADE_IN = 0.005;
+/**
+ * The same cue again within this many seconds is skipped, so a burst of
+ * events makes one sound, not a loud buzz.
+ */
+const REPEAT_GAP = 0.15;
+/**
+ * Events that count as a tap or key press for starting audio. On iPhone and
+ * iPad a touch's pointerdown doesn't count; its pointerup and touchend do.
+ */
+const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
 
 interface Sounds {
   play(cue: Cue): void;
@@ -41,21 +53,28 @@ export function createSounds(
   target: Pick<EventTarget, "addEventListener" | "removeEventListener">,
 ) {
   let context: AudioContext | undefined;
+  const lastPlayed = new Map<Cue, number>();
   const unlock = (): void => {
     try {
       context ??= new AudioContext();
-      void context.resume();
+      if (context.state === "suspended") {
+        context.resume().catch((error: unknown) => {
+          console.warn("No sound yet:", error);
+        });
+      }
     } catch (error) {
       console.warn("No sound:", error);
     }
   };
-  target.addEventListener("pointerdown", unlock);
-  target.addEventListener("keydown", unlock);
+  for (const type of UNLOCK_EVENTS) target.addEventListener(type, unlock);
 
   const sounds: Sounds = {
     play(cue) {
       if (context?.state !== "running") return;
       const now = context.currentTime;
+      const last = lastPlayed.get(cue);
+      if (last !== undefined && now - last < REPEAT_GAP) return;
+      lastPlayed.set(cue, now);
       for (const note of NOTES[cue]) {
         const oscillator = new OscillatorNode(context, { type: note.wave, frequency: note.from });
         const gain = new GainNode(context, { gain: 0 });
@@ -63,7 +82,8 @@ export function createSounds(
         const end = start + note.length;
         oscillator.frequency.setValueAtTime(note.from, start);
         oscillator.frequency.exponentialRampToValueAtTime(note.to, end);
-        gain.gain.setValueAtTime(VOLUME, start);
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(VOLUME, start + FADE_IN);
         gain.gain.exponentialRampToValueAtTime(0.001, end);
         oscillator.connect(gain).connect(context.destination);
         oscillator.start(start);
@@ -71,8 +91,7 @@ export function createSounds(
       }
     },
     dispose() {
-      target.removeEventListener("pointerdown", unlock);
-      target.removeEventListener("keydown", unlock);
+      for (const type of UNLOCK_EVENTS) target.removeEventListener(type, unlock);
       void context?.close();
     },
   };

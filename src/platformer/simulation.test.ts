@@ -496,6 +496,28 @@ describe("platformer goals and hazards", () => {
     expect(sim.heroAlive(0)).toBe(true);
     expect(sim.heroPosition(0)).toEqual(start);
     expect(sim.goalsLeft).toBe(2);
+    // The level plays again from the start: the goal can be collected again.
+    const again = runUntil(sim, LEFT, 60, (step) => step.some((e) => e.type === "collected"));
+    expect(again).toContainEqual({ type: "collected", goal: 0, left: 1 });
+  });
+
+  it("doesn't restart forever when red is drawn on the hero", async () => {
+    // A red mark on the hero and a red floor patch under it would destroy
+    // it at the start, every time. A red post further on is still deadly.
+    const rows = [
+      "",
+      "",
+      "",
+      "..ggg........r",
+      "..grg........r",
+      "..ggg........r",
+      ".rrrrr",
+      "k".repeat(32),
+    ].map(pad);
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
+    expect(runUntil(sim, IDLE, 60)).toEqual([]);
+    const walked = runUntil(sim, RIGHT, 120, (step) => step.length > 0);
+    expect(walked).toEqual([{ type: "destroyed", piece: 0 }, { type: "restarted" }]);
   });
 
   it("is safe inside a red outline: only the ink is deadly", async () => {

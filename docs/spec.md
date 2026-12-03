@@ -278,6 +278,8 @@ post. See open question 1.
 4. **Hero piece starting on red.** If every hero piece starts touching red,
    the level restarts forever. Lean: the editor marks the piece and asks the
    kid to move or erase it, and the capsule is never grown into red ink.
+   Until the editor exists, a red entity that touches a hero piece where it
+   starts is drawn but harmless (see v1 simplifications).
 5. **Restart button.** If a pushable the route needs falls off the page, the
    only way to restart is to lose every hero piece, and with no red in reach
    there is no way at all, since falling off the bottom respawns. Lean: a
@@ -334,7 +336,7 @@ Layers, each testable on its own:
 4. **Presentation.** Renderer, input-to-actions, audio. The renderer gets a
    plain scene description: a per-level setup call (textures, outlines,
    sprites with stable ids), a reused per-frame numeric transform array
-   (id, x, y, angle), and an event list. The play screen turns the
+   (id, x, y, angle), and calls to show or hide a sprite. The play screen turns the
    simulation's events into sounds (synthesized with Web Audio, so there
    are no sound files), hidden sprites, the goal counter and the win
    message.
@@ -389,6 +391,11 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - Purple is drawn where it was read but has no role in play yet; pushables
   come in step 2. A black stroke across a purple object (the cart's wheels)
   splits it into separate entities.
+- A red entity within 2 cells of a hero piece's start box (a red mark on
+  the hero, or a red floor under it) is drawn but not deadly, so the level
+  can't restart forever. The editor will mark it for the kid instead.
+- The same sound plays at most once in 0.15 s, and the last goal plays only
+  the win sound.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 

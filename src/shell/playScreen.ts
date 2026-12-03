@@ -75,12 +75,13 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
   win.append(
     el("p", "win-title", "You win!"),
     button("Play again", "big-button", playAgain),
-    ...(onBack ? [button("New photo", "big-button", goBack)] : []),
+    ...(onBack ? [button("Back", "big-button", goBack)] : []),
   );
   showGoalsLeft();
-  const handle = (event: PlatformerEvent): void => {
+  /** `winning`: the step also won, so the win sound plays instead of collect. */
+  const handle = (event: PlatformerEvent, winning: boolean): void => {
     const cue = cueFor(event);
-    if (cue) sounds.play(cue);
+    if (cue && !(winning && cue === "collect")) sounds.play(cue);
     switch (event.type) {
       case "collected":
         renderer.setVisible(goalSpriteId(level, event.goal), false);
@@ -119,7 +120,8 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
       last = now;
       for (let i = 0; i < steps; i++) {
         simulation.step(input.next());
-        for (const event of simulation.events) handle(event);
+        const winning = simulation.events.some((event) => event.type === "won");
+        for (const event of simulation.events) handle(event, winning);
       }
       simulation.writeTransforms(transforms);
       renderer.render(transforms);

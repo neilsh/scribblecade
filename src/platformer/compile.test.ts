@@ -72,6 +72,20 @@ describe("compilePlatformer", () => {
     expect(inked.otherInk).toEqual([{ color: "purple", box: { x: 0, y: 2, width: 4, height: 1 } }]);
   });
 
+  it("leaves red that touches a hero piece's start harmless but drawn", () => {
+    // A red mark drawn on the hero, and a red post well away from it.
+    const marked = compilePlatformer(
+      levelMapFromRows([
+        "ggg.........r...",
+        "grg.........r...",
+        "ggg.............",
+        "kkkkkkkkkkkkkkkk",
+      ]),
+    );
+    expect(marked.hazards).toEqual([{ x: 12, y: 0, width: 1, height: 2 }]);
+    expect(marked.otherInk).toEqual([{ color: "red", box: { x: 1, y: 1, width: 1, height: 1 } }]);
+  });
+
   it("makes one goal per blue entity", () => {
     const twoGoals = compilePlatformer(levelMapFromRows(["b...b" + ".".repeat(11)]));
     expect(twoGoals.goals).toHaveLength(2);
