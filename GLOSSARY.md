@@ -1,0 +1,109 @@
+# Scribblecade
+
+Turns a photo of a kid's marker drawing into a playable game level, entirely
+in the browser.
+
+## Paper and photo
+
+**Drawing**:
+What the kid made on paper with markers.
+_Avoid_: Sketch, artwork
+
+**Photo**:
+A picture of a **Drawing** taken or chosen in the browser.
+_Avoid_: Image, scan
+
+**Page**:
+The rectangle of paper the level comes from: the printed **Frame** when
+present, else the paper edge.
+_Avoid_: Sheet (except for printed activity sheets)
+
+**Frame**:
+The thin printed black rectangle on activity sheets. It is not part of the
+level.
+_Avoid_: Border
+
+**Corners**:
+The four points that locate the **Page** in a **Photo**. Always draggable.
+
+## Colors
+
+**Key color**:
+One of the five marker colors the app reads: black, green, blue, red, purple.
+_Avoid_: Label, class
+
+**Color key**:
+The customizable table of **Key colors** and their reference shades.
+_Avoid_: Palette
+
+**Anchor**:
+The reference shade for one **Key color**, adapted to each **Photo**.
+
+**Teach tap**:
+A tap on a **Photo** that moves one **Anchor** to the tapped shade.
+_Avoid_: Calibration
+
+## Levels
+
+**Level**:
+Everything needed to play one **Drawing**: the **Level map**, its **Entities**,
+and the kid's **Edits**, plus the source **Photo** and **Corners**.
+_Avoid_: Map (alone), stage
+
+**Level map**:
+A grid of **Cells** over the flattened **Page**, each holding a **Key color**
+or empty.
+_Avoid_: Label map, bitmap
+
+**Cell**:
+One square of a **Level map**.
+_Avoid_: Pixel, tile
+
+**Entity**:
+A group of same-**Key color** **Cells** that acts as one object, after nearby
+pieces merge.
+_Avoid_: Blob, sprite, component
+
+**Edit**:
+A kid's correction stored as a sparse **Cell** override or a property on an
+**Entity**, kept separate from what the vision pipeline read.
+_Avoid_: Patch
+
+**Fixture**:
+A sanitized sample **Photo** committed for tests.
+_Avoid_: Sample (in code)
+
+**Holdout**:
+A **Photo** used only to measure the vision pipeline, never to tune it.
+
+## Play
+
+**Game mode**:
+A way to play a **Level** (platformer, maze, slingshot, pinball) that assigns
+a role to each **Key color**.
+_Avoid_: Game type, genre
+
+**Hero piece**:
+In the platformer, one green **Entity** moved by the player's controls.
+_Avoid_: Player, avatar, character
+
+**Terrain**:
+In the platformer, black **Entities**: static walls and floors.
+_Avoid_: Fixture (means a test photo), platform
+
+**Goal**:
+In the platformer, a blue **Entity**. Collect all to win.
+_Avoid_: Coin, objective
+
+**Hazard**:
+In the platformer, red ink that destroys a **Hero piece** on contact.
+_Avoid_: Enemy, lava
+
+**Pushable**:
+In the platformer, a purple **Entity** with physics that a **Hero piece** can
+push.
+_Avoid_: Box, crate
+
+**Detailed mode**:
+A switch that reveals settings, the **Color key**, and deleting.
+_Avoid_: Grown-up mode, admin mode, technical mode
