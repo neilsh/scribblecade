@@ -9,10 +9,6 @@
     "suspicious": "error",
     "perf": "error"
   },
-  "env": {
-    "browser": true,
-    "es2024": true
-  },
   "ignorePatterns": ["dist/**", "coverage/**", ".claude/skills/**"],
   "rules": {
     // Type-aware rules, roughly typescript-eslint's strictTypeChecked set.
@@ -28,7 +24,6 @@
     "typescript/no-unsafe-call": "error",
     "typescript/no-unsafe-member-access": "error",
     "typescript/no-unsafe-return": "error",
-    "typescript/no-unsafe-enum-comparison": "error",
     "typescript/no-unnecessary-condition": "error",
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-unnecessary-type-arguments": "error",
@@ -39,7 +34,6 @@
     "typescript/related-getter-setter-pairs": "error",
     "typescript/no-confusing-void-expression": "error",
     "typescript/no-deprecated": "error",
-    "typescript/no-mixed-enums": "error",
     "typescript/restrict-plus-operands": "error",
     "typescript/restrict-template-expressions": "error",
     "typescript/switch-exhaustiveness-check": "error",
@@ -59,8 +53,6 @@
     "typescript/no-extraneous-class": "error",
     "typescript/no-invalid-void-type": "error",
     "typescript/no-dynamic-delete": "error",
-    "typescript/no-namespace": "error",
-    "typescript/prefer-literal-enum-member": "error",
     "typescript/unified-signatures": "error",
 
     "eslint/eqeqeq": "error",
@@ -86,12 +78,7 @@
       "rules": { "eslint/no-restricted-imports": "off" }
     },
     {
-      "files": ["**/*.test.ts"],
-      "env": { "vitest": true }
-    },
-    {
       "files": ["*.config.ts", "scripts/**"],
-      "env": { "node": true },
       "rules": { "eslint/no-console": "off" }
     }
   ]

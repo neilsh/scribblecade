@@ -20,7 +20,9 @@ goal, color rules, level format, architecture, and roadmap. Use the words in
 - `npm run format`: format everything with oxfmt
 - `npm run lint:fix`: apply oxlint's automatic fixes
 
-Tooling: TypeScript 7 (`tsc --noEmit` for type errors), oxlint with
+Tooling: TypeScript 7 (`npm run typecheck` checks browser code in `src/`
+without Node types via `tsconfig.app.json`, and tests plus config with Node
+types via `tsconfig.node.json`), oxlint with
 type-aware rules (`.oxlintrc.json`), oxfmt (`.oxfmtrc.json`), knip for unused
 files, exports and dependencies (`knip.json`), Vitest. A husky pre-commit hook
 formats and lints staged files.
@@ -43,8 +45,9 @@ Node 22.12 or newer (see `.nvmrc`).
 - Test photos live in `fixtures/` and are already sanitized. Never commit a
   full-resolution original, a photo with EXIF/GPS data, or printed sheet text.
 - TypeScript is strict, including `noUncheckedIndexedAccess` and
-  `erasableSyntaxOnly` (no enums or namespaces). Don't loosen compiler or lint
-  settings to make code pass; if a rule is wrong for a line, disable it on
+  `erasableSyntaxOnly` (no enums, namespaces or parameter properties). Don't
+  loosen compiler or lint settings to make code pass; if a rule is wrong for
+  a line, disable it on
   that line with a reason.
 
 ## Agent skills
