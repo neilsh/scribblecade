@@ -44,11 +44,7 @@ Rules:
 
 - Same-color pieces close together merge into one entity (stick figures,
   faces, the word "end"). Small gaps in scribbled fills close.
-- Black marks inside or touching a colored object are decoration on that
-  object. Free-standing black text stays terrain unless erased.
-- Red outlines: only the ink is deadly, not the area inside.
-- Blue and red are separate entities that stay where drawn. They never ride
-  on purple objects.
+- Blue and red entities never ride on purple objects.
 - Purple objects fall at level start by default. The editor can switch one to
   "stay put until touched".
 - Hero pieces do not push each other.
@@ -61,12 +57,21 @@ Rules:
 Each mode maps the same five colors to its own roles. Write half-page sanity
 notes for maze and slingshot before building them (step 1b).
 
-## World rules (defaults, pending Neil's confirmation)
+## World rules
 
-- Left, right and top page edges are walls. Falling off the bottom respawns.
+Settled:
+
 - Physics scales to the page: jump height and speed are constant relative to
   page size. The hero's collision box is clamped to a sensible range; its
   sprite keeps the drawn look.
+
+Defaults, pending Neil's confirmation:
+
+- Left, right and top page edges are walls. Falling off the bottom respawns.
+- Red outlines: only the ink is deadly, not the area inside.
+- Blue and red stay where drawn (they don't fall or move).
+- Black marks inside or touching a colored object are decoration on that
+  object. Free-standing black text stays terrain unless erased.
 
 ## Level format
 
@@ -87,8 +92,8 @@ No automatic reprocessing. Changing a saved level's corners restarts its check
 step and warns that paint edits will be lost.
 
 Storage: IndexedDB with persistent storage requested, plus file export and
-import. Sharing is deferred; earlier size measurements for link sharing are
-kept in the planning notes.
+import. Sharing is deferred; see
+[ADR 0005](adr/0005-levels-stay-on-the-device.md).
 
 ## Architecture
 
@@ -107,7 +112,8 @@ Layers, each testable on its own:
    Each phase is a pure function over typed arrays, so it runs in a Worker and
    in Vitest under Node. Implementations (hand-written TypeScript, OpenCV.js,
    Rust/wasm) can be swapped behind the phase interface. Color reading uses
-   five anchored key colors adapted per photo; tap-to-teach moves an anchor.
+   five anchored key colors; tap-to-teach moves an anchor. v1 uses fixed
+   anchors; adapting them to each photo comes later.
    Frame removal must not cut drawings that cross the frame.
 
 2. **Mode compiler.** Turns a level into a game mode's world.
@@ -166,7 +172,7 @@ a fresh photo.
 - Platformer rules table, hand-walked on both platformer fixtures.
 - Half-page sanity notes for maze and slingshot.
 
-**Done when:** the controller is chosen, and the rules table and mode notes
+**Done when (proposed, not in the original plan):** the controller is chosen, and the rules table and mode notes
 are in this spec.
 
 ### Step 2. Real vision pipeline and real platformer, interleaved

@@ -37,7 +37,8 @@ The customizable table of **Key colors** and their reference shades.
 _Avoid_: Palette
 
 **Anchor**:
-The reference shade for one **Key color**, adapted to each **Photo**.
+The reference shade for one **Key color**. **Teach taps** move it; later
+versions also adapt it to each **Photo**.
 
 **Teach tap**:
 A tap on a **Photo** that moves one **Anchor** to the tapped shade.
@@ -47,7 +48,8 @@ _Avoid_: Calibration
 
 **Level**:
 Everything needed to play one **Drawing**: the **Level map**, its **Entities**,
-and the kid's **Edits**, plus the source **Photo** and **Corners**.
+and the kid's **Edits**, plus the source **Photo**, **Corners** and **Teach
+taps**.
 _Avoid_: Map (alone), stage
 
 **Level map**:
