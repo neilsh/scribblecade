@@ -15,7 +15,9 @@ play it.
   color. Settings, the color key, and deleting sit behind a **Detailed mode**
   switch.
 - **Where:** fully in the browser on phones, tablets, and desktops. No
-  accounts, uploads, analytics, or servers. Hosted on GitHub Pages.
+  accounts, uploads, analytics, or servers. Hosted on GitHub Pages at
+  <https://neilsh.github.io/scribblecade/>: every push to `main` deploys
+  there once CI passes, so asset paths must stay relative.
 - **Paper:** plain white paper and printed sheets with a thin black frame
   both work. Use the frame when present, else the paper edge. Corners are
   always draggable.
@@ -150,7 +152,7 @@ Layers, each testable on its own:
 
 ### Step 1a. Playable slice on the kids' tablet
 
-- Repo with CI.
+- Repo with CI, deployed to GitHub Pages from `main`.
 - Capture: file input with camera capture, EXIF orientation, downscale before
   processing.
 - Tap four corners, simple color thresholds, crude eraser and paint brush.
