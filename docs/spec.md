@@ -278,8 +278,8 @@ post. See open question 1.
 4. **Hero piece starting on red.** If every hero piece starts touching red,
    the level restarts forever. Lean: the editor marks the piece and asks the
    kid to move or erase it, and the capsule is never grown into red ink.
-   Until the editor exists, a red entity that touches a hero piece where it
-   starts is drawn but harmless (see v1 simplifications).
+   Until the editor marks it, a red entity that touches a hero piece where
+   it starts is drawn but harmless (see v1 simplifications).
 5. **Restart button.** If a pushable the route needs falls off the page, the
    only way to restart is to lose every hero piece, and with no red in reach
    there is no way at all, since falling off the bottom respawns. Lean: a
@@ -385,9 +385,18 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   Upgrade to traced outlines only if play feels bad.
 - Corners: auto-guess plus drag. Colors: fixed anchors plus tap-to-teach plus
   a paint brush. Clever detection comes later, measured on holdout photos.
-- Until the check and edit steps arrive, tapping the fourth corner goes
-  straight to play, and Back returns to the corners. With no green on the
-  page, the app shows the page and asks for a green hero instead.
+- Until the check step arrives, tapping the fourth corner goes straight to
+  the edit step. Back from play returns to the edit step with the edits
+  kept; Fix corners there reads the page again and drops them. With no
+  green on the page, the edit step asks the kid to paint a green hero, and
+  Play waits until there is one.
+- The v1 editor shows the read colors over the faded page, with a paint
+  brush for each key color, an eraser, a thin and a thick brush (sized in
+  screen pixels, so they feel the same on any screen, but never more than
+  1% or 3% of the page's width) and Undo, one stroke
+  at a time. One finger paints at a time. Fix corners asks first when there
+  is painting to lose. The entity tool and per-object toggles come in
+  step 2.
 - Controls: arrow keys, WASD and Space, plus on touch screens (a finger
   as the main pointer, or from the first touch) big left and right buttons
   beside the page on the left and a jump button on the right, never over

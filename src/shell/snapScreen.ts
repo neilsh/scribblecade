@@ -1,7 +1,8 @@
-import { findEntities } from "../level/entities";
 import type { LevelMap } from "../level/level-map";
 import { cornersArea, type Corners, orderCorners } from "../vision/flatten";
 import type { Point, RgbaImage } from "../vision/image";
+import { button, el } from "./dom";
+import { createEditSession, type EditSession, showEditScreen } from "./editScreen";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
@@ -12,8 +13,8 @@ import { VisionClient } from "./visionClient";
 const MIN_PAGE_SHARE = 0.05;
 
 /**
- * The snap and corners steps: take or pick a photo, tap the four page
- * corners, then play the drawing.
+ * The snap, corners and edit steps: take or pick a photo, tap the four page
+ * corners, fix any misread colors, then play the drawing.
  */
 export function mountSnapScreen(root: HTMLElement): void {
   const vision = new VisionClient();
@@ -119,8 +120,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         return;
       }
       if (shown !== view) return;
-      if (findEntities(result.map, "green").length === 0) showNoHero(result.page);
-      else play(result.map);
+      showEdit(createEditSession(result.page, result.map));
     }
 
     root.replaceChildren(
@@ -138,42 +138,33 @@ export function mountSnapScreen(root: HTMLElement): void {
     draw();
   }
 
-  function play(map: LevelMap): void {
+  function showEdit(session: EditSession): void {
+    view++;
+    showEditScreen(root, session, {
+      onPlay: (map) => {
+        play(map, session);
+      },
+      onBack: backToCorners,
+    });
+  }
+
+  /** Plays the fixed map; Back returns to the edit step with the edits kept. */
+  function play(map: LevelMap, session: EditSession): void {
     const shown = ++view;
-    playLevel(root, map, backToCorners).catch((error: unknown) => {
+    const back = (): void => {
+      showEdit(session);
+    };
+    playLevel(root, map, back).catch((error: unknown) => {
       // Back was tapped before the game failed to start: stay where we are.
-      if (shown === view) showOops(root, error, backToCorners);
+      if (shown === view) showOops(root, error, back);
       else console.error(error);
     });
   }
 
-  /** Back from play: the corners again, to fix them or pick a new photo. */
+  /** The corners again, to fix them or pick a new photo. */
   function backToCorners(): void {
     if (photo) showCorners(photo);
     else showPick();
-  }
-
-  /** The flattened page, when no green hero could be found on it. */
-  function showNoHero(page: RgbaImage): void {
-    view++;
-    const canvas = el("canvas", { className: "photo" });
-    canvas.width = page.width;
-    canvas.height = page.height;
-    canvas.getContext("2d")?.putImageData(new ImageData(page.data, page.width, page.height), 0, 0);
-    root.replaceChildren(
-      el("div", { className: "snap" }, [
-        el("p", { className: "hint" }, "I can't find a green hero. Draw one in green!"),
-        canvas,
-        el("div", { className: "buttons" }, [
-          button("Fix corners", () => {
-            if (photo) showCorners(photo);
-          }),
-          button("New photo", () => {
-            showPick();
-          }),
-        ]),
-      ]),
-    );
   }
 
   showPick();
@@ -224,20 +215,4 @@ function fileButton(
     onFile(input);
   });
   return el("label", { className: "big-button" }, [label, input]);
-}
-
-function button(label: string, onClick: () => void): HTMLButtonElement {
-  const b = el("button", { type: "button", className: "big-button" }, label);
-  b.addEventListener("click", onClick);
-  return b;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> = {},
-  children: string | readonly (Node | string)[] = [],
-): HTMLElementTagNameMap[K] {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...(typeof children === "string" ? [children] : children));
-  return node;
 }

@@ -1,19 +1,10 @@
 import { Application, Container, Graphics } from "pixi.js";
-import type { KeyColor } from "../level/level-map";
+import { INK_COLORS as INK } from "../scene/palette";
 import type { Renderer, SceneSetup } from "../scene/scene";
 import { TRANSFORM_STRIDE } from "../scene/scene";
 
 const PAPER = 0xfffdf7;
 const TABLE = 0xd8d2c4;
-
-/** Marker colors, until sprites use the photo's own pixels. */
-const INK: Readonly<Record<KeyColor, number>> = {
-  black: 0x26231f,
-  green: 0x2f9e4a,
-  blue: 0x2f6fd6,
-  red: 0xd93d3d,
-  purple: 0x8b4fc6,
-};
 
 /**
  * Draws a scene with PixiJS into `host`, fitting the whole page on screen
