@@ -55,14 +55,39 @@ describe("compilePlatformer", () => {
     expect((second?.x ?? 0) + (second?.width ?? 0) / 2).toBeCloseTo(12);
   });
 
-  it("keeps blue, red and purple ink to draw", () => {
+  it("makes goals of blue entities and hazards of red ink", () => {
     const inked = compilePlatformer(
-      levelMapFromRows(["bb.r" + ".".repeat(12), "pppp" + ".".repeat(12)]),
+      levelMapFromRows(["bb.r" + ".".repeat(12), "b..r" + ".".repeat(12), "pppp" + ".".repeat(12)]),
     );
-    expect(inked.otherInk).toEqual([
-      { color: "blue", box: { x: 0, y: 0, width: 2, height: 1 } },
-      { color: "red", box: { x: 3, y: 0, width: 1, height: 1 } },
-      { color: "purple", box: { x: 0, y: 1, width: 4, height: 1 } },
+    expect(inked.goals).toEqual([
+      {
+        bounds: { x: 0, y: 0, width: 2, height: 2 },
+        boxes: [
+          { x: 0, y: 0, width: 2, height: 1 },
+          { x: 0, y: 1, width: 1, height: 1 },
+        ],
+      },
     ]);
+    expect(inked.hazards).toEqual([{ x: 3, y: 0, width: 1, height: 2 }]);
+    expect(inked.otherInk).toEqual([{ color: "purple", box: { x: 0, y: 2, width: 4, height: 1 } }]);
+  });
+
+  it("leaves red that touches a hero piece's start harmless but drawn", () => {
+    // A red mark drawn on the hero, and a red post well away from it.
+    const marked = compilePlatformer(
+      levelMapFromRows([
+        "ggg.........r...",
+        "grg.........r...",
+        "ggg.............",
+        "kkkkkkkkkkkkkkkk",
+      ]),
+    );
+    expect(marked.hazards).toEqual([{ x: 12, y: 0, width: 1, height: 2 }]);
+    expect(marked.otherInk).toEqual([{ color: "red", box: { x: 1, y: 1, width: 1, height: 1 } }]);
+  });
+
+  it("makes one goal per blue entity", () => {
+    const twoGoals = compilePlatformer(levelMapFromRows(["b...b" + ".".repeat(11)]));
+    expect(twoGoals.goals).toHaveLength(2);
   });
 });

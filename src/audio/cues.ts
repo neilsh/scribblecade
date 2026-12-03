@@ -1,0 +1,17 @@
+import type { PlatformerEvent } from "../platformer/simulation";
+
+/** The game's sounds. */
+export type Cue = "collect" | "destroyed" | "win";
+
+const CUES: Readonly<Record<PlatformerEvent["type"], Cue | undefined>> = {
+  collected: "collect",
+  destroyed: "destroyed",
+  won: "win",
+  respawned: undefined,
+  restarted: undefined,
+};
+
+/** The sound for a platformer event, if it has one. */
+export function cueFor(event: PlatformerEvent): Cue | undefined {
+  return CUES[event.type];
+}

@@ -23,7 +23,17 @@ import {
 } from "./tuning";
 
 /** Something that happened during a step, for sounds and effects. */
-export type PlatformerEvent = { readonly type: "respawned"; readonly piece: number };
+export type PlatformerEvent =
+  /** A hero piece fell off the bottom and is back at its start. */
+  | { readonly type: "respawned"; readonly piece: number }
+  /** A hero piece touched a goal; `left` goals remain. */
+  | { readonly type: "collected"; readonly goal: number; readonly left: number }
+  /** A hero piece touched red ink and is gone. */
+  | { readonly type: "destroyed"; readonly piece: number }
+  /** Every hero piece was gone, so the whole level started over. */
+  | { readonly type: "restarted" }
+  /** The last goal was collected. Nothing moves after this. */
+  | { readonly type: "won" };
 
 /** Where a hero piece is: the center of its collision box, in world units. */
 export interface HeroPosition {
@@ -44,7 +54,18 @@ export interface PlatformerSimulation {
   /** What happened during the last step. Replaced on every step. */
   readonly events: readonly PlatformerEvent[];
   heroPosition(piece: number): HeroPosition;
+  /** Whether a hero piece is still in play, not destroyed. */
+  heroAlive(piece: number): boolean;
   readonly heroCount: number;
+  /** Goals not collected yet. */
+  readonly goalsLeft: number;
+  /** Whether every goal has been collected. */
+  readonly won: boolean;
+  /**
+   * Puts hero pieces and goals back to the start, as when every hero piece
+   * is destroyed. The tick count carries on.
+   */
+  restart(): void;
   /**
    * Writes one (id, x, y, angle) entry per hero piece into `out`, with the
    * piece's index as its id. `out` needs room for
@@ -79,6 +100,8 @@ interface HeroPiece {
   /** Where the hero starts. */
   readonly start: HeroPosition;
   readonly halfHeight: number;
+  /** False once it touched red ink, until the level restarts. */
+  alive: boolean;
   /** Vertical speed, positive downwards. */
   fallSpeed: number;
   /** Whether the hero ended the last tick standing on something. */
@@ -102,6 +125,20 @@ export async function createPlatformerSimulation(
 
   for (const box of level.terrain) addStaticBox(world, box);
   addPageEdgeWalls(world, level);
+  // Goals and hazards are sensors: heroes pass into them, and a query after
+  // each step finds what they touch.
+  const touchables = new Map<number, Touchable>();
+  level.goals.forEach((goal, index) => {
+    for (const box of goal.boxes) {
+      touchables.set(addSensorBox(world, box).handle, { kind: "goal", index });
+    }
+  });
+  for (const box of level.hazards) {
+    touchables.set(addSensorBox(world, box).handle, { kind: "hazard", index: 0 });
+  }
+  const collected = level.goals.map(() => false);
+  let goalsLeft = collected.length;
+  let won = false;
 
   const controller = world.createCharacterController(CONTACT_GAP);
   controller.setUp({ x: 0, y: -1 });
@@ -145,19 +182,13 @@ export async function createPlatformerSimulation(
       x: direction * RUN_SPEED * PAGE_LONG_EDGE * DT,
       y: hero.fallSpeed * DT,
     };
-    // Heroes are the only kinematic bodies, so this keeps them from blocking
-    // each other.
-    controller.computeColliderMovement(hero.collider, wanted, QueryFilterFlags.EXCLUDE_KINEMATIC);
+    controller.computeColliderMovement(hero.collider, wanted, MOVE_FILTER);
     let moved = controller.computedMovement();
     if (wanted.y > 0 && moved.y < wanted.y * 0.5 && Math.abs(moved.x) < Math.abs(wanted.x) * 0.5) {
       // Falling while pushing into a wall on the right: Rapier's controller
       // (0.21) holds the hero still instead of letting it slide down. Fall
       // straight down instead.
-      controller.computeColliderMovement(
-        hero.collider,
-        { x: 0, y: wanted.y },
-        QueryFilterFlags.EXCLUDE_KINEMATIC,
-      );
+      controller.computeColliderMovement(hero.collider, { x: 0, y: wanted.y }, MOVE_FILTER);
       moved = controller.computedMovement();
     }
     const grounded = controller.computedGrounded();
@@ -178,14 +209,63 @@ export async function createPlatformerSimulation(
 
   const respawnFallenHeroes = (): void => {
     heroes.forEach((hero, piece) => {
-      if (hero.body.translation().y - hero.halfHeight < respawnY) return;
-      hero.body.setTranslation(hero.start, true);
-      hero.fallSpeed = 0;
-      hero.grounded = false;
-      hero.coyoteTicks = 0;
-      hero.bufferedJumpTicks = 0;
+      if (!hero.alive || hero.body.translation().y - hero.halfHeight < respawnY) return;
+      putBack(hero);
       events.push({ type: "respawned", piece });
     });
+  };
+
+  const restart = (): void => {
+    for (const hero of heroes) {
+      hero.alive = true;
+      hero.collider.setEnabled(true);
+      putBack(hero);
+    }
+    collected.fill(false);
+    goalsLeft = collected.length;
+    won = false;
+    world.propagateModifiedBodyPositionsToColliders();
+  };
+
+  /** Collects touched goals and destroys heroes touching red ink. */
+  const touchThings = (): void => {
+    heroes.forEach((hero, piece) => {
+      if (!hero.alive) return;
+      // An object, as the query's callback sets it.
+      const touched = { red: false };
+      const goals = new Set<number>();
+      world.intersectionsWithShape(
+        hero.collider.translation(),
+        hero.collider.rotation(),
+        hero.collider.shape,
+        (other) => {
+          const thing = touchables.get(other.handle);
+          if (thing?.kind === "hazard") touched.red = true;
+          else if (thing?.kind === "goal") goals.add(thing.index);
+          return true;
+        },
+        QueryFilterFlags.EXCLUDE_SOLIDS,
+      );
+      // Goals in index order, so events don't depend on the query's order.
+      for (let goal = 0; goal < collected.length; goal++) {
+        if (!goals.has(goal) || collected[goal] === true) continue;
+        collected[goal] = true;
+        goalsLeft--;
+        events.push({ type: "collected", goal, left: goalsLeft });
+      }
+      if (touched.red) {
+        hero.alive = false;
+        hero.collider.setEnabled(false);
+        events.push({ type: "destroyed", piece });
+      }
+    });
+    if (goalsLeft === 0 && collected.length > 0) {
+      won = true;
+      events.push({ type: "won" });
+    } else if (heroes.length > 0 && heroes.every((hero) => !hero.alive)) {
+      restart();
+      events.push({ type: "restarted" });
+    }
   };
 
   const heroAt = (piece: number): HeroPiece => {
@@ -197,15 +277,17 @@ export async function createPlatformerSimulation(
   return {
     step(actions) {
       events = [];
+      tick++;
+      if (won) return;
       const jumpPressed = actions.jump && !jumpWasHeld;
       jumpWasHeld = actions.jump;
-      for (const hero of heroes) moveHero(hero, actions, jumpPressed);
+      for (const hero of heroes) if (hero.alive) moveHero(hero, actions, jumpPressed);
       world.step();
       respawnFallenHeroes();
       // Move respawned colliders with their bodies now, so the next step's
       // collision checks start from the right place.
       world.propagateModifiedBodyPositionsToColliders();
-      tick++;
+      touchThings();
     },
     get tick() {
       return tick;
@@ -218,6 +300,16 @@ export async function createPlatformerSimulation(
       const { x, y } = heroAt(piece).body.translation();
       return { x, y };
     },
+    heroAlive(piece) {
+      return heroAt(piece).alive;
+    },
+    get goalsLeft() {
+      return goalsLeft;
+    },
+    get won() {
+      return won;
+    },
+    restart,
     writeTransforms(out) {
       heroes.forEach((hero, piece) => {
         const at = hero.body.translation();
@@ -232,6 +324,36 @@ export async function createPlatformerSimulation(
       world.free();
     },
   };
+}
+
+/** Something a hero piece can touch: a goal (by index) or red ink. */
+interface Touchable {
+  readonly kind: "goal" | "hazard";
+  readonly index: number;
+}
+
+/**
+ * Hero movement ignores other heroes (the only kinematic bodies, so hero
+ * pieces don't push each other) and sensors (goals and red ink).
+ */
+const MOVE_FILTER: QueryFilterFlags =
+  QueryFilterFlags.EXCLUDE_KINEMATIC | QueryFilterFlags.EXCLUDE_SENSORS;
+
+/** Puts a hero piece back at its start, at rest. */
+function putBack(hero: HeroPiece): void {
+  hero.body.setTranslation(hero.start, true);
+  hero.fallSpeed = 0;
+  hero.grounded = false;
+  hero.coyoteTicks = 0;
+  hero.bufferedJumpTicks = 0;
+}
+
+function addSensorBox(world: World, box: Box): Collider {
+  return world.createCollider(
+    ColliderDesc.cuboid(box.width / 2, box.height / 2)
+      .setTranslation(box.x + box.width / 2, box.y + box.height / 2)
+      .setSensor(true),
+  );
 }
 
 function addStaticBox(world: World, box: Box): void {
@@ -284,6 +406,7 @@ function createHero(world: World, box: Box): HeroPiece {
     collider,
     start,
     halfHeight: box.height / 2,
+    alive: true,
     fallSpeed: 0,
     grounded: false,
     coyoteTicks: 0,
