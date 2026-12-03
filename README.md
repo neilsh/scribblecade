@@ -20,7 +20,7 @@ uses the same five marker colors as Pixicade-style activity sheets.
 ## Play it
 
 The latest `main` build is live at
-<https://neilsh.github.io/scribblecade/>. Every push to `main` deploys there
+<https://neilsh.github.io/scribblecade/>. The latest push to `main` deploys there
 once CI passes.
 
 ## Status
@@ -37,7 +37,7 @@ npm install
 npm run dev                  # local dev server
 npm run check                # typecheck, lint, format, unused code, tests
 npm run build                # production build in dist/
-scripts/check-site.sh <url>  # check a served build loads its assets
+scripts/check-site.sh <url>  # check a build served under a subpath loads its assets
 ```
 
 ## License

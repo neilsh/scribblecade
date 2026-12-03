@@ -3,7 +3,11 @@
 # stylesheet and icon it links, and fail if any of them is not served.
 # Catches asset paths that break under a GitHub Pages project URL.
 #
+# Only meaningful when the site is served under a subpath (like
+# /scribblecade/), as CI does: at a server root, absolute asset paths pass too.
+#
 # Usage: scripts/check-site.sh <site-url> [attempts]
+#   site-url: the site's directory URL, not a file such as index.html.
 #   attempts: how many times to try the index page (default 1); a fresh
 #   Pages deployment can take a moment to go live.
 set -euo pipefail
@@ -15,7 +19,9 @@ origin="$(printf '%s' "$base" | sed -E 's#^(https?://[^/]+).*#\1#')"
 
 html=""
 for ((i = 1; i <= attempts; i++)); do
-  if html="$(curl --fail --silent --show-error --location "$base")"; then
+  # The query string skips a cached index page from an earlier deployment.
+  if html="$(curl --fail --silent --show-error --location --max-time 30 \
+    "$base?v=${GITHUB_SHA:-local}")"; then
     break
   fi
   html=""
@@ -46,7 +52,7 @@ for ref in "${refs[@]}"; do
     ./*) url="$base${ref#./}" ;;
     *) url="$base$ref" ;;
   esac
-  if curl --fail --silent --output /dev/null "$url"; then
+  if curl --fail --silent --max-time 30 --output /dev/null "$url"; then
     echo "OK  $url"
   else
     echo "BAD $url (from $ref)" >&2

@@ -57,6 +57,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -72,7 +73,7 @@ jobs:
           sparse-checkout: scripts
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Check the live site
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}

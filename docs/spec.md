@@ -16,8 +16,8 @@ play it.
   switch.
 - **Where:** fully in the browser on phones, tablets, and desktops. No
   accounts, uploads, analytics, or servers. Hosted on GitHub Pages at
-  <https://neilsh.github.io/scribblecade/>: every push to `main` deploys
-  there once CI passes, so asset paths must stay relative.
+  <https://neilsh.github.io/scribblecade/>: the latest push to `main`
+  deploys there once CI passes, so asset paths must stay relative.
 - **Paper:** plain white paper and printed sheets with a thin black frame
   both work. Use the frame when present, else the paper edge. Corners are
   always draggable.
