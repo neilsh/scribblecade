@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { type LevelMap, levelMapFromRows } from "../level/level-map";
+import { absorbFlecks, cleanUp, clearFringes, dropStrays, removeFrame } from "./clean-up";
+
+/** A level map as text rows again, the inverse of `levelMapFromRows`. */
+function rows(map: LevelMap): string[] {
+  const chars = ".kgbrp";
+  return Array.from({ length: map.height }, (_, y) =>
+    Array.from(map.cells.subarray(y * map.width, (y + 1) * map.width), (code) =>
+      chars.charAt(code),
+    ).join(""),
+  );
+}
+
+/** A blank page `size` cells square with `draw` applied to its rows. */
+function page(size: number, draw: (grid: string[][]) => void): LevelMap {
+  const grid = Array.from({ length: size }, () => Array.from({ length: size }, () => "."));
+  draw(grid);
+  return levelMapFromRows(grid.map((row) => row.join("")));
+}
+
+function set(grid: string[][], x: number, y: number, value: string): void {
+  const row = grid[y];
+  if (row) row[x] = value;
+}
+
+/** A thin frame one cell in from each edge, as tapped corners leave it. */
+function frame(grid: string[][]): void {
+  const size = grid.length;
+  for (let i = 1; i < size - 1; i++) {
+    set(grid, i, 1, "k");
+    set(grid, i, size - 2, "k");
+    set(grid, 1, i, "k");
+    set(grid, size - 2, i, "k");
+  }
+}
+
+describe("removeFrame", () => {
+  it("clears a printed frame but keeps a stroke that crosses it", () => {
+    const map = page(100, (grid) => {
+      frame(grid);
+      // A black post from the bottom frame up into the page.
+      for (let y = 60; y < 99; y++) set(grid, 50, y, "k");
+    });
+    const cleaned = rows(removeFrame(map));
+    expect(cleaned[1]).toBe(".".repeat(100));
+    expect(cleaned[50]).toBe(".".repeat(100));
+    for (let y = 60; y < 99; y++) expect(cleaned[y]?.charAt(50), `row ${String(y)}`).toBe("k");
+  });
+
+  it("leaves plain paper alone, even with a short line near an edge", () => {
+    const map = page(100, (grid) => {
+      for (let x = 10; x < 25; x++) set(grid, x, 98, "k");
+    });
+    expect(removeFrame(map)).toEqual(map);
+  });
+
+  it("only clears black", () => {
+    const map = page(100, (grid) => {
+      for (let i = 0; i < 100; i++) set(grid, i, 1, "r");
+    });
+    expect(removeFrame(map)).toEqual(map);
+  });
+});
+
+describe("clearFringes", () => {
+  it("turns a one-cell fringe along a black stroke black", () => {
+    const map = levelMapFromRows(["..........", "pppppppppp", "kkkkkkkkkk", "kkkkkkkkkk"]);
+    expect(rows(clearFringes(map))[1]).toBe("kkkkkkkkkk");
+  });
+
+  it("keeps a thick colored stroke that touches black, and the black", () => {
+    const map = levelMapFromRows(["..ggg..", "..ggg..", "..ggg..", "kkkkkkk", "......."]);
+    expect(clearFringes(map)).toEqual(map);
+  });
+});
+
+/** A green head 10 cells square standing on a black ledge. */
+function head(grid: string[][]): void {
+  for (let y = 2; y < 12; y++) for (let x = 2; x < 12; x++) set(grid, x, y, "g");
+  for (let x = 0; x < 14; x++) set(grid, x, 12, "k");
+}
+
+describe("absorbFlecks", () => {
+  it("recolors a small fleck to the color it touches", () => {
+    const map = page(20, (grid) => {
+      for (let y = 2; y < 18; y++) for (let x = 2; x < 10; x++) set(grid, x, y, "g");
+      for (let y = 5; y < 9; y++) for (let x = 10; x < 12; x++) set(grid, x, y, "p");
+    });
+    const absorbed = rows(absorbFlecks(map));
+    expect(absorbed.join("")).not.toContain("p");
+    expect(absorbed[6]?.slice(2, 12)).toBe("gggggggggg");
+  });
+
+  it("clears a fleck that touches only black, and never turns one black", () => {
+    const map = levelMapFromRows(["pp......", "kkkk..bb", "......bb"]);
+    expect(rows(absorbFlecks(map))).toEqual(["........", "kkkk..bb", "......bb"]);
+  });
+
+  it("turns a black fleck wholly inside a fill into the fill's color", () => {
+    const map = page(14, (grid) => {
+      head(grid);
+      set(grid, 6, 6, "k");
+      set(grid, 7, 6, "k");
+    });
+    expect(rows(absorbFlecks(map))[6]).toBe("..gggggggggg..");
+  });
+
+  it("keeps black that touches paper, like an eye on the face's edge, and the ledge", () => {
+    const map = page(14, (grid) => {
+      head(grid);
+      set(grid, 2, 6, "k");
+    });
+    expect(absorbFlecks(map)).toEqual(map);
+  });
+
+  it("leaves a lone fleck and big entities as they are", () => {
+    const map = levelMapFromRows(["...p......"]);
+    expect(absorbFlecks(map)).toEqual(map);
+  });
+});
+
+describe("dropStrays", () => {
+  it("drops specks and slivers along the edge, and keeps drawings", () => {
+    const map = page(100, (grid) => {
+      // A speck: 3 by 3.
+      for (let y = 40; y < 43; y++) for (let x = 40; x < 43; x++) set(grid, x, y, "b");
+      // A sliver of table along the left edge.
+      for (let y = 10; y < 90; y++) set(grid, 0, y, "g");
+      // A goal: 4 by 4.
+      for (let y = 60; y < 64; y++) for (let x = 60; x < 64; x++) set(grid, x, y, "b");
+      // A red band from the bottom edge up into the page.
+      for (let y = 85; y < 100; y++) for (let x = 0; x < 100; x++) set(grid, x, y, "r");
+    });
+    const kept = rows(dropStrays(map));
+    expect(kept[41]).toBe(".".repeat(100));
+    expect(kept[50]?.charAt(0)).toBe(".");
+    expect(kept[61]?.slice(60, 64)).toBe("bbbb");
+    expect(kept[99]).toBe("r".repeat(100));
+  });
+});
+
+describe("cleanUp", () => {
+  it("removes the frame and anything left of it", () => {
+    const map = page(100, (grid) => {
+      frame(grid);
+      for (let x = 20; x < 80; x++) set(grid, x, 70, "k");
+    });
+    const cleaned = rows(cleanUp(map));
+    expect(cleaned.join("").replaceAll(".", "")).toBe("k".repeat(60));
+  });
+});

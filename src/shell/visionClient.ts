@@ -1,12 +1,13 @@
-import { type Corners, flattenPage } from "../vision/flatten";
+import type { Corners } from "../vision/flatten";
 import type { RgbaImage } from "../vision/image";
-import type { FlattenRequest, FlattenResponse } from "../vision/worker";
+import { type ReadPage, readPage } from "../vision/read-level";
+import type { ReadPageRequest, ReadPageResponse } from "../vision/worker";
 
-/** A flatten takes well under a second; past this the worker is presumed gone. */
+/** Reading a page takes about a second; past this the worker is presumed gone. */
 const TIMEOUT_MS = 15_000;
 
 interface Waiter {
-  resolve: (page: RgbaImage) => void;
+  resolve: (result: ReadPage) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -15,7 +16,7 @@ interface Waiter {
  * Runs the vision pipeline in a Web Worker so the screen stays responsive.
  *
  * If the worker can't load (say, a stale tab after a redeploy), crashes, or
- * stops answering, the client gives up on it and flattens on the main thread
+ * stops answering, the client gives up on it and reads on the main thread
  * instead, so the kid never gets stuck waiting.
  */
 export class VisionClient {
@@ -32,13 +33,13 @@ export class VisionClient {
       console.error(error);
       return;
     }
-    this.worker.addEventListener("message", (event: MessageEvent<FlattenResponse>) => {
+    this.worker.addEventListener("message", (event: MessageEvent<ReadPageResponse>) => {
       const response = event.data;
       const waiter = this.pending.get(response.id);
       if (!waiter) return;
       this.pending.delete(response.id);
       clearTimeout(waiter.timer);
-      if (response.ok) waiter.resolve(response.page);
+      if (response.ok) waiter.resolve({ page: response.page, map: response.map });
       else waiter.reject(new Error(response.error));
     });
     this.worker.addEventListener("error", (event) => {
@@ -46,18 +47,21 @@ export class VisionClient {
     });
   }
 
-  /** Flattens the page inside `corners`. The photo is copied, not moved. */
-  async flatten(photo: RgbaImage, corners: Corners): Promise<RgbaImage> {
+  /**
+   * Flattens the page inside `corners` and reads it into a level map. The
+   * photo is copied, not moved.
+   */
+  async readPage(photo: RgbaImage, corners: Corners): Promise<ReadPage> {
     const worker = this.worker;
-    if (!worker) return flattenPage(photo, corners);
+    if (!worker) return readPage(photo, corners);
     try {
-      return await new Promise<RgbaImage>((resolve, reject) => {
+      return await new Promise<ReadPage>((resolve, reject) => {
         const id = this.nextId++;
         const timer = setTimeout(() => {
           this.abandonWorker(new Error("Vision worker timed out"));
         }, TIMEOUT_MS);
         this.pending.set(id, { resolve, reject, timer });
-        const request: FlattenRequest = { id, photo, corners };
+        const request: ReadPageRequest = { id, photo, corners };
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
         worker.postMessage(request);
       });
@@ -65,7 +69,7 @@ export class VisionClient {
       if (this.worker) throw error;
       // The worker is gone; do the work here instead.
       console.error(error);
-      return flattenPage(photo, corners);
+      return readPage(photo, corners);
     }
   }
 

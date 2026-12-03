@@ -2,7 +2,7 @@
  * The five marker colors the app reads. A level map stores these, never
  * roles: each game mode decides what a color means (docs/adr/0003).
  */
-const KEY_COLORS = ["black", "green", "blue", "red", "purple"] as const;
+export const KEY_COLORS = ["black", "green", "blue", "red", "purple"] as const;
 
 export type KeyColor = (typeof KEY_COLORS)[number];
 

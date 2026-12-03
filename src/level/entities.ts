@@ -1,0 +1,70 @@
+import type { CellRect } from "./cell-rects";
+import { type KeyColor, keyColorCode, type LevelMap } from "./level-map";
+
+/**
+ * Same-color cells this many cells apart or closer belong to one entity, so
+ * a stick figure's head joins its body. The tightest gap between separate
+ * figures in the fixtures is about 3 cells (docs/spec.md, Measured from
+ * these drawings), so this stays below it.
+ */
+const MERGE_GAP = 2;
+
+/** A group of same-color cells that acts as one object. */
+export interface Entity {
+  readonly color: KeyColor;
+  /** The smallest rectangle holding every cell. */
+  readonly bounds: CellRect;
+  /** Indexes into the level map's cells. */
+  readonly cells: readonly number[];
+}
+
+/**
+ * Groups the cells of one key color into entities: cells at most `gap`
+ * empty or other-color cells apart, in any direction, join the same entity.
+ * Entities come in reading order of their first cell (top to bottom, then
+ * left to right).
+ */
+export function findEntities(map: LevelMap, color: KeyColor, gap: number = MERGE_GAP): Entity[] {
+  const { width, height, cells } = map;
+  const code = keyColorCode(color);
+  const reach = gap + 1;
+  const label = new Int32Array(cells.length).fill(-1);
+  const stack: number[] = [];
+  const entities: Entity[] = [];
+
+  for (let start = 0; start < cells.length; start++) {
+    if (cells[start] !== code || label[start] !== -1) continue;
+    const id = entities.length;
+    const members: number[] = [];
+    label[start] = id;
+    stack.push(start);
+    let minX = width;
+    let minY = height;
+    let maxX = -1;
+    let maxY = -1;
+    for (let i = stack.pop(); i !== undefined; i = stack.pop()) {
+      members.push(i);
+      const x = i % width;
+      const y = (i - x) / width;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+      for (let ny = Math.max(0, y - reach); ny <= Math.min(height - 1, y + reach); ny++) {
+        for (let nx = Math.max(0, x - reach); nx <= Math.min(width - 1, x + reach); nx++) {
+          const n = ny * width + nx;
+          if (cells[n] === code && label[n] === -1) {
+            label[n] = id;
+            stack.push(n);
+          }
+        }
+      }
+    }
+    entities.push({
+      color,
+      bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 },
+      cells: members,
+    });
+  }
+  return entities;
+}

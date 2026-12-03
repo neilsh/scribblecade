@@ -132,7 +132,13 @@ it is built.
 - Blue and red stay where drawn: they don't fall or move (for now).
 - Specks a few cells across (dust, pencil dots, stray marker dots) are
   dropped when the level is built, so no tiny invisible hazard or goal is
-  left behind.
+  left behind. So is ink lying wholly along the page edge, where the table
+  shows when the corners are a little off.
+- A black fleck wholly inside one colored shape, with no paper around it, is
+  a dark stroke of that shape's marker (the dense scribble in a figure's
+  head) and joins the shape. Black that touches paper anywhere, or is bigger
+  than about 3 mm, stays terrain as above. _Proposed with step 1a; open for
+  Neil to confirm._
 - Physics scales to the page: jump height and speed are constant relative to
   the page's long edge, whatever the cell count. The hero's collision box is
   clamped to a sensible range; its sprite keeps the drawn look.
@@ -300,6 +306,7 @@ Layers, each testable on its own:
    five anchored key colors; tap-to-teach moves an anchor. v1 uses fixed
    anchors; adapting them to each photo comes later.
    Frame removal must not cut drawings that cross the frame.
+   See [Color reading in v1](#color-reading-in-v1).
 
 2. **Mode compiler.** Turns a level into a game mode's world.
 3. **Simulation.** Headless fixed-step Rapier plus mode rules, driven by
@@ -315,6 +322,29 @@ Layers, each testable on its own:
 5. **App shell.** Preact screens: snap, corners, check, edit, play, gallery.
    Until Preact arrives with the kid flow (step 3), screens are plain DOM.
 
+### Color reading in v1
+
+What `src/vision/` does today, from the flattened page to the level map:
+
+1. **Even out the light.** Each channel of each pixel is divided by the
+   shade of bare paper near it: the brightest small block within about an
+   eighth of the page, smoothed. Paper comes out white and marker colors
+   come out the same with or without flash. A filled shape wider than about
+   a quarter of the page in both directions would wash out.
+2. **Read colors.** Each pixel takes the key color whose line from white
+   paper to its anchor passes closest to it, and counts as ink when it is
+   at least halfway along that line. So the soft edge of a stroke, or a
+   light marker, keeps its hue instead of snapping to whichever anchor its
+   washed-out shade is nearest. A cell takes the color most of its ink
+   pixels have, when at least 30% of its pixels are ink.
+3. **Clean up.** Remove the printed frame (thin black runs hugging an edge
+   along at least 30% of it), fix the lens's one-cell colored fringe along
+   strokes, settle flecks under 48 cells where two colors meet (see World
+   rules), then drop specks of 9 cells or fewer and ink lying wholly within
+   2% of the page edge.
+
+Entities merge same-color cells up to 2 empty or other-color cells apart.
+
 ### v1 simplifications
 
 - Each merged green figure is one simple capsule hero.
@@ -327,6 +357,13 @@ Layers, each testable on its own:
   Upgrade to traced outlines only if play feels bad.
 - Corners: auto-guess plus drag. Colors: fixed anchors plus tap-to-teach plus
   a paint brush. Clever detection comes later, measured on holdout photos.
+- Until the check and edit steps arrive, tapping the fourth corner goes
+  straight to play, and Back returns to the corners. With no green on the
+  page, the app shows the page and asks for a green hero instead.
+- Blue, red and purple are drawn where they were read but have no role in
+  play yet: goals and hazards come with the win and lose rules, pushables in
+  step 2. A black stroke across a purple object (the cart's wheels) splits
+  it into separate entities.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 

@@ -1,6 +1,9 @@
+import { findEntities } from "../level/entities";
+import type { LevelMap } from "../level/level-map";
 import { cornersArea, type Corners, orderCorners } from "../vision/flatten";
 import type { Point, RgbaImage } from "../vision/image";
 import { loadPhoto } from "./loadPhoto";
+import { playLevel, showOops } from "./playScreen";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
 import { VisionClient } from "./visionClient";
@@ -9,8 +12,8 @@ import { VisionClient } from "./visionClient";
 const MIN_PAGE_SHARE = 0.05;
 
 /**
- * The snap, corners and flattened-page steps: take or pick a photo, tap the
- * four page corners, see the page flattened.
+ * The snap and corners steps: take or pick a photo, tap the four page
+ * corners, then play the drawing.
  */
 export function mountSnapScreen(root: HTMLElement): void {
   const vision = new VisionClient();
@@ -99,23 +102,25 @@ export function mountSnapScreen(root: HTMLElement): void {
         draw();
         return;
       }
-      hint.textContent = "Flattening…";
+      hint.textContent = "Reading your drawing…";
       busy = true;
       draw();
-      void flatten(corners);
+      void read(corners);
     });
 
-    async function flatten(corners: Corners): Promise<void> {
-      let page: RgbaImage;
+    async function read(corners: Corners): Promise<void> {
+      let result: { page: RgbaImage; map: LevelMap };
       try {
-        page = await vision.flatten(current, corners);
+        result = await vision.readPage(current, corners);
       } catch (error) {
         console.error(error);
         if (shown === view)
           showCorners(current, "Oops, that didn't work. Tap the 4 corners again.");
         return;
       }
-      if (shown === view) showPage(page);
+      if (shown !== view) return;
+      if (findEntities(result.map, "green").length === 0) showNoHero(result.page);
+      else play(result.map);
     }
 
     root.replaceChildren(
@@ -133,7 +138,18 @@ export function mountSnapScreen(root: HTMLElement): void {
     draw();
   }
 
-  function showPage(page: RgbaImage): void {
+  function play(map: LevelMap): void {
+    view++;
+    playLevel(root, map, () => {
+      if (photo) showCorners(photo);
+      else showPick();
+    }).catch((error: unknown) => {
+      showOops(root, error);
+    });
+  }
+
+  /** The flattened page, when no green hero could be found on it. */
+  function showNoHero(page: RgbaImage): void {
     view++;
     const canvas = el("canvas", { className: "photo" });
     canvas.width = page.width;
@@ -141,7 +157,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     canvas.getContext("2d")?.putImageData(new ImageData(page.data, page.width, page.height), 0, 0);
     root.replaceChildren(
       el("div", { className: "snap" }, [
-        el("p", { className: "hint" }, "Here is your page!"),
+        el("p", { className: "hint" }, "I can't find a green hero. Draw one in green!"),
         canvas,
         el("div", { className: "buttons" }, [
           button("Fix corners", () => {
