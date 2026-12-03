@@ -64,41 +64,59 @@ export function readColors(
   const height = Math.max(1, Math.round(page.height * scale));
   const inks = KEY_COLORS.map((color) => ink(color, colorKey[color]));
 
-  // Votes per cell: total pixels, then one count per key color code.
-  const slots = inks.length + 2;
-  const votes = new Uint32Array(width * height * slots);
+  // Each pixel's key color code, or EMPTY_CELL for paper.
   const { data } = page;
-  for (let y = 0; y < page.height; y++) {
-    const cellRow = Math.min(height - 1, Math.floor((y * height) / page.height)) * width;
-    for (let x = 0; x < page.width; x++) {
-      const cell = cellRow + Math.min(width - 1, Math.floor((x * width) / page.width));
-      const i = (y * page.width + x) * 4;
-      const code = classifyPixel(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0, inks);
-      votes[cell * slots] = (votes[cell * slots] ?? 0) + 1;
-      if (code !== EMPTY_CELL) {
-        const slot = cell * slots + 1 + code;
-        votes[slot] = (votes[slot] ?? 0) + 1;
-      }
-    }
+  const codes = new Uint8Array(page.width * page.height);
+  for (let p = 0; p < codes.length; p++) {
+    codes[p] = classifyPixel(data[p * 4] ?? 0, data[p * 4 + 1] ?? 0, data[p * 4 + 2] ?? 0, inks);
   }
 
+  // Each cell votes over the pixels it covers, at least one even when the
+  // page has fewer pixels than the map has cells.
+  const xs = pixelRanges(width, page.width);
+  const ys = pixelRanges(height, page.height);
   const cells = new Uint8Array(width * height);
-  for (let cell = 0; cell < cells.length; cell++) {
-    const base = cell * slots;
-    let best = EMPTY_CELL;
-    let bestVotes = 0;
-    let inkVotes = 0;
-    for (const { code } of inks) {
-      const count = votes[base + 1 + code] ?? 0;
-      inkVotes += count;
-      if (count > bestVotes) {
-        best = code;
-        bestVotes = count;
+  const votes = new Uint32Array(inks.length + 1);
+  for (let cy = 0; cy < height; cy++) {
+    for (let cx = 0; cx < width; cx++) {
+      votes.fill(0);
+      let total = 0;
+      for (let y = ys[cy * 2] ?? 0; y < (ys[cy * 2 + 1] ?? 0); y++) {
+        for (let x = xs[cx * 2] ?? 0; x < (xs[cx * 2 + 1] ?? 0); x++) {
+          const code = codes[y * page.width + x] ?? EMPTY_CELL;
+          votes[code] = (votes[code] ?? 0) + 1;
+          total++;
+        }
       }
+      let best = EMPTY_CELL;
+      let bestVotes = 0;
+      let inkVotes = 0;
+      for (const { code } of inks) {
+        const count = votes[code] ?? 0;
+        inkVotes += count;
+        if (count > bestVotes) {
+          best = code;
+          bestVotes = count;
+        }
+      }
+      if (inkVotes >= MIN_INK_SHARE * total) cells[cy * width + cx] = best;
     }
-    if (inkVotes >= MIN_INK_SHARE * (votes[base] ?? 0)) cells[cell] = best;
   }
   return { width, height, cells };
+}
+
+/**
+ * For each of `cells` cells along one axis, the pixel range [start, end) it
+ * covers, as pairs. Every range holds at least one pixel.
+ */
+function pixelRanges(cells: number, pixels: number): Uint32Array {
+  const ranges = new Uint32Array(cells * 2);
+  for (let c = 0; c < cells; c++) {
+    const start = Math.min(pixels - 1, Math.floor((c * pixels) / cells));
+    ranges[c * 2] = start;
+    ranges[c * 2 + 1] = Math.max(start + 1, Math.floor(((c + 1) * pixels) / cells));
+  }
+  return ranges;
 }
 
 interface Ink {

@@ -6,7 +6,7 @@ import { platformerScene } from "../platformer/scene";
 import { createPlatformerSimulation } from "../platformer/simulation";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
-import { TRANSFORM_STRIDE } from "../scene/scene";
+import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
 
@@ -45,7 +45,13 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     simulation.free();
     return;
   }
-  const renderer = await createPixiRenderer(stage, platformerScene(level));
+  let renderer: Renderer;
+  try {
+    renderer = await createPixiRenderer(stage, platformerScene(level));
+  } catch (error) {
+    simulation.free();
+    throw error;
+  }
   if (isStopped()) {
     renderer.destroy();
     simulation.free();
@@ -73,7 +79,7 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
       renderer.render(transforms);
     } catch (error) {
       stop();
-      showOops(root, error);
+      showOops(root, error, onBack);
       return;
     }
     frameRequest = requestAnimationFrame(frame);
@@ -81,10 +87,25 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
   frameRequest = requestAnimationFrame(frame);
 }
 
-/** Replaces the game with a friendly message after something broke. */
-export function showOops(root: HTMLElement, error: unknown): void {
+/**
+ * Replaces the game with a friendly message after something broke, with a
+ * Back button when there is somewhere to go back to.
+ */
+export function showOops(root: HTMLElement, error: unknown, onBack?: () => void): void {
   console.error(error);
-  root.textContent = "Oops! The game stopped. Try reloading the page.";
+  document.body.classList.remove("playing");
+  const message = el("p", "oops");
+  message.textContent = "Oops! The game stopped.";
+  root.replaceChildren(message);
+  if (onBack) {
+    const back = el("button", "back-button");
+    back.type = "button";
+    back.textContent = "Back";
+    back.addEventListener("click", onBack);
+    root.append(back);
+  } else {
+    message.textContent += " Try reloading the page.";
+  }
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string) {

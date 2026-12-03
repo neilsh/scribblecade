@@ -11,16 +11,34 @@ const SPECK_CELLS = 9;
 
 /**
  * A printed frame's line starts within this share of the long edge from the
- * page edge, and slivers of ink wholly this close to the edge are dropped...
+ * page edge...
  */
 const FRAME_REACH = 0.02;
 /** ...and is at most this share of the long edge thick. */
 const FRAME_THICKNESS = 0.012;
 /**
- * An edge has a frame when a thin black line hugs it along at least this
- * share of its length. Scribbles over the frame hide some of it.
+ * An edge has a frame line when a thin black line hugs it along at least
+ * this share of its length. Scribbles over the frame hide some of it.
  */
 const FRAME_SHARE = 0.3;
+/**
+ * A printed frame has a line along this many edges at least. A kid's ground
+ * line along one edge of plain paper is not a frame.
+ */
+const FRAME_EDGES = 3;
+/**
+ * Thin ink lying wholly within `FRAME_REACH` of the page edge is a sliver
+ * of the table, the frame's shadow or what is left of a curved frame line,
+ * and is dropped. Thin means under this many cells thick on average; marker
+ * strokes are 3 or more.
+ */
+const SLIVER_THICKNESS = 2.5;
+/**
+ * Ink this close to the page edge that reaches no further in than twice
+ * `FRAME_REACH` came from outside the page, past corners tapped a little
+ * wide, and is dropped too.
+ */
+const OUTSIDE_CELLS = 1;
 /** See `clearFringes`. */
 const FRINGE_NEIGHBORS = 3;
 /** See `absorbFlecks`. */
@@ -30,16 +48,18 @@ const FLECK_CELLS = 48;
  * Removes a printed frame's black line from along the page edges.
  *
  * Along each edge, it looks inward from the edge for the first black run. A
- * thin run close to the edge is frame-like. If enough of the edge has one,
- * the edge has a frame and those runs are cleared. Where a black stroke
- * crosses the frame the run is long, so it is kept whole, and plain paper
- * has no frame-like runs, so nothing is cleared.
+ * thin run close to the edge is frame-like. Where at least `FRAME_EDGES`
+ * edges have frame-like runs along enough of them, the page has a frame,
+ * and the outer part of each run, as thick as the frame line is on that
+ * edge (see `lowQuartile`), is cleared. A ground line drawn along the frame, touching it,
+ * keeps its own thickness, and a stroke crossing the frame stays up to it.
  */
 export function removeFrame(map: LevelMap): LevelMap {
   const { width, height } = map;
   const cells = map.cells.slice();
-  const reach = edgeReach(map);
-  const thickness = Math.max(1, Math.round(FRAME_THICKNESS * Math.max(width, height)));
+  const longEdge = Math.max(width, height);
+  const reach = Math.max(1, Math.round(FRAME_REACH * longEdge));
+  const thickness = Math.max(1, Math.round(FRAME_THICKNESS * longEdge));
   const black = keyColorCode("black");
 
   // Each edge as (along, inward) -> cell index.
@@ -50,7 +70,7 @@ export function removeFrame(map: LevelMap): LevelMap {
       { length: height, depth: width, at: (a, i) => a * width + i },
       { length: height, depth: width, at: (a, i) => a * width + (width - 1 - i) },
     ];
-  for (const edge of edges) {
+  const framed = edges.map((edge) => {
     const runs: number[][] = [];
     for (let along = 0; along < edge.length; along++) {
       let inward = 0;
@@ -63,10 +83,25 @@ export function removeFrame(map: LevelMap): LevelMap {
       }
       if (run.length <= thickness) runs.push(run);
     }
-    if (runs.length < FRAME_SHARE * edge.length) continue;
-    for (const run of runs) for (const i of run) cells[i] = EMPTY_CELL;
+    return runs.length >= FRAME_SHARE * edge.length ? runs : undefined;
+  });
+  if (framed.filter((runs) => runs !== undefined).length < FRAME_EDGES) return map;
+  for (const runs of framed) {
+    if (!runs) continue;
+    const line = lowQuartile(runs.map((run) => run.length));
+    for (const run of runs) for (const i of run.slice(0, line)) cells[i] = EMPTY_CELL;
   }
   return { width, height, cells };
+}
+
+/**
+ * The value a quarter of the way up: the frame line's own thickness, even
+ * where a kid's line touching it makes most runs on that edge thicker.
+ */
+function lowQuartile(values: readonly number[]): number {
+  // oxlint-disable-next-line unicorn/no-array-sort -- sorts a copy; toSorted needs ES2023 (iOS 16+)
+  const sorted = Float64Array.from(values).sort();
+  return sorted[Math.floor(sorted.length / 4)] ?? 0;
 }
 
 /**
@@ -75,7 +110,8 @@ export function removeFrame(map: LevelMap): LevelMap {
  * figure. A colored cell with fewer than `FRINGE_NEIGHBORS` cells of its own
  * color around it, next to another key color, takes the most common key
  * color around it. Strokes that really touch, like a hero's feet on the
- * ground, are thicker than that and stay as drawn. Black cells never
+ * ground, are mostly thicker than that and stay as drawn, though a one-cell
+ * tip may take the other color. Black cells never
  * change here (see `absorbFlecks`).
  */
 export function clearFringes(map: LevelMap): LevelMap {
@@ -160,21 +196,31 @@ export function absorbFlecks(map: LevelMap): LevelMap {
 
 /**
  * Drops entities of every key color that are specks (see `SPECK_CELLS`) or
- * slivers lying wholly along the page edge, where
- * the table or the frame's shadow shows when the corners are a little off.
+ * slivers along the edge (see `SLIVER_THICKNESS`).
  */
 export function dropStrays(map: LevelMap): LevelMap {
   const { width, height } = map;
-  const reach = edgeReach(map);
+  const reach = Math.max(1, Math.round(FRAME_REACH * Math.max(width, height)));
   const cells = map.cells.slice();
+  const fromEdge = (i: number): number => {
+    const x = i % width;
+    const y = (i - x) / width;
+    return Math.min(x, y, width - 1 - x, height - 1 - y);
+  };
   for (const color of KEY_COLORS) {
-    for (const { cells: members } of findEntities(map, color)) {
+    for (const { bounds, cells: members } of findEntities(map, color)) {
+      let nearest = Infinity;
+      let farthest = 0;
+      for (const i of members) {
+        const d = fromEdge(i);
+        nearest = Math.min(nearest, d);
+        farthest = Math.max(farthest, d);
+      }
       const speck = members.length <= SPECK_CELLS;
-      const sliver = members.every((i) => {
-        const x = i % width;
-        const y = (i - x) / width;
-        return Math.min(x, y, width - 1 - x, height - 1 - y) < reach;
-      });
+      const thin = members.length < SLIVER_THICKNESS * Math.max(bounds.width, bounds.height);
+      // Thin ink hugging the edge, or ink from outside the page cut off by it.
+      const sliver =
+        (thin && farthest < reach) || (nearest <= OUTSIDE_CELLS && farthest < 2 * reach);
       if (!speck && !sliver) continue;
       for (const i of members) cells[i] = EMPTY_CELL;
     }
@@ -185,8 +231,4 @@ export function dropStrays(map: LevelMap): LevelMap {
 /** Cleans up a freshly read level map: frame, fringes, specks and slivers. */
 export function cleanUp(map: LevelMap): LevelMap {
   return dropStrays(absorbFlecks(clearFringes(removeFrame(map))));
-}
-
-function edgeReach(map: LevelMap): number {
-  return Math.max(1, Math.round(FRAME_REACH * Math.max(map.width, map.height)));
 }

@@ -3,7 +3,7 @@ body.playing #app .stage {
   inset: 0;
 }
 
-body.playing #app .back-button {
+#app .back-button {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
@@ -17,4 +17,12 @@ body.playing #app .back-button {
     600 1.25rem system-ui,
     sans-serif;
   cursor: pointer;
+}
+
+#app .oops {
+  margin: 96px 16px 0;
+  font:
+    600 1.5rem system-ui,
+    sans-serif;
+  text-align: center;
 }

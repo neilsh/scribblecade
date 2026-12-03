@@ -43,7 +43,7 @@ describe("removeFrame", () => {
       for (let y = 60; y < 99; y++) set(grid, 50, y, "k");
     });
     const cleaned = rows(removeFrame(map));
-    expect(cleaned[1]).toBe(".".repeat(100));
+    expect(cleaned[1]?.slice(2, 98)).toBe(".".repeat(96));
     expect(cleaned[50]).toBe(".".repeat(100));
     for (let y = 60; y < 99; y++) expect(cleaned[y]?.charAt(50), `row ${String(y)}`).toBe("k");
   });
@@ -51,6 +51,14 @@ describe("removeFrame", () => {
   it("leaves plain paper alone, even with a short line near an edge", () => {
     const map = page(100, (grid) => {
       for (let x = 10; x < 25; x++) set(grid, x, 98, "k");
+    });
+    expect(removeFrame(map)).toEqual(map);
+  });
+
+  it("needs a frame on at least three edges", () => {
+    const map = page(100, (grid) => {
+      for (let i = 0; i < 100; i++) set(grid, i, 97, "k");
+      for (let i = 0; i < 100; i++) set(grid, 98, i, "k");
     });
     expect(removeFrame(map)).toEqual(map);
   });
@@ -148,5 +156,57 @@ describe("cleanUp", () => {
     });
     const cleaned = rows(cleanUp(map));
     expect(cleaned.join("").replaceAll(".", "")).toBe("k".repeat(60));
+  });
+});
+
+/** A letter-shaped page as big as a real level map: 512 by 400 cells. */
+function letterPage(draw: (grid: string[][]) => void): LevelMap {
+  const grid = Array.from({ length: 400 }, () => Array.from({ length: 512 }, () => "."));
+  draw(grid);
+  return levelMapFromRows(grid.map((row) => row.join("")));
+}
+
+/** A printed frame 2 cells thick, 1 cell in from the edges. */
+function letterFrame(grid: string[][]): void {
+  for (let x = 1; x < 511; x++) for (const y of [1, 2, 397, 398]) set(grid, x, y, "k");
+  for (let y = 1; y < 399; y++) for (const x of [1, 2, 509, 510]) set(grid, x, y, "k");
+}
+
+/** A ground line 4 cells thick, from `top` down, across the middle. */
+function groundLine(grid: string[][], top: number): void {
+  for (let y = top; y < top + 4; y++) for (let x = 100; x < 400; x++) set(grid, x, y, "k");
+}
+
+function blackCells(map: LevelMap): number {
+  return rows(map).join("").split("k").length - 1;
+}
+
+describe("cleanUp keeps ground drawn near the bottom edge", () => {
+  it("keeps a ground line drawn along the frame, touching it", () => {
+    const map = letterPage((grid) => {
+      letterFrame(grid);
+      groundLine(grid, 393);
+    });
+    expect(blackCells(cleanUp(map))).toBe(300 * 4);
+  });
+
+  it("keeps a ground line drawn just above the frame", () => {
+    const map = letterPage((grid) => {
+      letterFrame(grid);
+      groundLine(grid, 390);
+    });
+    expect(blackCells(cleanUp(map))).toBe(300 * 4);
+  });
+
+  it("keeps a ground line near the bottom of plain paper", () => {
+    expect(
+      blackCells(
+        cleanUp(
+          letterPage((grid) => {
+            groundLine(grid, 389);
+          }),
+        ),
+      ),
+    ).toBe(300 * 4);
   });
 });

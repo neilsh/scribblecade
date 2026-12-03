@@ -132,13 +132,23 @@ it is built.
 - Blue and red stay where drawn: they don't fall or move (for now).
 - Specks a few cells across (dust, pencil dots, stray marker dots) are
   dropped when the level is built, so no tiny invisible hazard or goal is
-  left behind. So is ink lying wholly along the page edge, where the table
-  shows when the corners are a little off.
-- A black fleck wholly inside one colored shape, with no paper around it, is
-  a dark stroke of that shape's marker (the dense scribble in a figure's
-  head) and joins the shape. Black that touches paper anywhere, or is bigger
-  than about 3 mm, stays terrain as above. _Proposed with step 1a; open for
-  Neil to confirm._
+  left behind. So are slivers along the page edge: the table or the
+  frame's shadow, shown when the corners are a little off.
+- Flecks (pieces under 48 cells, about 3.5 mm across) where two colors meet
+  are settled before entities are built:
+  - A colored fleck touching another color, black aside, takes that color:
+    a purple fleck on a green arm is green. So a tiny blue dot on red ink
+    turns red.
+  - A colored fleck touching only black is the camera's fringe on a black
+    stroke and is dropped. So tiny colored marks drawn on a black line
+    vanish.
+  - A black fleck wholly inside one colored shape, with no paper around it,
+    is a dark stroke of that shape's marker (the dense scribble in a
+    figure's head) and joins the shape. Black that touches paper anywhere,
+    or is bigger, stays terrain as above.
+
+  _Proposed with step 1a; open for Neil to confirm._
+
 - Physics scales to the page: jump height and speed are constant relative to
   the page's long edge, whatever the cell count. The hero's collision box is
   clamped to a sensible range; its sprite keeps the drawn look.
@@ -337,11 +347,14 @@ What `src/vision/` does today, from the flattened page to the level map:
    light marker, keeps its hue instead of snapping to whichever anchor its
    washed-out shade is nearest. A cell takes the color most of its ink
    pixels have, when at least 30% of its pixels are ink.
-3. **Clean up.** Remove the printed frame (thin black runs hugging an edge
-   along at least 30% of it), fix the lens's one-cell colored fringe along
-   strokes, settle flecks under 48 cells where two colors meet (see World
-   rules), then drop specks of 9 cells or fewer and ink lying wholly within
-   2% of the page edge.
+3. **Clean up.** Remove the printed frame: when thin black runs (6 cells or
+   fewer, starting within 2% of the long edge) hug at least 3 edges along
+   30% of each, clear the outer part of each run as thick as the frame line,
+   so a ground line drawn touching the frame stays. Fix the lens's one-cell
+   colored fringe along strokes. Settle flecks where two colors meet (see
+   World rules). Drop specks of 9 cells or fewer, thin ink (under 2.5 cells
+   thick on average) lying wholly within 2% of the page edge, and ink that
+   touches the page edge but reaches no further in than 4%.
 
 Entities merge same-color cells up to 2 empty or other-color cells apart.
 

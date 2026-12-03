@@ -80,6 +80,15 @@ describe("readColors", () => {
     expect([...readColors(image, DEFAULT_COLOR_KEY, 2).cells]).toEqual([keyColorCode("black"), 0]);
   });
 
+  it("fills every cell when the page has fewer pixels than the map has cells", () => {
+    const image = paint(40, 30, [{ x: 0, y: 10, w: 40, h: 10, shade: DEFAULT_COLOR_KEY.black }]);
+    const map = readColors(image, DEFAULT_COLOR_KEY, 64);
+    expect([map.width, map.height]).toEqual([64, 48]);
+    const black = keyColorCode("black");
+    const row = map.cells.subarray(24 * 64, 25 * 64);
+    expect(row.every((cell) => cell === black)).toBe(true);
+  });
+
   it("follows a moved anchor, as a teach tap would", () => {
     const yellow: Shade = [240, 220, 40];
     const image = paint(10, 10, [{ x: 0, y: 0, w: 10, h: 10, shade: yellow }]);

@@ -139,13 +139,18 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   function play(map: LevelMap): void {
-    view++;
-    playLevel(root, map, () => {
-      if (photo) showCorners(photo);
-      else showPick();
-    }).catch((error: unknown) => {
-      showOops(root, error);
+    const shown = ++view;
+    playLevel(root, map, backToCorners).catch((error: unknown) => {
+      // Back was tapped before the game failed to start: stay where we are.
+      if (shown === view) showOops(root, error, backToCorners);
+      else console.error(error);
     });
+  }
+
+  /** Back from play: the corners again, to fix them or pick a new photo. */
+  function backToCorners(): void {
+    if (photo) showCorners(photo);
+    else showPick();
   }
 
   /** The flattened page, when no green hero could be found on it. */
