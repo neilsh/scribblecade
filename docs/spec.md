@@ -49,7 +49,8 @@ Rules:
   "stay put until touched".
 - Hero pieces do not push each other.
 - When every hero piece is destroyed, the whole level restarts: hero pieces,
-  goals and pushables go back to their start. There is no game over.
+  goals and pushables go back to their start. There is no game over. _Open:
+  whether there are lives._
 
 ### Later modes
 
@@ -63,13 +64,10 @@ notes for maze and slingshot before building them (step 1b).
 - Red outlines: only the ink is deadly, not the area inside.
 - Black marks inside or touching a colored object are decoration on that
   object. Free-standing black text stays terrain unless erased.
+- Blue and red stay where drawn: they don't fall or move (for now).
 - Physics scales to the page: jump height and speed are constant relative to
   page size. The hero's collision box is clamped to a sensible range; its
   sprite keeps the drawn look.
-
-Still a default, pending Neil's confirmation:
-
-- Blue and red stay where drawn (they don't fall or move).
 
 ## Level format
 
