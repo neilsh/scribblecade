@@ -7,7 +7,11 @@ import { createFixedStepper } from "../loop/fixed-step";
 import { compilePlatformer } from "../platformer/compile";
 import type { PlatformerLevel } from "../platformer/compile";
 import { goalSpriteId, platformerScene } from "../platformer/scene";
-import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
+import {
+  createPlatformerSimulation,
+  type PlatformerEvent,
+  type SimulationOptions,
+} from "../platformer/simulation";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
 import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
@@ -23,7 +27,12 @@ const MAX_STEPS_PER_FRAME = 5;
  * a "You win!" message, and on touch screens left, right and jump buttons
  * beside the page. With `onBack`, a Back button stops the game and calls it.
  */
-export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () => void) {
+export async function playLevel(
+  root: HTMLElement,
+  map: LevelMap,
+  onBack?: () => void,
+  options: SimulationOptions = {},
+) {
   document.body.classList.add("playing");
   const stage = el("div", "stage");
   const leftPad = el("div", "pad left-pad");
@@ -49,7 +58,7 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
   if (onBack) root.append(button("Back", "back-button", goBack));
 
   const level = compilePlatformer(map);
-  const simulation = await createPlatformerSimulation(level);
+  const simulation = await createPlatformerSimulation(level, options);
   if (isStopped()) {
     simulation.free();
     return;

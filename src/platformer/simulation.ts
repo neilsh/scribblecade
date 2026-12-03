@@ -1,4 +1,5 @@
 import {
+  CoefficientCombineRule,
   ColliderDesc,
   QueryFilterFlags,
   RigidBodyDesc,
@@ -94,7 +95,26 @@ function loadPhysics(): Promise<void> {
   return physicsReady;
 }
 
+/**
+ * How a hero piece moves (spike, issue #9): Rapier's kinematic character
+ * controller, or a dynamic capsule that can't rotate, driven by setting its
+ * velocity.
+ */
+export type HeroController = "kinematic" | "dynamic";
+
+export interface SimulationOptions {
+  readonly hero?: HeroController;
+  /** Spike only: purple boxes become loose boxes that fall and can be pushed. */
+  readonly pushables?: boolean;
+}
+
+/** Collision groups: heroes (group 2) touch everything but other heroes. */
+const HERO_GROUPS = (0x0002 << 16) | 0xfffd;
+/** How far below a dynamic hero to look for ground. */
+const GROUND_PROBE = 2 * 0.001 * PAGE_LONG_EDGE;
+
 interface HeroPiece {
+  readonly kind: HeroController;
   readonly body: RigidBody;
   readonly collider: Collider;
   /** Where the hero starts. */
@@ -115,12 +135,14 @@ interface HeroPiece {
 /** Builds the physics world for a compiled level. */
 export async function createPlatformerSimulation(
   level: PlatformerLevel,
-): Promise<PlatformerSimulation> {
+  options: SimulationOptions = {},
+): Promise<PlatformerSimulation & { pushablePosition(index: number): HeroPosition }> {
   await loadPhysics();
+  const heroKind = options.hero ?? "kinematic";
 
   // y points down, like the level map and the screen. Heroes apply their own
-  // gravity; the world has none because nothing else moves yet.
-  const world = new World({ x: 0, y: 0 });
+  // gravity; the world's gravity moves only loose boxes.
+  const world = new World({ x: 0, y: GRAVITY });
   world.timestep = DT;
 
   for (const box of level.terrain) addStaticBox(world, box);
@@ -144,7 +166,23 @@ export async function createPlatformerSimulation(
   controller.setUp({ x: 0, y: -1 });
   controller.setSlideEnabled(true);
 
-  const heroes = level.heroStarts.map((box) => createHero(world, box));
+  const pushables = options.pushables
+    ? level.otherInk
+        .filter((ink) => ink.color === "purple")
+        .map(({ box }) => {
+          const body = world.createRigidBody(
+            RigidBodyDesc.dynamic().setTranslation(box.x + box.width / 2, box.y + box.height / 2),
+          );
+          world.createCollider(
+            ColliderDesc.cuboid(box.width / 2, box.height / 2).setFriction(0.5),
+            body,
+          );
+          return body;
+        })
+    : [];
+  controller.setApplyImpulsesToDynamicBodies(true);
+
+  const heroes = level.heroStarts.map((box) => createHero(world, box, heroKind));
   if (heroes.length > 0) {
     const smallest = Math.min(...heroes.map((hero) => hero.halfHeight * 2));
     controller.enableAutostep(smallest * STEP_UP_FRACTION, CONTACT_GAP, false);
@@ -207,6 +245,48 @@ export async function createPlatformerSimulation(
     hero.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
   };
 
+  /** Sets a dynamic hero's velocity; the physics step moves it. */
+  const pushHero = (hero: HeroPiece, actions: Actions, jumpPressed: boolean): void => {
+    const direction = Number(actions.right) - Number(actions.left);
+    hero.bufferedJumpTicks = jumpPressed
+      ? JUMP_BUFFER_TICKS
+      : Math.max(0, hero.bufferedJumpTicks - 1);
+    if (hero.bufferedJumpTicks > 0 && hero.coyoteTicks > 0) {
+      hero.fallSpeed = -JUMP_SPEED;
+      hero.bufferedJumpTicks = 0;
+      hero.coyoteTicks = 0;
+      hero.grounded = false;
+    }
+    // On the ground, keep pressing down gently so it stays in contact.
+    if (hero.grounded && hero.fallSpeed >= 0) hero.fallSpeed = GRAVITY * DT;
+    else hero.fallSpeed = Math.min(hero.fallSpeed + GRAVITY * DT, MAX_FALL_SPEED * PAGE_LONG_EDGE);
+    hero.body.setLinvel({ x: direction * RUN_SPEED * PAGE_LONG_EDGE, y: hero.fallSpeed }, true);
+  };
+
+  /** After the physics step: what the solver did to a dynamic hero. */
+  const settleHero = (hero: HeroPiece): void => {
+    hero.fallSpeed = hero.body.linvel().y;
+    const hit = world.castShape(
+      hero.collider.translation(),
+      hero.collider.rotation(),
+      { x: 0, y: 1 },
+      hero.collider.shape,
+      0,
+      GROUND_PROBE,
+      true,
+      QueryFilterFlags.EXCLUDE_SENSORS,
+      HERO_GROUPS,
+      hero.collider,
+    );
+    hero.grounded = hit !== null && hit.normal1.y < -0.5;
+    if (hero.grounded) {
+      hero.coyoteTicks = COYOTE_TICKS;
+      hero.fallSpeed = Math.min(hero.fallSpeed, 0);
+    } else {
+      hero.coyoteTicks = Math.max(0, hero.coyoteTicks - 1);
+    }
+  };
+
   const respawnFallenHeroes = (): void => {
     heroes.forEach((hero, piece) => {
       if (!hero.alive || hero.body.translation().y - hero.halfHeight < respawnY) return;
@@ -256,6 +336,7 @@ export async function createPlatformerSimulation(
       if (touched.red) {
         hero.alive = false;
         hero.collider.setEnabled(false);
+        freeze(hero);
         events.push({ type: "destroyed", piece });
       }
     });
@@ -281,8 +362,13 @@ export async function createPlatformerSimulation(
       if (won) return;
       const jumpPressed = actions.jump && !jumpWasHeld;
       jumpWasHeld = actions.jump;
-      for (const hero of heroes) if (hero.alive) moveHero(hero, actions, jumpPressed);
+      for (const hero of heroes) {
+        if (!hero.alive) continue;
+        if (hero.kind === "kinematic") moveHero(hero, actions, jumpPressed);
+        else pushHero(hero, actions, jumpPressed);
+      }
       world.step();
+      for (const hero of heroes) if (hero.alive && hero.kind === "dynamic") settleHero(hero);
       respawnFallenHeroes();
       // Move respawned colliders with their bodies now, so the next step's
       // collision checks start from the right place.
@@ -320,6 +406,12 @@ export async function createPlatformerSimulation(
         out[offset + 3] = 0;
       });
     },
+    pushablePosition(index) {
+      const body = pushables[index];
+      if (!body) throw new RangeError(`No pushable ${String(index)}.`);
+      const { x, y } = body.translation();
+      return { x, y };
+    },
     free() {
       world.free();
     },
@@ -339,9 +431,15 @@ interface Touchable {
 const MOVE_FILTER: QueryFilterFlags =
   QueryFilterFlags.EXCLUDE_KINEMATIC | QueryFilterFlags.EXCLUDE_SENSORS;
 
+/** A destroyed dynamic hero stays where it was. */
+function freeze(hero: HeroPiece): void {
+  if (hero.kind === "dynamic") hero.body.setLinvel({ x: 0, y: 0 }, false);
+}
+
 /** Puts a hero piece back at its start, at rest. */
 function putBack(hero: HeroPiece): void {
   hero.body.setTranslation(hero.start, true);
+  if (hero.kind === "dynamic") hero.body.setLinvel({ x: 0, y: 0 }, true);
   hero.fallSpeed = 0;
   hero.grounded = false;
   hero.coyoteTicks = 0;
@@ -383,12 +481,18 @@ function addPageEdgeWalls(world: World, level: PlatformerLevel): void {
   });
 }
 
-function createHero(world: World, box: Box): HeroPiece {
+function createHero(world: World, box: Box, kind: HeroController): HeroPiece {
   // Start just above where it was drawn: a hero touching the floor at the
   // start would count as stuck in it.
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 - 2 * CONTACT_GAP };
   const body = world.createRigidBody(
-    RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y),
+    kind === "kinematic"
+      ? RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y)
+      : RigidBodyDesc.dynamic()
+          .setTranslation(start.x, start.y)
+          .lockRotations()
+          .setGravityScale(0)
+          .setCcdEnabled(true),
   );
   // A capsule, not a box: Rapier's character controller (0.21) gets stuck
   // on the small steps between cell rectangles with a box, but climbs them
@@ -398,10 +502,15 @@ function createHero(world: World, box: Box): HeroPiece {
   const lying = box.width > box.height;
   const halfSegment = Math.max(box.width, box.height) / 2 - radius;
   const collider = world.createCollider(
-    ColliderDesc.capsule(halfSegment, radius).setRotation(lying ? Math.PI / 2 : 0),
+    ColliderDesc.capsule(halfSegment, radius)
+      .setRotation(lying ? Math.PI / 2 : 0)
+      .setCollisionGroups(HERO_GROUPS)
+      .setFriction(0)
+      .setFrictionCombineRule(CoefficientCombineRule.Min),
     body,
   );
   return {
+    kind,
     body,
     collider,
     start,
