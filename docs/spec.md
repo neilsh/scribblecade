@@ -46,7 +46,8 @@ Rules:
   faces, the word "end"). Small gaps in scribbled fills close.
 - Blue and red entities never ride on purple objects.
 - Purple objects fall at level start by default. The editor can switch one to
-  "stay put until touched".
+  "stay put until touched"; the choice is stored in the edits as a property
+  of that entity.
 - Hero pieces do not push each other.
 - When every hero piece is destroyed, the whole level restarts: hero pieces,
   goals and pushables go back to their start. There is no game over. _Open:
@@ -113,15 +114,15 @@ it is built.
   bottom respawns at its start. A pushable that falls off the bottom is gone
   until the level restarts.
 - Red outlines: only the ink is deadly, not the area inside.
-- Black marks on a green, blue or purple object are decoration on that
-  object: a black entity that touches the object and fits inside the
-  object's bounding box (grown by about one stroke width) moves, vanishes or
-  is destroyed with it. Faces, wheels and lamp shades work this way.
-- Every other black entity stays terrain. That includes a line an object
-  only stands on or overlaps, such as the ground under a hero piece's feet,
-  and all black that touches red: a black top on a red shape is a safe ledge
-  over a deadly underside. Free-standing black text stays terrain unless
-  erased.
+- Black is always its own entity, never part of another color's entity, and
+  always terrain. That holds for the ground under a hero piece's feet, a
+  black top on a red shape (a safe ledge over a deadly underside), an
+  outline around a colored shape, and black drawn on a colored object (a
+  face, wheels, a lamp shade). Free-standing black text stays terrain
+  unless erased.
+- So black drawn on or inside a hero piece or pushable holds it in place:
+  wheels under a cart hold the cart up, and black eyes on a hero piece pin
+  it. The kid erases black they don't want to be solid.
 - Blue and red stay where drawn: they don't fall or move (for now).
 - Specks a few cells across (dust, pencil dots, stray marker dots) are
   dropped when the level is built, so no tiny invisible hazard or goal is
@@ -135,24 +136,23 @@ it is built.
 What each kind of drawn element becomes under the color and world rules
 above. The walkthroughs below check it against both platformer fixtures.
 
-| Drawn                                                   | Becomes                                                                        |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Black line or shape                                     | Terrain.                                                                       |
-| Free-standing black text                                | Terrain, unless erased.                                                        |
-| Black that fits inside a green, blue or purple object   | Decoration on that object.                                                     |
-| Black an object stands on, or black that touches red    | Terrain.                                                                       |
-| Green figure, after merging                             | One hero piece (a capsule in v1).                                              |
-| Several green figures                                   | Several hero pieces on the same controls; they don't push each other.          |
-| Blue shape or word                                      | A goal. Stays where drawn; collected on touch.                                 |
-| Red ink, filled or outline                              | A hazard. Stays where drawn; only the ink is deadly.                           |
-| Purple shape                                            | A pushable. Falls at start, or "stay put until touched" if set in the editor.  |
-| Blue or red drawn on purple                             | Stays where drawn; the purple moves away under it.                             |
-| Hero piece off the bottom edge                          | Respawns at its start.                                                         |
-| Pushable off the bottom edge                            | Gone until the level restarts.                                                 |
-| Left, right and top page edges                          | Walls.                                                                         |
-| Specks a few cells across                               | Dropped.                                                                       |
-| Ink past the printed frame                              | Cut at the page edge; strokes crossing the frame are kept up to it.            |
-| Dark strokes inside a fill (a pen pressed hard, a mark) | Should read as the fill's color, or as black decoration; never as a lone goal. |
+| Drawn                                                   | Becomes                                                                       |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Black line or shape                                     | Terrain.                                                                      |
+| Free-standing black text                                | Terrain, unless erased.                                                       |
+| Black touching or inside another color                  | Terrain, separate from that color's entity.                                   |
+| Green figure, after merging                             | One hero piece (a capsule in v1).                                             |
+| Several green figures                                   | Several hero pieces on the same controls; they don't push each other.         |
+| Blue shape or word                                      | A goal. Stays where drawn; collected on touch.                                |
+| Red ink, filled or outline                              | A hazard. Stays where drawn; only the ink is deadly.                          |
+| Purple shape                                            | A pushable. Falls at start, or "stay put until touched" if set in the editor. |
+| Blue or red drawn on purple                             | Stays where drawn; the purple moves away under it.                            |
+| Hero piece off the bottom edge                          | Respawns at its start.                                                        |
+| Pushable off the bottom edge                            | Gone until the level restarts.                                                |
+| Left, right and top page edges                          | Walls.                                                                        |
+| Specks a few cells across                               | Dropped.                                                                      |
+| Ink past the printed frame                              | Cut at the page edge; strokes crossing the frame are kept up to it.           |
+| Dark strokes inside a fill (a pen pressed hard, a mark) | Should read as the fill's color; never as a lone goal.                        |
 
 ### Walkthrough: `platformer-triangles`
 
@@ -160,27 +160,27 @@ A climb. Two stick figures stand on a ground line above a red lava band; nine
 black-topped red triangles step up and to the right toward a blue drop at the
 top; a purple box sits on the triangle at the far right.
 
-| Element                                               | Becomes                              | Plays well?                                                                                                                      |
-| ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Red scribbled band along the bottom, past the frame   | Hazard                               | Yes. A lava floor; anything that falls in is destroyed before it reaches the bottom edge.                                        |
-| Long black ground line above the lava                 | Terrain                              | Yes. The start floor. It touches both heroes' feet, so it must not become their decoration (it doesn't: it sticks out of them).  |
-| Short black line at the far left                      | Terrain                              | Yes. Unused, harmless.                                                                                                           |
-| Nine triangles: black top, red sides                  | Terrain ledge on top of a red hazard | Yes, and it is the point of the level. Standing on a ledge is safe; touching a side or a corner is not.                          |
-| Two green stick figures (one with a curl by its head) | Two hero pieces                      | Mostly. The right one starts about 20 px below a red triangle tip, so its first jump destroys it. The level goes on with one.    |
-| Purple box on the right triangle                      | Pushable, resting on the ledge       | Yes. It is the stepping stone to the top triangle. It leaves only about 50 px of ledge to land on. Pushed off, it is lost below. |
-| Dark strokes inside the purple box                    | Part of the box, or black decoration | Yes, if read that way. If they read as blue they would be a goal stuck in midair once the box moves.                             |
-| Blue drop above the top triangle                      | Goal                                 | Yes. Reached from the top ledge.                                                                                                 |
-| Small specks in the middle of the page                | Dropped                              | Yes.                                                                                                                             |
+| Element                                               | Becomes                              | Plays well?                                                                                                                        |
+| ----------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Red scribbled band along the bottom, past the frame   | Hazard                               | Yes. A lava floor; anything that falls in is destroyed before it reaches the bottom edge.                                          |
+| Long black ground line above the lava                 | Terrain                              | Yes. The start floor.                                                                                                              |
+| Short black line at the far left                      | Terrain                              | Yes. Unused, harmless.                                                                                                             |
+| Nine triangles: black top, red sides                  | Terrain ledge on top of a red hazard | Yes, and it is the point of the level. Standing on a ledge is safe; touching a side or a corner is not.                            |
+| Two green stick figures (one with a curl by its head) | Two hero pieces                      | Mostly. The right one starts about 20 px below a red triangle tip, so its first jump destroys it. The level goes on with one.      |
+| Purple box on the right triangle                      | Pushable, resting on the ledge       | Yes. It is the stepping stone to the top triangle. It leaves only about 50 px of ledge to land on. Pushed off, it is lost below.   |
+| Dark strokes inside the purple box                    | Part of the box, or terrain          | Yes. As purple, nothing changes. As black, they pin the box in place, and it is still a stepping stone. As blue, they'd be a goal. |
+| Blue drop above the top triangle                      | Goal                                 | Yes. Reached from the top ledge.                                                                                                   |
+| Small specks in the middle of the page                | Dropped                              | Yes.                                                                                                                               |
 
 Route: ground, bottom-left triangle, the one above it, the four-sided one,
 the one to its right, the purple box's ledge, the top of the box, the top
 triangle, the drop. Each step is up to about 200 px up (about 13% of page
 height) and up to about 190 px across (about 10% of page width). Winnable.
 
-With the decoration rule as first written ("black inside or touching a
-colored object"), every black ledge would have become decoration on its red
-triangle and the ground line decoration on the heroes. That left no
-platforms at all, which is why the rule above was narrowed.
+An earlier rule made black touching a colored object part of that object.
+Under it, every black ledge joined its red triangle and the ground line
+joined the heroes, which left no platforms at all. That is why black is now
+always its own entity.
 
 ### Walkthrough: `platformer-fire-boat`
 
@@ -191,26 +191,27 @@ the right are a purple cart with black wheels carrying a red fire, and lower
 down a purple lamp post on a purple dock with a blue drop on it. Nothing is
 under the cart or the dock.
 
-| Element                                         | Becomes                   | Plays well?                                                                                                                      |
-| ----------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| "3 2 1 GO"                                      | Terrain                   | Yes. Small bumps left of the start; the kid can erase them.                                                                      |
-| Green stick figure                              | Hero piece                | Yes.                                                                                                                             |
-| Black ledge under the figure                    | Terrain                   | Yes, under the narrowed decoration rule. As first written it would have become part of the hero.                                 |
-| Red boat                                        | Hazard                    | Yes. Walking off either end of the start ledge lands on red; the hero must jump right over it.                                   |
-| Black outline, left line and right hook of boat | Terrain (it touches red)  | Yes. The hook's short arm is the only safe landing between the boat and the dock.                                                |
-| Red fire on the cart                            | Hazard, stays where drawn | Oddly. When the cart moves, the fire hangs in midair.                                                                            |
-| Purple cart                                     | Pushable, falls at start  | No. With nothing under it, it falls off the bottom at once.                                                                      |
-| Black wheels                                    | Decoration on the cart    | Yes, just: they hang about a stroke width below the bar. If they don't fit, they stay behind as four floating dots.              |
-| Purple lamp post and dock (one entity)          | Pushable, falls at start  | No. It falls off the bottom at once. Set to "stay put until touched", it falls when the hero lands on it, taking the hero along. |
-| Black lamp shade                                | Decoration on the lamp    | Yes.                                                                                                                             |
-| Blue drop on the dock                           | Goal, stays where drawn   | No. After the dock falls, the drop hangs in midair out of reach of every ledge.                                                  |
+| Element                                         | Becomes                   | Plays well?                                                                                                                   |
+| ----------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| "3 2 1 GO"                                      | Terrain                   | Yes. Small bumps left of the start; the kid can erase them.                                                                   |
+| Green stick figure                              | Hero piece                | Yes.                                                                                                                          |
+| Black ledge under the figure                    | Terrain                   | Yes. Black is never part of the hero.                                                                                         |
+| Red boat                                        | Hazard                    | Yes. Walking off either end of the start ledge lands on red; the hero must jump right over it.                                |
+| Black outline, left line and right hook of boat | Terrain                   | Yes. The hook's short arm is the only safe landing between the boat and the dock.                                             |
+| Red fire on the cart                            | Hazard, stays where drawn | Oddly. When the cart moves, the fire hangs in midair.                                                                         |
+| Purple cart                                     | Pushable, falls at start  | Yes, by luck. It rests on its own black wheels, so it stays up until the hero pushes it off them.                             |
+| Black wheels                                    | Terrain                   | Yes. Four small fixed bumps that hold the cart up.                                                                            |
+| Purple lamp post and dock (one entity)          | Pushable, falls at start  | Probably. Its ring hangs on the black shade inside it, so the whole lamp and dock hang there instead of falling off the page. |
+| Black lamp shade                                | Terrain                   | Yes. It is the hook the lamp hangs from.                                                                                      |
+| Blue drop on the dock                           | Goal, stays where drawn   | Yes, while the dock hangs.                                                                                                    |
 
-Verdict: not reliably winnable under the current rules. The kid drew the cart
-and the dock as fixed structures, and neither purple start behavior fits
-them. With both made static, the route is: jump right from the start ledge
-past the boat to the hook, drop to the dock, then get over the lamp post to
-the drop, which needs a jump of about 300 px (about 20% of page height), or
-erase the post. See open question 1.
+Verdict: probably winnable, but only because the black wheels and shade hold
+the cart and the lamp up; the kid drew them as fixed structures. Without that
+black, both would fall off the page at the start and leave the fire and the
+drop in midair. The route: jump right from the start ledge past the boat to
+the hook, drop to the dock, then get over the lamp post to the drop, which
+needs a jump of about 300 px (about 20% of page height), or erase the post.
+See open question 1.
 
 ### Measured from these drawings
 
@@ -227,10 +228,12 @@ erase the post. See open question 1.
 
 ### Open questions
 
-1. **Purple drawn as a fixed structure.** Should the editor's purple toggle
-   get a third choice, "never moves" (a purple platform)? And should purple
-   with nothing under it start that way? Without it, `platformer-fire-boat`
-   can't be played as drawn.
+1. **Purple drawn as a fixed structure.** Each purple object already has a
+   per-object editor toggle, "falls at start" (the default) or "stay put
+   until touched", stored in the edits as an entity property. Is a third
+   choice, "never moves" (a purple platform), also needed? In
+   `platformer-fire-boat` the cart and dock stay up only because black holds
+   them; drawn without it, neither existing choice would keep them there.
 2. **Hero piece starting on red.** If every hero piece starts touching red,
    the level restarts forever. Lean: the editor marks the piece and asks the
    kid to move or erase it, and the capsule is never grown into red ink.
