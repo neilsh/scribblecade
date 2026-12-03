@@ -45,8 +45,24 @@ describe("compilePlatformer", () => {
     expect(tiny.heroStarts[0]?.height).toBeCloseTo(0.48);
   });
 
-  it("makes one hero piece per separate green piece", () => {
-    const two = compilePlatformer(levelMapFromRows(["g..g", "kkkk"]));
+  it("makes one hero piece per green entity", () => {
+    // Pieces 2 cells apart join (a head and its body); 3 apart stay separate.
+    const two = compilePlatformer(levelMapFromRows(["g...g..g", "kkkkkkkk"]));
     expect(two.heroStarts).toHaveLength(2);
+    // 8 cells on the long edge, so a cell is 2 units. The second piece spans
+    // cells 4 to 7, centered at 12.
+    const second = two.heroStarts[1];
+    expect((second?.x ?? 0) + (second?.width ?? 0) / 2).toBeCloseTo(12);
+  });
+
+  it("keeps blue, red and purple ink to draw", () => {
+    const inked = compilePlatformer(
+      levelMapFromRows(["bb.r" + ".".repeat(12), "pppp" + ".".repeat(12)]),
+    );
+    expect(inked.otherInk).toEqual([
+      { color: "blue", box: { x: 0, y: 0, width: 2, height: 1 } },
+      { color: "red", box: { x: 3, y: 0, width: 1, height: 1 } },
+      { color: "purple", box: { x: 0, y: 1, width: 4, height: 1 } },
+    ]);
   });
 });

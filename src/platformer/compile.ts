@@ -1,6 +1,7 @@
-import { mergeCellRects, pieceBounds } from "../level/cell-rects";
+import { mergeCellRects } from "../level/cell-rects";
 import type { CellRect } from "../level/cell-rects";
-import type { LevelMap } from "../level/level-map";
+import { findEntities } from "../level/entities";
+import type { KeyColor, LevelMap } from "../level/level-map";
 import {
   HERO_MAX_HEIGHT,
   HERO_MAX_WIDTH,
@@ -26,13 +27,27 @@ export interface PlatformerLevel {
   readonly pageHeight: number;
   /** Black cells, merged into rectangles. */
   readonly terrain: readonly Box[];
-  /** Where each hero piece's collision box starts, one per green piece. */
+  /** Where each hero piece's collision box starts, one per green entity. */
   readonly heroStarts: readonly Box[];
+  /**
+   * Blue, red and purple cells, merged into rectangles. They have no role in
+   * the game yet (goals, hazards and pushables come later) and are drawn so
+   * the level looks like the drawing.
+   */
+  readonly otherInk: readonly InkBox[];
 }
+
+/** A box of ink of one key color. */
+interface InkBox {
+  readonly color: KeyColor;
+  readonly box: Box;
+}
+
+const OTHER_INK: readonly KeyColor[] = ["blue", "red", "purple"];
 
 /**
  * Compiles a level map for the platformer: black is terrain and each green
- * piece is a hero piece. Other colors get their roles in later steps.
+ * entity is a hero piece. Other colors get their roles in later steps.
  */
 export function compilePlatformer(map: LevelMap): PlatformerLevel {
   const cellSize = PAGE_LONG_EDGE / Math.max(map.width, map.height);
@@ -46,7 +61,10 @@ export function compilePlatformer(map: LevelMap): PlatformerLevel {
     pageWidth: map.width * cellSize,
     pageHeight: map.height * cellSize,
     terrain: mergeCellRects(map, "black").map(toBox),
-    heroStarts: pieceBounds(map, "green").map((piece) => heroBox(toBox(piece))),
+    heroStarts: findEntities(map, "green").map((entity) => heroBox(toBox(entity.bounds))),
+    otherInk: OTHER_INK.flatMap((color) =>
+      mergeCellRects(map, color).map((rect) => ({ color, box: toBox(rect) })),
+    ),
   };
 }
 

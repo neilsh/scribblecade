@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeCellRects, pieceBounds } from "./cell-rects";
+import { mergeCellRects } from "./cell-rects";
 import { levelMapFromRows } from "./level-map";
 
 describe("mergeCellRects", () => {
@@ -34,16 +34,5 @@ describe("mergeCellRects", () => {
 
   it("returns nothing when the color is absent", () => {
     expect(mergeCellRects(levelMapFromRows(["kk"]), "green")).toEqual([]);
-  });
-});
-
-describe("pieceBounds", () => {
-  it("finds separate pieces, joining cells that touch at corners", () => {
-    const map = levelMapFromRows(["g....", ".g..g", "....g", "gg..."]);
-    expect(pieceBounds(map, "green")).toEqual([
-      { x: 0, y: 0, width: 2, height: 2 },
-      { x: 4, y: 1, width: 1, height: 2 },
-      { x: 0, y: 3, width: 2, height: 1 },
-    ]);
   });
 });

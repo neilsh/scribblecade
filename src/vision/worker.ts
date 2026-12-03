@@ -1,29 +1,31 @@
 /// <reference lib="webworker" />
-import { type Corners, flattenPage } from "./flatten";
+import type { Corners } from "./flatten";
 import type { RgbaImage } from "./image";
+import { type ReadPage, readPage } from "./read-level";
 
-/** A request to the vision worker. */
-export interface FlattenRequest {
+/** A request to the vision worker: read the page inside `corners`. */
+export interface ReadPageRequest {
   readonly id: number;
   readonly photo: RgbaImage;
   readonly corners: Corners;
 }
 
 /** The worker's answer to one request. */
-export type FlattenResponse =
-  | { readonly id: number; readonly ok: true; readonly page: RgbaImage }
+export type ReadPageResponse =
+  | ({ readonly id: number; readonly ok: true } & ReadPage)
   | { readonly id: number; readonly ok: false; readonly error: string };
 
 declare const self: DedicatedWorkerGlobalScope;
 
-self.addEventListener("message", (event: MessageEvent<FlattenRequest>) => {
+self.addEventListener("message", (event: MessageEvent<ReadPageRequest>) => {
   const { id, photo, corners } = event.data;
   try {
-    const page = flattenPage(photo, corners);
-    const response: FlattenResponse = { id, ok: true, page };
+    const { page, map } = readPage(photo, corners);
+    const response: ReadPageResponse = { id, ok: true, page, map };
+    // The page is big, so move it instead of copying; the map is small.
     self.postMessage(response, [page.data.buffer]);
   } catch (error) {
-    const response: FlattenResponse = { id, ok: false, error: String(error) };
+    const response: ReadPageResponse = { id, ok: false, error: String(error) };
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
     self.postMessage(response);
   }
