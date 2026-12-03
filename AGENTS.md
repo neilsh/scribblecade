@@ -40,16 +40,11 @@ Node 22.12 or newer (see `.nvmrc`).
 
 ## Agent skills
 
-This repo uses [Matt Pocock's skills](https://github.com/mattpocock/skills),
-declared for Claude Code in `.claude/settings.json`. Declaring a plugin does
-not install it. In a local terminal, trust the folder, then run once:
-
-```sh
-claude plugin install mattpocock-skills@claude-plugins-official --scope project
-```
-
-Cloud sessions ignore marketplaces declared by a repo; there, enable the
-plugin on your claude.ai account instead.
+This repo uses [Matt Pocock's skills](https://github.com/mattpocock/skills)
+(MIT), vendored into `.claude/skills/` so they load in every Claude Code
+session, cloud sessions included. Don't edit them there; update them with
+`scripts/sync-mattpocock-skills.sh`. Don't also install the
+`mattpocock-skills` plugin, or each skill will show up twice.
 
 ### Issue tracker
 
