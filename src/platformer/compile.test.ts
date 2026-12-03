@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { levelMapFromRows } from "../level/level-map";
+import { applyEdits, paintStroke } from "../level/edits";
+import { EMPTY_CELL, keyColorCode, levelMapFromRows } from "../level/level-map";
 import { compilePlatformer } from "./compile";
 
 // 16 cells on the long edge, so one cell is one world unit.
@@ -84,6 +85,16 @@ describe("compilePlatformer", () => {
     );
     expect(marked.hazards).toEqual([{ x: 12, y: 0, width: 1, height: 2 }]);
     expect(marked.otherInk).toEqual([{ color: "red", box: { x: 1, y: 1, width: 1, height: 1 } }]);
+  });
+
+  it("plays the kid's edits: painted green is a hero, erased black is gone", () => {
+    const read = levelMapFromRows(["................", "kkkkkkkkkkkkkkkk"]);
+    const edits = new Map<number, number>();
+    paintStroke(read, edits, { x: 2, y: 0.5 }, { x: 3, y: 0.5 }, 0.5, keyColorCode("green"));
+    paintStroke(read, edits, { x: 8.5, y: 1.5 }, { x: 16, y: 1.5 }, 0.5, EMPTY_CELL);
+    const edited = compilePlatformer(applyEdits(read, edits));
+    expect(edited.heroStarts).toHaveLength(1);
+    expect(edited.terrain).toEqual([{ x: 0, y: 1, width: 8, height: 1 }]);
   });
 
   it("makes one goal per blue entity", () => {

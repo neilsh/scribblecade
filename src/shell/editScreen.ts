@@ -1,4 +1,4 @@
-import { type Edits, applyEdits, paintStroke } from "../level/edits";
+import { type Edits, applyEdits, paintStroke, type UndoStep, undoStroke } from "../level/edits";
 import { findEntities } from "../level/entities";
 import {
   EMPTY_CELL,
@@ -15,6 +15,11 @@ import "./editScreen.css";
 
 /** Brush radius in CSS pixels, so it feels the same on any screen. */
 const BRUSH_RADIUS = { thin: 6, thick: 18 } as const;
+/**
+ * Largest brush radius as a share of the map's width, so a brush stays
+ * small enough to fix a detail when the page is shown small.
+ */
+const MAX_BRUSH_SHARE = { thin: 0.01, thick: 0.03 } as const;
 /** A brush always covers at least about one cell. */
 const MIN_BRUSH_CELLS = 0.75;
 /** Strokes the Undo button can take back. */
@@ -35,8 +40,8 @@ export interface EditSession {
   readonly page: RgbaImage;
   readonly read: LevelMap;
   readonly edits: Edits;
-  /** Edits before each stroke, newest last, for Undo. */
-  readonly undo: Edits[];
+  /** What each stroke changed, newest last, for Undo. */
+  readonly undo: UndoStep[];
   /** The tool and brush size last picked, kept when coming back from play. */
   brush?: { tool: Tool; size: BrushSize };
 }
@@ -59,15 +64,16 @@ export function showEditScreen(
   actions: { readonly onPlay: (map: LevelMap) => void; readonly onBack: () => void },
 ): void {
   const { page, read, edits, undo } = session;
-  const noHero = findEntities(applyEdits(read, edits), "green").length === 0;
-  let tool: Tool = noHero ? "green" : (session.brush?.tool ?? "eraser");
+  const hasHero = (): boolean => findEntities(applyEdits(read, edits), "green").length > 0;
+  let tool: Tool = hasHero() ? (session.brush?.tool ?? "eraser") : "green";
   let size: BrushSize = session.brush?.size ?? "thick";
 
-  const hint = el(
-    "p",
-    { className: "hint" },
-    noHero ? "I can't find a green hero. Paint one in green!" : "Fix any wrong colors, then play!",
-  );
+  const hint = el("p", { className: "hint" });
+  const showHint = (): void => {
+    hint.textContent = hasHero()
+      ? "Fix any wrong colors, then play!"
+      : "I can't find a green hero. Paint one in green!";
+  };
 
   const pageCanvas = el("canvas", { className: "edit-page" });
   pageCanvas.width = page.width;
@@ -80,39 +86,44 @@ export function showEditScreen(
   inkCanvas.height = read.height;
   const ink = inkCanvas.getContext("2d");
   const pixels = new ImageData(read.width, read.height);
+  fillInk(pixels, applyEdits(read, edits));
   const board = el("div", { className: "edit-board" }, [pageCanvas, inkCanvas]);
 
+  // Painting changes single pixels of the ink layer; a frame puts them on screen.
+  const setPixel = (index: number, value: number): void => {
+    writeInk(pixels.data, index, value);
+  };
   let drawRequest = 0;
   const draw = (): void => {
     drawRequest = 0;
     if (!inkCanvas.isConnected || !ink) return;
-    fillInk(pixels, applyEdits(read, edits));
     ink.putImageData(pixels, 0, 0);
-    undoButton.disabled = undo.length === 0;
   };
   const redraw = (): void => {
     drawRequest ||= requestAnimationFrame(draw);
   };
 
-  // One finger paints at a time, so a resting palm or a second finger
-  // doesn't smear the page.
-  let painter: { id: number; last: { x: number; y: number }; changed: boolean } | undefined;
+  // One finger paints at a time, so a second finger doesn't smear the page.
+  let painter: { id: number; last: { x: number; y: number }; step: UndoStep } | undefined;
   const toCells = (event: PointerEvent) => {
     const box = inkCanvas.getBoundingClientRect();
+    const radius = Math.min(
+      (BRUSH_RADIUS[size] * read.width) / box.width,
+      MAX_BRUSH_SHARE[size] * read.width,
+    );
     return {
       point: {
         x: ((event.clientX - box.left) * read.width) / box.width,
         y: ((event.clientY - box.top) * read.height) / box.height,
       },
-      radius: Math.max(MIN_BRUSH_CELLS, (BRUSH_RADIUS[size] * read.width) / box.width),
+      radius: Math.max(MIN_BRUSH_CELLS, radius),
     };
   };
   const paintTo = (event: PointerEvent): void => {
     if (!painter) return;
     const { point, radius } = toCells(event);
     const value = tool === "eraser" ? EMPTY_CELL : keyColorCode(tool);
-    if (paintStroke(read, edits, painter.last, point, radius, value)) {
-      painter.changed = true;
+    if (paintStroke(read, edits, painter.last, point, radius, value, painter.step, setPixel)) {
       redraw();
     }
     painter.last = point;
@@ -121,9 +132,7 @@ export function showEditScreen(
     if (painter || event.button !== 0) return;
     event.preventDefault();
     board.setPointerCapture(event.pointerId);
-    undo.push(new Map(edits));
-    if (undo.length > MAX_UNDO) undo.shift();
-    painter = { id: event.pointerId, last: toCells(event).point, changed: false };
+    painter = { id: event.pointerId, last: toCells(event).point, step: new Map() };
     paintTo(event);
   });
   board.addEventListener("pointermove", (event) => {
@@ -131,11 +140,14 @@ export function showEditScreen(
   });
   const endStroke = (event: PointerEvent): void => {
     if (event.pointerId !== painter?.id) return;
-    // A tap that changed nothing leaves nothing to undo.
-    if (!painter.changed) undo.pop();
+    // A stroke that changed nothing leaves nothing to undo.
+    if (painter.step.size > 0) {
+      undo.push(painter.step);
+      if (undo.length > MAX_UNDO) undo.shift();
+    }
     painter = undefined;
     undoButton.disabled = undo.length === 0;
-    redraw();
+    showHint();
   };
   board.addEventListener("pointerup", endStroke);
   board.addEventListener("pointercancel", endStroke);
@@ -176,11 +188,13 @@ export function showEditScreen(
     sizeButtons.set(s, sizeButton);
   }
   const undoButton = toolButton("Undo", "Undo", () => {
-    const previous = undo.pop();
-    if (!previous) return;
-    edits.clear();
-    for (const [index, value] of previous) edits.set(index, value);
+    // Not in the middle of a stroke: it isn't on the Undo list yet.
+    if (painter) return;
+    const step = undo.pop();
+    if (!step) return;
+    undoStroke(read, edits, step, setPixel);
     undoButton.disabled = undo.length === 0;
+    showHint();
     redraw();
   });
 
@@ -195,6 +209,28 @@ export function showEditScreen(
     actions.onPlay(map);
   };
 
+  // Fixing the corners reads the page again, so ask first when there is
+  // painting to lose.
+  const buttons = el("div", { className: "buttons" });
+  const showButtons = (): void => {
+    buttons.replaceChildren(button("Fix corners", askFirst), playButton(play));
+  };
+  const askFirst = (): void => {
+    if (edits.size === 0) {
+      actions.onBack();
+      return;
+    }
+    hint.textContent = "Fix the corners? Your painting will be lost.";
+    buttons.replaceChildren(
+      button("Keep painting", () => {
+        showButtons();
+        showHint();
+      }),
+      button("Start over", actions.onBack),
+    );
+  };
+  showButtons();
+
   root.replaceChildren(
     el("div", { className: "snap edit" }, [
       hint,
@@ -204,28 +240,28 @@ export function showEditScreen(
         ...sizeButtons.values(),
         undoButton,
       ]),
-      el("div", { className: "buttons" }, [
-        button("Fix corners", actions.onBack),
-        playButton(play),
-      ]),
+      buttons,
     ]),
   );
   showChoices();
+  showHint();
+  undoButton.disabled = undo.length === 0;
   draw();
 }
 
-/** Writes a level map's ink into `pixels`, one pixel per cell; empty cells stay clear. */
+/** Writes a level map's ink into `pixels`, one pixel per cell. */
 function fillInk(pixels: ImageData, map: LevelMap): void {
-  const { data } = pixels;
-  for (let i = 0; i < map.cells.length; i++) {
-    const code = map.cells[i] ?? EMPTY_CELL;
-    const color = code === EMPTY_CELL ? undefined : KEY_COLORS[code - 1];
-    const rgb = color ? INK_COLORS[color] : 0;
-    data[i * 4] = (rgb >> 16) & 0xff;
-    data[i * 4 + 1] = (rgb >> 8) & 0xff;
-    data[i * 4 + 2] = rgb & 0xff;
-    data[i * 4 + 3] = color ? INK_ALPHA : 0;
-  }
+  for (let i = 0; i < map.cells.length; i++) writeInk(pixels.data, i, map.cells[i] ?? EMPTY_CELL);
+}
+
+/** Colors one cell's pixel by its cell value; empty cells stay clear. */
+function writeInk(data: Uint8ClampedArray, index: number, value: number): void {
+  const color = value === EMPTY_CELL ? undefined : KEY_COLORS[value - 1];
+  const rgb = color ? INK_COLORS[color] : 0;
+  data[index * 4] = (rgb >> 16) & 0xff;
+  data[index * 4 + 1] = (rgb >> 8) & 0xff;
+  data[index * 4 + 2] = rgb & 0xff;
+  data[index * 4 + 3] = color ? INK_ALPHA : 0;
 }
 
 function cssColor(rgb: number): string {

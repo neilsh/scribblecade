@@ -23,9 +23,16 @@ export function applyEdits(read: LevelMap, edits: ReadonlyMap<number, number>): 
 }
 
 /**
+ * What a stroke changed, to undo it: each cell's edit before the stroke
+ * first touched it (`undefined` when it had none).
+ */
+export type UndoStep = Map<number, number | undefined>;
+
+/**
  * Paints `value` into `edits` on every cell whose center lies within
  * `radius` cells of the line from `from` to `to`: one stretch of a brush
- * stroke. Returns whether any cell changed.
+ * stroke. Each cell that changes is recorded in `step` (first change only)
+ * and passed to `onChange`. Returns whether any cell changed.
  */
 export function paintStroke(
   read: LevelMap,
@@ -34,6 +41,8 @@ export function paintStroke(
   to: CellPoint,
   radius: number,
   value: number,
+  step?: UndoStep,
+  onChange?: (index: number, value: number) => void,
 ): boolean {
   const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - radius));
   const right = Math.min(read.width - 1, Math.ceil(Math.max(from.x, to.x) + radius));
@@ -47,12 +56,31 @@ export function paintStroke(
       const index = y * read.width + x;
       const before = edits.get(index) ?? read.cells[index];
       if (before === value) continue;
+      if (step && !step.has(index)) step.set(index, edits.get(index));
+      onChange?.(index, value);
       if (read.cells[index] === value) edits.delete(index);
       else edits.set(index, value);
       changed = true;
     }
   }
   return changed;
+}
+
+/**
+ * Takes back one stroke: puts every cell it changed back as it was. Calls
+ * `onChange` with each cell's value afterwards.
+ */
+export function undoStroke(
+  read: LevelMap,
+  edits: Edits,
+  step: UndoStep,
+  onChange?: (index: number, value: number) => void,
+): void {
+  for (const [index, before] of step) {
+    if (before === undefined) edits.delete(index);
+    else edits.set(index, before);
+    onChange?.(index, before ?? read.cells[index] ?? 0);
+  }
 }
 
 /** Squared distance from (x, y) to the line segment from `a` to `b`. */

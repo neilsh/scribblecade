@@ -278,8 +278,8 @@ post. See open question 1.
 4. **Hero piece starting on red.** If every hero piece starts touching red,
    the level restarts forever. Lean: the editor marks the piece and asks the
    kid to move or erase it, and the capsule is never grown into red ink.
-   Until the editor exists, a red entity that touches a hero piece where it
-   starts is drawn but harmless (see v1 simplifications).
+   Until the editor marks it, a red entity that touches a hero piece where
+   it starts is drawn but harmless (see v1 simplifications).
 5. **Restart button.** If a pushable the route needs falls off the page, the
    only way to restart is to lose every hero piece, and with no red in reach
    there is no way at all, since falling off the bottom respawns. Lean: a
@@ -392,9 +392,11 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   Play waits until there is one.
 - The v1 editor shows the read colors over the faded page, with a paint
   brush for each key color, an eraser, a thin and a thick brush (sized in
-  screen pixels, so they feel the same on any screen) and Undo, one stroke
-  at a time. One finger paints at a time. The entity tool and per-object
-  toggles come in step 2.
+  screen pixels, so they feel the same on any screen, but never more than
+  1% or 3% of the page's width) and Undo, one stroke
+  at a time. One finger paints at a time. Fix corners asks first when there
+  is painting to lose. The entity tool and per-object toggles come in
+  step 2.
 - Controls: arrow keys, WASD and Space, plus on touch screens (a finger
   as the main pointer, or from the first touch) big left and right buttons
   beside the page on the left and a jump button on the right, never over

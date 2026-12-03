@@ -37,6 +37,12 @@
   gap: 10px;
 }
 
+.edit .tool,
+.edit .big-button {
+  /* No double-tap zoom when a kid taps Undo twice quickly. */
+  touch-action: manipulation;
+}
+
 .edit .tool {
   box-sizing: border-box;
   min-width: 64px;
@@ -124,5 +130,67 @@
 
   .edit .hint {
     font-size: 1.25rem;
+  }
+}
+
+/* Phones held sideways: tools in a column beside the page, so the page
+   keeps most of the height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .snap.edit {
+    display: grid;
+    grid-template:
+      "hint tools" auto
+      "board tools" minmax(0, 1fr)
+      "board buttons" auto / minmax(0, 1fr) auto;
+    align-items: start;
+    justify-items: center;
+    min-height: 0;
+    height: 100dvh;
+    padding: 8px 12px;
+    gap: 6px 12px;
+  }
+
+  .snap.edit .hint {
+    grid-area: hint;
+    font-size: 1rem;
+  }
+
+  .edit .edit-board {
+    grid-area: board;
+  }
+
+  .edit .edit-page {
+    max-height: calc(100dvh - 60px);
+  }
+
+  .edit .tools {
+    grid-area: tools;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 6px;
+  }
+
+  .edit .tool {
+    min-width: 48px;
+    height: 48px;
+    padding: 0 6px;
+    font-size: 0.85rem;
+  }
+
+  .edit .swatch {
+    width: 48px;
+  }
+
+  .edit .buttons {
+    grid-area: buttons;
+    flex-direction: column;
+    width: auto;
+    gap: 6px;
+  }
+
+  .edit .buttons .big-button {
+    min-height: 48px;
+    padding: 6px 12px;
+    font-size: 1.1rem;
   }
 }

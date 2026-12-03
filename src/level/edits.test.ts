@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEdits, type Edits, paintStroke } from "./edits";
+import { applyEdits, type Edits, paintStroke, type UndoStep, undoStroke } from "./edits";
 import { EMPTY_CELL, keyColorCode, levelMapFromRows } from "./level-map";
 import type { LevelMap } from "./level-map";
 
@@ -66,5 +66,35 @@ describe("paintStroke", () => {
     const edits: Edits = new Map();
     expect(paintStroke(read, edits, { x: 0, y: 0.5 }, { x: 2, y: 0.5 }, 1, RED)).toBe(false);
     expect(edits.size).toBe(0);
+  });
+});
+
+describe("undoStroke", () => {
+  it("takes back one stroke and only that one", () => {
+    const read = levelMapFromRows(["kk..."]);
+    const edits: Edits = new Map();
+    const first: UndoStep = new Map();
+    paintStroke(read, edits, { x: 0.5, y: 0.5 }, { x: 1.5, y: 0.5 }, 0.4, RED, first);
+    const second: UndoStep = new Map();
+    // Back and forth over the same cells: each is recorded once, as it was.
+    paintStroke(read, edits, { x: 1.5, y: 0.5 }, { x: 4.5, y: 0.5 }, 0.4, GREEN, second);
+    paintStroke(read, edits, { x: 4.5, y: 0.5 }, { x: 1.5, y: 0.5 }, 0.4, EMPTY_CELL, second);
+    expect(rows(applyEdits(read, edits))).toEqual(["r...."]);
+
+    const changed: [number, number][] = [];
+    undoStroke(read, edits, second, (index, value) => changed.push([index, value]));
+    expect(rows(applyEdits(read, edits))).toEqual(["rr..."]);
+    expect(changed).toContainEqual([1, RED]);
+    expect(changed).toContainEqual([4, EMPTY_CELL]);
+    undoStroke(read, edits, first);
+    expect(rows(applyEdits(read, edits))).toEqual(["kk..."]);
+    expect(edits.size).toBe(0);
+  });
+
+  it("records nothing for a stroke that changes nothing", () => {
+    const read = levelMapFromRows(["rr"]);
+    const step: UndoStep = new Map();
+    paintStroke(read, new Map(), { x: 0, y: 0.5 }, { x: 2, y: 0.5 }, 1, RED, step);
+    expect(step.size).toBe(0);
   });
 });
