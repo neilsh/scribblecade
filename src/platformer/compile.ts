@@ -29,12 +29,23 @@ export interface PlatformerLevel {
   readonly terrain: readonly Box[];
   /** Where each hero piece's collision box starts, one per green entity. */
   readonly heroStarts: readonly Box[];
+  /** One goal per blue entity. */
+  readonly goals: readonly Goal[];
+  /** Red cells, merged into rectangles: only the ink is deadly. */
+  readonly hazards: readonly Box[];
   /**
-   * Blue, red and purple cells, merged into rectangles. They have no role in
-   * the game yet (goals, hazards and pushables come later) and are drawn so
-   * the level looks like the drawing.
+   * Purple cells, merged into rectangles. Pushables come in step 2; until
+   * then purple is drawn so the level looks like the drawing.
    */
   readonly otherInk: readonly InkBox[];
+}
+
+/** A blue entity to collect. */
+interface Goal {
+  /** The smallest box holding all of it. */
+  readonly bounds: Box;
+  /** Its cells, merged into rectangles. Touching any of them collects it. */
+  readonly boxes: readonly Box[];
 }
 
 /** A box of ink of one key color. */
@@ -43,11 +54,10 @@ interface InkBox {
   readonly box: Box;
 }
 
-const OTHER_INK: readonly KeyColor[] = ["blue", "red", "purple"];
-
 /**
- * Compiles a level map for the platformer: black is terrain and each green
- * entity is a hero piece. Other colors get their roles in later steps.
+ * Compiles a level map for the platformer: black is terrain, each green
+ * entity is a hero piece, each blue entity a goal and red ink a hazard.
+ * Purple gets its role in step 2.
  */
 export function compilePlatformer(map: LevelMap): PlatformerLevel {
   const cellSize = PAGE_LONG_EDGE / Math.max(map.width, map.height);
@@ -62,10 +72,23 @@ export function compilePlatformer(map: LevelMap): PlatformerLevel {
     pageHeight: map.height * cellSize,
     terrain: mergeCellRects(map, "black").map(toBox),
     heroStarts: findEntities(map, "green").map((entity) => heroBox(toBox(entity.bounds))),
-    otherInk: OTHER_INK.flatMap((color) =>
-      mergeCellRects(map, color).map((rect) => ({ color, box: toBox(rect) })),
-    ),
+    goals: findEntities(map, "blue").map((entity) => ({
+      bounds: toBox(entity.bounds),
+      boxes: mergeCellRects(onlyCells(map, entity.cells), "blue").map(toBox),
+    })),
+    hazards: mergeCellRects(map, "red").map(toBox),
+    otherInk: mergeCellRects(map, "purple").map((rect) => ({
+      color: "purple" as const,
+      box: toBox(rect),
+    })),
   };
+}
+
+/** A copy of `map` holding only the given cells. */
+function onlyCells(map: LevelMap, indexes: readonly number[]): LevelMap {
+  const cells = new Uint8Array(map.cells.length);
+  for (const i of indexes) cells[i] = map.cells[i] ?? 0;
+  return { width: map.width, height: map.height, cells };
 }
 
 /**

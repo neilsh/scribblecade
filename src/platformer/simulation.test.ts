@@ -318,7 +318,7 @@ describe("platformer simulation", () => {
     let respawnedAt = -1;
     for (let i = 0; i < 120 && respawnedAt < 0; i++) {
       sim.step(IDLE);
-      if (sim.events.some((e) => e.piece === 0)) respawnedAt = sim.tick;
+      if (sim.events.some((e) => e.type === "respawned" && e.piece === 0)) respawnedAt = sim.tick;
     }
     expect(respawnedAt).toBeGreaterThan(0);
     expect(sim.heroPosition(0)).toEqual(start);
@@ -376,5 +376,165 @@ describe("platformer simulation", () => {
     expect(out[3]).toBe(0);
     expect(out[4]).toBe(1);
     expect(out[5]).toBeCloseTo(sim.heroPosition(1).x, 4);
+  });
+});
+
+/** Steps until `done` or `limit` ticks, collecting every event. */
+function runUntil(
+  sim: PlatformerSimulation,
+  actions: Actions,
+  limit: number,
+  done: (events: readonly PlatformerEvent[]) => boolean = () => false,
+): PlatformerEvent[] {
+  const events: PlatformerEvent[] = [];
+  for (let i = 0; i < limit; i++) {
+    sim.step(actions);
+    events.push(...sim.events);
+    if (done(sim.events)) break;
+  }
+  return events;
+}
+
+describe("platformer goals and hazards", () => {
+  /** A floor with two goals to the right of the hero. */
+  const TWO_GOALS = [
+    "",
+    "",
+    "",
+    "..gg........b.......b",
+    "..gg........b.......b",
+    "..gg........b.......b",
+    "k".repeat(32),
+  ].map(pad);
+
+  it("collects a goal by touching it and counts down", async () => {
+    const sim = await simulate(compilePlatformer(levelMapFromRows(TWO_GOALS)));
+    expect(sim.goalsLeft).toBe(2);
+    const events = runUntil(sim, RIGHT, 120, (step) => step.some((e) => e.type === "collected"));
+    expect(events.filter((e) => e.type === "collected")).toEqual([
+      { type: "collected", goal: 0, left: 1 },
+    ]);
+    expect(sim.goalsLeft).toBe(1);
+    expect(sim.won).toBe(false);
+    // Walking on doesn't collect it twice.
+    sim.step(RIGHT);
+    expect(sim.events).toEqual([]);
+  });
+
+  it("wins after the last goal, then nothing moves", async () => {
+    const sim = await simulate(compilePlatformer(levelMapFromRows(TWO_GOALS)));
+    const events = runUntil(sim, RIGHT, 300, (step) => step.some((e) => e.type === "won"));
+    expect(events.map((e) => e.type)).toEqual(["collected", "collected", "won"]);
+    expect(sim.won).toBe(true);
+    expect(sim.goalsLeft).toBe(0);
+    const at = sim.heroPosition(0);
+    runUntil(sim, RIGHT, 30);
+    expect(sim.heroPosition(0)).toEqual(at);
+  });
+
+  it("starts over on restart after a win", async () => {
+    const sim = await simulate(compilePlatformer(levelMapFromRows(TWO_GOALS)));
+    const start = sim.heroPosition(0);
+    runUntil(sim, RIGHT, 300, (step) => step.some((e) => e.type === "won"));
+    sim.restart();
+    expect(sim.won).toBe(false);
+    expect(sim.goalsLeft).toBe(2);
+    expect(sim.heroPosition(0)).toEqual(start);
+    sim.step(RIGHT);
+    expect(sim.heroPosition(0).x).toBeGreaterThan(start.x);
+  });
+
+  it("never wins a level with no goals", async () => {
+    const sim = await simulate(compilePlatformer(levelMapFromRows(STEP_UP)));
+    const events = runUntil(sim, RIGHT, 60);
+    expect(events).toEqual([]);
+    expect(sim.won).toBe(false);
+  });
+
+  it("destroys a hero piece that touches red, and the other plays on", async () => {
+    // The left hero walks into a red post; the right one has room.
+    const rows = [
+      "",
+      "",
+      "",
+      "..gg....r.........gg",
+      "..gg....r.........gg",
+      "..gg....r.........gg",
+      "k".repeat(32),
+    ].map(pad);
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
+    const events = runUntil(sim, RIGHT, 60, (step) => step.length > 0);
+    expect(events).toEqual([{ type: "destroyed", piece: 0 }]);
+    expect(sim.heroAlive(0)).toBe(false);
+    expect(sim.heroAlive(1)).toBe(true);
+    // A destroyed piece stays where it was; the other keeps walking.
+    const gone = sim.heroPosition(0);
+    const alive = sim.heroPosition(1);
+    runUntil(sim, RIGHT, 10);
+    expect(sim.heroPosition(0)).toEqual(gone);
+    expect(sim.heroPosition(1).x).toBeGreaterThan(alive.x);
+  });
+
+  it("restarts the whole level when every hero piece is destroyed", async () => {
+    const rows = [
+      "",
+      "",
+      "",
+      ".b..gg....r........b",
+      ".b..gg....r........b",
+      ".b..gg....r........b",
+      "k".repeat(32),
+    ].map(pad);
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
+    const start = sim.heroPosition(0);
+    // Collect the goal on the left, then walk right into the red post
+    // before reaching the other goal.
+    runUntil(sim, LEFT, 60, (step) => step.some((e) => e.type === "collected"));
+    expect(sim.goalsLeft).toBe(1);
+    const events = runUntil(sim, RIGHT, 240, (step) => step.some((e) => e.type === "restarted"));
+    expect(events.slice(-2)).toEqual([{ type: "destroyed", piece: 0 }, { type: "restarted" }]);
+    expect(sim.heroAlive(0)).toBe(true);
+    expect(sim.heroPosition(0)).toEqual(start);
+    expect(sim.goalsLeft).toBe(2);
+  });
+
+  it("is safe inside a red outline: only the ink is deadly", async () => {
+    const rows = [
+      "",
+      "rrrrrrrrrrrr",
+      "r..........r",
+      "r..........r",
+      "r....gg....r",
+      "r....gg....r",
+      "r....gg....r",
+      "rkkkkkkkkkkr",
+      "k".repeat(32),
+    ].map(pad);
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
+    const calm = runUntil(sim, IDLE, 60);
+    expect(calm).toEqual([]);
+    const walked = runUntil(sim, LEFT, 120, (step) => step.length > 0);
+    expect(walked).toContainEqual({ type: "destroyed", piece: 0 });
+  });
+
+  it("collects a goal reached by jumping", async () => {
+    const rows = [
+      "",
+      "",
+      "",
+      ".....b",
+      ".....b",
+      "",
+      "",
+      "",
+      "..gg",
+      "..gg",
+      "..gg",
+      "k".repeat(32),
+    ].map(pad);
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
+    runUntil(sim, IDLE, 10);
+    const events = runUntil(sim, RIGHT_JUMP, 40, (step) => step.some((e) => e.type === "won"));
+    expect(events.map((e) => e.type)).toEqual(["collected", "won"]);
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { findEntities } from "../level/entities";
 import { noActions } from "../platformer/actions";
 import { compilePlatformer } from "../platformer/compile";
-import { createPlatformerSimulation } from "../platformer/simulation";
+import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
 import { KEY_COLORS, keyColorCode, type KeyColor, type LevelMap } from "../level/level-map";
 import { flattenPage, orderCorners } from "./flatten";
 import type { RgbaImage } from "./image";
@@ -107,12 +107,12 @@ describe("a fixture played as a level", () => {
       const level = compilePlatformer(readFixture(name));
       const sim = await createPlatformerSimulation(level);
       try {
-        const respawns: number[] = [];
+        const events: PlatformerEvent[] = [];
         for (let i = 0; i < 120; i++) {
           sim.step(noActions());
-          for (const event of sim.events) respawns.push(event.piece);
+          events.push(...sim.events);
         }
-        expect(respawns).toEqual([]);
+        expect(events).toEqual([]);
         level.heroStarts.forEach((start, piece) => {
           // Settled within a few percent of the page of where it was drawn.
           const at = sim.heroPosition(piece);

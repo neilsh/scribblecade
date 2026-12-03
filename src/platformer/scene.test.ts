@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { levelMapFromRows } from "../level/level-map";
 import { compilePlatformer } from "./compile";
-import { platformerScene } from "./scene";
+import { goalSpriteId, platformerScene } from "./scene";
 
 describe("platformerScene", () => {
   it("draws terrain in black and each hero piece as a green sprite", () => {
@@ -14,5 +14,24 @@ describe("platformerScene", () => {
       [0, "green"],
       [1, "green"],
     ]);
+  });
+
+  it("draws red ink as still rects and each goal as a blue sprite after the heroes", () => {
+    const level = compilePlatformer(levelMapFromRows(["g.....bb.......r", "kkkkkkb.....kkkr"]));
+    const scene = platformerScene(level);
+    expect(scene.rects.filter((r) => r.color === "red")).toEqual([
+      { x: 15, y: 0, width: 1, height: 2, color: "red" },
+    ]);
+    const goal = scene.sprites.find((s) => s.id === goalSpriteId(level, 0));
+    expect(goal).toEqual({
+      id: 1,
+      x: 6,
+      y: 0,
+      rects: [
+        { x: 0, y: 0, width: 2, height: 1 },
+        { x: 0, y: 1, width: 1, height: 1 },
+      ],
+      color: "blue",
+    });
   });
 });

@@ -14,20 +14,30 @@ export interface SceneSetup {
   readonly sprites: readonly SceneSprite[];
 }
 
-/** A still rectangle, from its top-left corner. */
-interface SceneRect {
+/** A rectangle, from its top-left corner. */
+interface Rect {
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
+}
+
+/** A still rectangle. */
+interface SceneRect extends Rect {
   readonly color: KeyColor;
 }
 
-/** A moving rectangle, centered on its transform. Ids are small integers. */
+/**
+ * Something that can move or vanish, made of rectangles of one color. Ids
+ * are small integers.
+ */
 interface SceneSprite {
   readonly id: number;
-  readonly width: number;
-  readonly height: number;
+  /** Where it is drawn until a transform moves it. */
+  readonly x: number;
+  readonly y: number;
+  /** Its shape, relative to its position. */
+  readonly rects: readonly Rect[];
   readonly color: KeyColor;
 }
 
@@ -41,5 +51,7 @@ export const TRANSFORM_STRIDE = 4;
 export interface Renderer {
   /** Places each sprite listed in `transforms` and draws a frame. */
   render(transforms: Float32Array): void;
+  /** Shows or hides a sprite, such as a collected goal. */
+  setVisible(id: number, visible: boolean): void;
   destroy(): void;
 }

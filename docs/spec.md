@@ -51,6 +51,13 @@ Rules:
   "stay put until touched"; the choice is stored in the edits as a property
   of that entity.
 - Hero pieces do not push each other.
+- A hero piece collects a goal by touching any of its ink; the goal
+  vanishes and the counter goes down. Collecting the last one wins: a "You
+  win!" message with Play again, and nothing moves meanwhile. A level with
+  no blue can't be won.
+- Red is not solid. A hero piece that overlaps red ink vanishes on the spot
+  ("destroyed"); the others play on. One sound each plays for collecting a
+  goal, a destroyed hero piece and a win.
 - When every hero piece is destroyed, the whole level restarts: hero pieces,
   goals and pushables go back to their start. There is no game over. _Open:
   whether there are lives._
@@ -327,8 +334,10 @@ Layers, each testable on its own:
 4. **Presentation.** Renderer, input-to-actions, audio. The renderer gets a
    plain scene description: a per-level setup call (textures, outlines,
    sprites with stable ids), a reused per-frame numeric transform array
-   (id, x, y, angle), and an event list. The event list isn't wired yet: the
-   simulation emits events, but nothing plays them until sounds arrive.
+   (id, x, y, angle), and an event list. The play screen turns the
+   simulation's events into sounds (synthesized with Web Audio, so there
+   are no sound files), hidden sprites, the goal counter and the win
+   message.
    Avoid per-frame allocations. **No PixiJS types leak out of the
    renderer**, so a 2.5D renderer can replace it later.
 5. **App shell.** Preact screens: snap, corners, check, edit, play, gallery.
@@ -377,10 +386,9 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - Until the check and edit steps arrive, tapping the fourth corner goes
   straight to play, and Back returns to the corners. With no green on the
   page, the app shows the page and asks for a green hero instead.
-- Blue, red and purple are drawn where they were read but have no role in
-  play yet: goals and hazards come with the win and lose rules, pushables in
-  step 2. A black stroke across a purple object (the cart's wheels) splits
-  it into separate entities.
+- Purple is drawn where it was read but has no role in play yet; pushables
+  come in step 2. A black stroke across a purple object (the cart's wheels)
+  splits it into separate entities.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 

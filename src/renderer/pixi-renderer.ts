@@ -44,9 +44,9 @@ export async function createPixiRenderer(host: HTMLElement, scene: SceneSetup): 
 
   const sprites: Graphics[] = [];
   for (const sprite of scene.sprites) {
-    const shape = new Graphics()
-      .rect(-sprite.width / 2, -sprite.height / 2, sprite.width, sprite.height)
-      .fill(INK[sprite.color]);
+    const shape = new Graphics();
+    for (const rect of sprite.rects) shape.rect(rect.x, rect.y, rect.width, rect.height);
+    shape.fill(INK[sprite.color]).position.set(sprite.x, sprite.y);
     sprites[sprite.id] = shape;
     page.addChild(shape);
   }
@@ -68,6 +68,10 @@ export async function createPixiRenderer(host: HTMLElement, scene: SceneSetup): 
       }
       fitPage();
       app.render();
+    },
+    setVisible(id, visible) {
+      const sprite = sprites[id];
+      if (sprite) sprite.visible = visible;
     },
     destroy() {
       app.destroy(true, { children: true });

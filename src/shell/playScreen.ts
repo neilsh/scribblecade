@@ -1,9 +1,12 @@
+import { cueFor } from "../audio/cues";
+import { createSounds } from "../audio/sounds";
 import { createKeyboardInput } from "../input/keyboard";
 import type { LevelMap } from "../level/level-map";
 import { createFixedStepper } from "../loop/fixed-step";
 import { compilePlatformer } from "../platformer/compile";
-import { platformerScene } from "../platformer/scene";
-import { createPlatformerSimulation } from "../platformer/simulation";
+import type { PlatformerLevel } from "../platformer/compile";
+import { goalSpriteId, platformerScene } from "../platformer/scene";
+import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
 import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
@@ -14,30 +17,30 @@ import "./playScreen.css";
 const MAX_STEPS_PER_FRAME = 5;
 
 /**
- * Plays a level map in the platformer, filling `root`. With `onBack`, a
- * Back button stops the game and calls it.
+ * Plays a level map in the platformer, filling `root`, with a goal counter
+ * and a "You win!" message. With `onBack`, a Back button stops the game and
+ * calls it.
  */
 export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () => void) {
   document.body.classList.add("playing");
   const stage = el("div", "stage");
-  root.replaceChildren(stage);
+  const counter = el("div", "goal-counter");
+  counter.setAttribute("aria-label", "Goals left");
+  const win = el("div", "win");
+  win.hidden = true;
+  root.replaceChildren(stage, counter, win);
   let stopped = false;
   // A function, so checks after each await see a Back tap made meanwhile.
   const isStopped = (): boolean => stopped;
   let stop = (): void => {
     stopped = true;
   };
-  if (onBack) {
-    const back = el("button", "back-button");
-    back.type = "button";
-    back.textContent = "Back";
-    back.addEventListener("click", () => {
-      stop();
-      document.body.classList.remove("playing");
-      onBack();
-    });
-    root.append(back);
-  }
+  const goBack = (): void => {
+    stop();
+    document.body.classList.remove("playing");
+    onBack?.();
+  };
+  if (onBack) root.append(button("Back", "back-button", goBack));
 
   const level = compilePlatformer(map);
   const simulation = await createPlatformerSimulation(level);
@@ -58,6 +61,45 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     return;
   }
   const input = createKeyboardInput(window);
+  const sounds = createSounds(window);
+  const showGoalsLeft = (): void => {
+    counter.hidden = level.goals.length === 0;
+    counter.textContent = String(simulation.goalsLeft);
+  };
+  const playAgain = (): void => {
+    simulation.restart();
+    showEverything(renderer, level);
+    showGoalsLeft();
+    win.hidden = true;
+  };
+  win.append(
+    el("p", "win-title", "You win!"),
+    button("Play again", "big-button", playAgain),
+    ...(onBack ? [button("New photo", "big-button", goBack)] : []),
+  );
+  showGoalsLeft();
+  const handle = (event: PlatformerEvent): void => {
+    const cue = cueFor(event);
+    if (cue) sounds.play(cue);
+    switch (event.type) {
+      case "collected":
+        renderer.setVisible(goalSpriteId(level, event.goal), false);
+        showGoalsLeft();
+        break;
+      case "destroyed":
+        renderer.setVisible(event.piece, false);
+        break;
+      case "restarted":
+        showEverything(renderer, level);
+        showGoalsLeft();
+        break;
+      case "won":
+        win.hidden = false;
+        break;
+      case "respawned":
+        break;
+    }
+  };
   const stepper = createFixedStepper(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME);
   const transforms = new Float32Array(simulation.heroCount * TRANSFORM_STRIDE);
   let frameRequest = 0;
@@ -65,6 +107,7 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     stopped = true;
     cancelAnimationFrame(frameRequest);
     input.dispose();
+    sounds.dispose();
     renderer.destroy();
     simulation.free();
   };
@@ -74,7 +117,10 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     try {
       const steps = stepper.advance((now - last) / 1000);
       last = now;
-      for (let i = 0; i < steps; i++) simulation.step(input.next());
+      for (let i = 0; i < steps; i++) {
+        simulation.step(input.next());
+        for (const event of simulation.events) handle(event);
+      }
       simulation.writeTransforms(transforms);
       renderer.render(transforms);
     } catch (error) {
@@ -108,8 +154,26 @@ export function showOops(root: HTMLElement, error: unknown, onBack?: () => void)
   }
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string) {
+/** Shows every hero piece and goal again, after a restart. */
+function showEverything(renderer: Renderer, level: PlatformerLevel): void {
+  level.heroStarts.forEach((_start, piece) => {
+    renderer.setVisible(piece, true);
+  });
+  level.goals.forEach((_goal, index) => {
+    renderer.setVisible(goalSpriteId(level, index), true);
+  });
+}
+
+function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
+  const node = el("button", className, label);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = "") {
   const node = document.createElement(tag);
   node.className = className;
+  node.textContent = text;
   return node;
 }
