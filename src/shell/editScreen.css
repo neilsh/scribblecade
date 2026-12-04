@@ -282,13 +282,66 @@
   cursor: pointer;
 }
 
-/* What can be done to the picked thing, in a light blue band. */
+/* What can be done to the picked thing, in a light blue band. It takes the
+   place of the tools and the buttons below them while the thing is picked. */
 .edit .picked {
   padding: 8px 12px;
   border-radius: 20px;
   background: #e3f5ff;
 }
 
-.edit .picked[hidden] {
+.edit .tools[hidden],
+.edit .buttons[hidden] {
   display: none;
+}
+
+/* Beside the page: as wide as the tools, from the top down. */
+@media (orientation: landscape) and (min-aspect-ratio: 5/4),
+  (orientation: landscape) and (max-height: 560px) {
+  .edit .tools.picked {
+    grid-area: auto;
+    grid-row: 1 / -1;
+    grid-column: 2;
+    display: flex;
+    align-content: flex-start;
+    box-sizing: border-box;
+    width: 236px;
+    max-height: 100%;
+    overflow: auto;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .edit .tools.picked {
+    padding: 6px;
+    width: 222px;
+  }
+}
+
+/* The size handle by the picked thing's top right corner: a blue dot big
+   enough for a finger, kept inside the page. */
+.edit .size-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #40c4ff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  /* Up and right of the corner, so it doesn't hide a small thing. */
+  translate: calc(-50% + 14px) calc(-50% - 14px);
+  touch-action: none;
+  cursor: nesw-resize;
+}
+
+.edit .size-handle[hidden] {
+  display: none;
+}
+
+.edit .size-handle:focus-visible {
+  outline: 4px solid #ffd23f;
+  outline-offset: 2px;
 }

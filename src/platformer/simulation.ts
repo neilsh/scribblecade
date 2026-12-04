@@ -14,6 +14,7 @@ import type { Actions } from "./actions";
 import type { Box, PlatformerLevel, Pushable } from "./compile";
 import {
   COYOTE_SECONDS,
+  DOUBLE_JUMP_HEIGHT,
   JUMP_BUFFER_SECONDS,
   JUMP_HEIGHT,
   JUMP_RISE_SECONDS,
@@ -42,6 +43,16 @@ export type PlatformerEvent =
    * feet.
    */
   | { readonly type: "landed"; readonly piece: number; readonly x: number; readonly y: number }
+  /**
+   * A hero piece jumped again in the air; (x, y) is the middle of its feet
+   * as it jumped.
+   */
+  | {
+      readonly type: "doubleJumped";
+      readonly piece: number;
+      readonly x: number;
+      readonly y: number;
+    }
   /** A hero piece touched red ink and is gone; (x, y) is where its middle was. */
   | { readonly type: "destroyed"; readonly piece: number; readonly x: number; readonly y: number }
   /** A pushable fell off the bottom and is gone until the level restarts. */
@@ -105,6 +116,7 @@ export interface PlatformerSimulation {
 const DT = 1 / STEPS_PER_SECOND;
 const GRAVITY = (2 * JUMP_HEIGHT * PAGE_LONG_EDGE) / JUMP_RISE_SECONDS ** 2;
 const JUMP_SPEED = GRAVITY * JUMP_RISE_SECONDS;
+const DOUBLE_JUMP_SPEED = Math.sqrt(2 * GRAVITY * DOUBLE_JUMP_HEIGHT * PAGE_LONG_EDGE);
 const COYOTE_TICKS = Math.round(COYOTE_SECONDS * STEPS_PER_SECOND);
 const JUMP_BUFFER_TICKS = Math.round(JUMP_BUFFER_SECONDS * STEPS_PER_SECOND);
 /** Gap the character controller keeps between a hero and terrain. */
@@ -174,6 +186,8 @@ interface HeroPiece {
   coyoteTicks: number;
   /** Ticks left in which an early jump press still counts. */
   bufferedJumpTicks: number;
+  /** Whether it may still jump in the air before it lands. */
+  canDoubleJump: boolean;
 }
 
 interface PushableBody {
@@ -283,6 +297,14 @@ export async function createPlatformerSimulation(
       hero.fallSpeed = -JUMP_SPEED;
       hero.bufferedJumpTicks = 0;
       hero.coyoteTicks = 0;
+    } else if (jumpPressed && hero.canDoubleJump && !landingSoon(hero)) {
+      // In the air, too late for a jump from the ground. A double jump
+      // starts afresh, whether the hero was rising or falling.
+      hero.fallSpeed = -DOUBLE_JUMP_SPEED;
+      hero.bufferedJumpTicks = 0;
+      hero.canDoubleJump = false;
+      const at = hero.body.translation();
+      events.push({ type: "doubleJumped", piece, x: at.x, y: at.y + hero.halfHeight });
     }
     if (hero.grounded && hero.fallSpeed >= 0) {
       // Resting on the ground: snap-to-ground keeps the hero there, and
@@ -342,6 +364,7 @@ export async function createPlatformerSimulation(
     }
     if (grounded) {
       hero.coyoteTicks = COYOTE_TICKS;
+      hero.canDoubleJump = true;
       hero.fallSpeed = Math.min(hero.fallSpeed, 0);
     } else {
       hero.coyoteTicks = Math.max(0, hero.coyoteTicks - 1);
@@ -359,6 +382,28 @@ export async function createPlatformerSimulation(
         y: at.y + moved.y + hero.halfHeight,
       });
     }
+  };
+
+  /**
+   * Whether a falling hero piece will touch down within the jump buffer's
+   * time, so a press now should be a full jump on landing, not a double jump.
+   */
+  const landingSoon = (hero: HeroPiece): boolean => {
+    if (hero.fallSpeed <= 0) return false;
+    const reach = hero.fallSpeed * JUMP_BUFFER_TICKS * DT;
+    const hit = world.castShape(
+      hero.collider.translation(),
+      hero.collider.rotation(),
+      { x: 0, y: 1 },
+      hero.collider.shape,
+      0,
+      reach,
+      true,
+      MOVE_FILTER,
+      undefined,
+      hero.collider,
+    );
+    return hit !== null;
   };
 
   /**
@@ -683,6 +728,7 @@ function putBack(hero: HeroPiece): void {
   hero.grounded = false;
   hero.coyoteTicks = 0;
   hero.bufferedJumpTicks = 0;
+  hero.canDoubleJump = true;
 }
 
 function addSensorBox(world: World, box: Box): Collider {
@@ -838,5 +884,6 @@ function createHero(world: World, box: Box): HeroPiece {
     grounded: false,
     coyoteTicks: 0,
     bufferedJumpTicks: 0,
+    canDoubleJump: true,
   };
 }

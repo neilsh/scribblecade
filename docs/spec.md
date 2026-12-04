@@ -255,7 +255,8 @@ post. See open question 1.
   or some separate figures become one piece.
 - **Jump.** The triangles route needs about 13% of page height up and 10% of
   page width across. A default jump of about 15% of page height is a good
-  first target; the fire-boat lamp post needs more.
+  first target; the fire-boat lamp post needs more, which a double jump
+  gives.
 - **Color reading.** Both photos of each drawing give the same entities by
   eye. The no-flash fire has small dark flecks inside it; as black they stay
   terrain inside red, which is harmless. Dark strokes inside a fill should
@@ -411,9 +412,20 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   Upgrade to traced outlines only if play feels bad.
 - Corners: auto-guess plus drag. Colors: fixed anchors plus tap-to-teach plus
   a paint brush. Clever detection comes later, measured on holdout photos.
-- Until the check step arrives, tapping the fourth corner goes straight to
-  the edit step. Back from play returns to the edit step with the edits
-  kept; Fix corners there reads the page again and drops them. With no
+- The corners step guesses the page (in the vision worker) and shows four
+  big handles to drag, by finger or mouse. The guess is the printed frame
+  when at least three of its sides show, each side a straight line fitted
+  to where rays in from the photo's edge first cross thin dark lines, with
+  a side that runs off the photo taken as the photo's edge; else the
+  paper's edges the same way; else the handles start a little inside the
+  photo's corners and the hint asks the kid to drag them. Each corner is
+  fitted from the halves of its two sides nearest it, since lenses bow
+  straight lines a little. On the eight fixture photos the guess is within
+  about 0.5% of the long edge of corners read by eye.
+- Until the check step arrives, Done on the corners goes straight to the
+  edit step. Back from play returns to the edit step with the edits kept;
+  Fix corners there goes back to the corners where they were, and reading
+  the page again drops the edits. With no
   green on the page, the edit step asks the kid to paint a green hero, and
   Play waits until there is one. With no blue, it says there is no goal to
   win yet, but Play still works.
@@ -428,12 +440,27 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   erased as one Undo step, and a purple one switched between "Falls" (the
   default) and "Stays put". A property is anchored to the entity's first
   cell, and the entity keeps it while any anchor lies among its cells; a
-  thing painted apart from its anchor falls again.
+  thing painted apart from its anchor falls again. While a thing is picked,
+  what can be done to it, with Undo and Done, takes the place of the tools
+  and of Fix corners and Play; Done or a tap on empty page puts them back.
+- The picked thing can be resized, as one Undo step: by dragging a blue dot
+  by its top right corner (away from the thing grows it), by pinching with
+  two fingers anywhere on the page, or with the arrow keys on the dot. One
+  drag or pinch makes it 5 times bigger or smaller at most. A resize keeps
+  the middle of the thing's bottom edge still, so a thing standing on a
+  floor still stands there, and scales its cells: growing, each cell copies
+  the one under its middle; shrinking, a cell keeps ink if any cell it
+  covers had some, so thin lines survive. It never paints over other ink
+  or off the page. A purple thing keeps "Stays put" when resized. With a
+  thing picked, a tap picks only when the finger lifts, so a pinch never
+  picks something else.
 - Controls: arrow keys, WASD and Space, plus on touch screens (a finger
   as the main pointer, or from the first touch) big left and right buttons
   beside the page on the left and a jump button on the right, never over
   the page. Every finger counts on its own, so holding right and tapping
   jump works, and a finger sliding from one button to the other switches.
+  Pressing jump again in the air makes one double jump, about three
+  quarters as high as a jump from the ground; landing gives it back.
   While playing the page doesn't scroll, zoom or select text. Held upright,
   the buttons sit in a row under the page instead; on a small phone held
   sideways the page shrinks to make room for them.
@@ -486,10 +513,10 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - The same sound plays at most once in 0.15 s, and the last goal plays only
   the win sound.
 - Juice: a sparkle where a goal is collected, a puff where a hero piece is
-  destroyed, a little dust when one lands from a fall or jump, and on a win
-  confetti over the page before "You win!" pops in. Effects come from a
-  fixed pool of particles in the renderer, driven by the simulation's
-  events.
+  destroyed, a little dust when one lands from a fall or jump or double
+  jumps, and on a win confetti over the page before "You win!" pops in.
+  Effects come from a fixed pool of particles in the renderer, driven by
+  the simulation's events.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 

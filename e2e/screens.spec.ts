@@ -8,14 +8,8 @@ import { expect, type Page, test } from "@playwright/test";
  */
 
 const PHOTO = fileURLToPath(new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url));
-/** The photo's size, and its page corners (as in src/vision/read-level.test.ts). */
+/** The photo's size in pixels. */
 const PHOTO_SIZE = { width: 2048, height: 1542 };
-const CORNERS = [
-  [135, 18],
-  [1997, 42],
-  [2017, 1510],
-  [75, 1496],
-] as const;
 
 /** Smallest control a finger can hit, in CSS pixels (Apple asks for 44). */
 const MIN_TARGET = 44;
@@ -104,29 +98,47 @@ async function expectFits(page: Page, options: FitOptions): Promise<void> {
   expect(await misfits(page, options)).toEqual([]);
 }
 
-/** Opens the photo and taps its corners, as a finger or a mouse would. */
+/** Opens the photo, lets the page be found, and taps Done, as a kid would. */
 async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   await page.goto("./");
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
   const photo = page.locator("canvas.photo");
   await expect(photo).toBeVisible();
+  // Finding the page takes a moment; the handles then sit on its corners.
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeEnabled({ timeout: 30_000 });
   await expectFits(page, { picture: "canvas.photo" });
-  const box = await photo.boundingBox();
-  if (!box) throw new Error("The photo has no box");
-  for (const [x, y] of CORNERS) {
-    const at = {
-      x: box.x + (x / PHOTO_SIZE.width) * box.width,
-      y: box.y + (y / PHOTO_SIZE.height) * box.height,
-    };
-    // One tap at a time, in order, as a kid would.
-    // oxlint-disable-next-line no-await-in-loop -- the taps must not overlap
-    if (hasTouch) await page.touchscreen.tap(at.x, at.y);
-    // oxlint-disable-next-line no-await-in-loop -- the clicks must not overlap
-    else await page.mouse.click(at.x, at.y);
-  }
+  if (hasTouch) await done.tap();
+  else await done.click();
   // Reading the page takes a few seconds on a slow machine.
   await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
 }
+
+test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
+  // A mouse drag stands in for a finger; touch drags need a real device.
+  test.skip(hasTouch, "Mouse only");
+  await page.goto("./");
+  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeEnabled({ timeout: 30_000 });
+  const box = await page.locator("canvas.photo").boundingBox();
+  if (!box) throw new Error("The photo has no box");
+  // The page's top-left corner, where the handle was put, is near the
+  // photo's own; drag it over to the bottom right, then Done.
+  const at = (x: number, y: number) => ({
+    x: box.x + (x / PHOTO_SIZE.width) * box.width,
+    y: box.y + (y / PHOTO_SIZE.height) * box.height,
+  });
+  const from = at(135, 18);
+  const to = at(1950, 1450);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await page.mouse.up();
+  await done.click();
+  // Corners that make no page shape get a friendly nudge, not a read.
+  await expect(page.getByText("that's not a page shape")).toBeVisible();
+});
 
 test("the start screen fits", async ({ page }) => {
   await page.goto("./");
@@ -185,4 +197,68 @@ test("the play screen fits, with the right controls", async ({ page, hasTouch, v
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator(".edit-board")).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
+});
+
+test("a picked thing grows with its size handle, and with a pinch", async ({ page, hasTouch }) => {
+  await openPhoto(page, hasTouch);
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  const at = (x: number, y: number) => ({
+    x: board.x + board.width * x,
+    y: board.y + board.height * y,
+  });
+
+  // A purple stroke, then pick it: a purple thing has the most to change.
+  await page.getByRole("button", { name: "Purple" }).click();
+  const from = at(0.4, 0.55);
+  const to = at(0.5, 0.55);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Pick" }).click();
+  await page.mouse.click(at(0.45, 0.55).x, at(0.45, 0.55).y);
+  const handle = page.getByRole("slider", { name: "Size" });
+  await expect(handle).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stays put" })).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+  const sizeNow = async () => Number(await handle.getAttribute("aria-valuenow"));
+  const before = await sizeNow();
+
+  // Dragging the handle up and right makes it bigger, as one Undo step.
+  const start = await handle.boundingBox();
+  if (!start) throw new Error("The handle has no box");
+  const grab = { x: start.x + start.width / 2, y: start.y + start.height / 2 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 60, grab.y - 60, { steps: 6 });
+  await page.mouse.up();
+  const grown = await sizeNow();
+  expect(grown).toBeGreaterThan(before);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(handle).toBeHidden();
+
+  // Two fingers spreading apart on the page make the picked thing bigger.
+  if (!hasTouch) return;
+  await page.mouse.click(at(0.45, 0.55).x, at(0.45, 0.55).y);
+  await expect(handle).toBeVisible();
+  expect(await sizeNow()).toBe(before);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (type: "touchStart" | "touchMove" | "touchEnd", spread: number) => {
+    const points =
+      type === "touchEnd"
+        ? []
+        : [
+            { x: at(0.45, 0.75).x - spread, y: at(0.45, 0.75).y, id: 1 },
+            { x: at(0.45, 0.75).x + spread, y: at(0.45, 0.75).y, id: 2 },
+          ];
+    await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  };
+  await touch("touchStart", 20);
+  for (const spread of [30, 40, 50, 60]) {
+    // oxlint-disable-next-line no-await-in-loop -- the fingers move one step at a time
+    await touch("touchMove", spread);
+  }
+  await touch("touchEnd", 0);
+  expect(await sizeNow()).toBeGreaterThan(before);
 });

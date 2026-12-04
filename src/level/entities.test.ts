@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entityAt, findEntities } from "./entities";
+import { boundsOf, entityAt, findEntities } from "./entities";
 import { levelMapFromRows } from "./level-map";
 
 describe("findEntities", () => {
@@ -52,5 +52,16 @@ describe("entityAt", () => {
   it("finds nothing beyond reach, even at the page's edge", () => {
     expect(entityAt(map, 3 * 5 + 0, 1)).toBeUndefined();
     expect(entityAt(map, 4, 1)).toBeUndefined();
+  });
+});
+
+describe("boundsOf", () => {
+  it("is the smallest rectangle holding the cells", () => {
+    // Cells (1, 0), (3, 2) and (2, 1) on a map 5 cells wide.
+    expect(boundsOf([1, 13, 7], 5)).toEqual({ x: 1, y: 0, width: 3, height: 3 });
+  });
+
+  it("is empty for no cells", () => {
+    expect(boundsOf([], 5)).toEqual({ x: 0, y: 0, width: 0, height: 0 });
   });
 });

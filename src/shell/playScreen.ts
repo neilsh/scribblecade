@@ -147,6 +147,7 @@ export async function playLevel(
         renderer.effect("destroyed", event.x, event.y, "green");
         break;
       case "landed":
+      case "doubleJumped":
         renderer.effect("land", event.x, event.y, "black");
         break;
       case "restarted":

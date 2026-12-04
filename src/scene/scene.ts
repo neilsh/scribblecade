@@ -61,7 +61,8 @@ export const TRANSFORM_STRIDE = 4;
  *
  * - `collect`: a sparkle where a goal was picked up.
  * - `destroyed`: a puff where a hero piece vanished.
- * - `land`: a little dust at a hero piece's feet.
+ * - `land`: a little dust at a hero piece's feet, as it lands or double
+ *   jumps.
  * - `win`: confetti raining down over the whole page.
  */
 export type Effect = "collect" | "destroyed" | "land" | "win";

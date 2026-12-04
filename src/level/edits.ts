@@ -1,4 +1,5 @@
-import type { LevelMap } from "./level-map";
+import { boundsOf } from "./entities";
+import { EMPTY_CELL, type LevelMap } from "./level-map";
 
 /**
  * A kid's fixes to a level map, kept apart from what the vision pipeline
@@ -160,4 +161,88 @@ export function paintCells(
     changed = true;
   }
   return changed;
+}
+
+/**
+ * Resizes the thing made of `cells` by `scale`, keeping the middle of its
+ * bottom edge where it was, so a thing standing on a floor still stands
+ * there. Its shape is scaled cell by cell: growing, each new cell copies
+ * the cell under its middle; shrinking, a new cell gets ink if any cell it
+ * covers had some, so thin lines don't vanish. New cells only go where the
+ * map is empty, never over other ink or off the map. Each cell that changes
+ * is recorded in `step` and passed to `onChange`, as in `paintCells`.
+ * Returns the cells the thing is made of afterwards, or undefined, changing
+ * nothing, when none would be left.
+ */
+export function resizeCells(
+  read: LevelMap,
+  edits: Edits,
+  cells: readonly number[],
+  scale: number,
+  step?: UndoStep,
+  onChange?: (index: number, value: number) => void,
+): number[] | undefined {
+  const valueAt = (index: number): number => edits.get(index) ?? read.cells[index] ?? EMPTY_CELL;
+  const first = cells[0];
+  if (first === undefined || !(scale > 0)) return undefined;
+  const value = valueAt(first);
+  if (value === EMPTY_CELL) return undefined;
+  const own = new Set(cells);
+  const from = boundsOf(cells, read.width);
+  const width = Math.max(1, Math.round(from.width * scale));
+  const height = Math.max(1, Math.round(from.height * scale));
+  const left = Math.round(from.x + (from.width - width) / 2);
+  const top = from.y + from.height - height;
+
+  const next: number[] = [];
+  for (let ty = 0; ty < height; ty++) {
+    const y = top + ty;
+    if (y < 0 || y >= read.height) continue;
+    const [sy0, sy1] = sourceSpan(ty, from.height, height);
+    for (let tx = 0; tx < width; tx++) {
+      const x = left + tx;
+      if (x < 0 || x >= read.width) continue;
+      const [sx0, sx1] = sourceSpan(tx, from.width, width);
+      let inked = false;
+      for (let sy = sy0; sy < sy1 && !inked; sy++) {
+        for (let sx = sx0; sx < sx1 && !inked; sx++) {
+          inked = own.has((from.y + sy) * read.width + from.x + sx);
+        }
+      }
+      const index = y * read.width + x;
+      if (inked && (own.has(index) || valueAt(index) === EMPTY_CELL)) next.push(index);
+    }
+  }
+  if (next.length === 0) return undefined;
+  const kept = new Set(next);
+  paintCells(
+    read,
+    edits,
+    cells.filter((index) => !kept.has(index)),
+    EMPTY_CELL,
+    step,
+    onChange,
+  );
+  paintCells(
+    read,
+    edits,
+    next.filter((index) => !own.has(index)),
+    value,
+    step,
+    onChange,
+  );
+  return next;
+}
+
+/**
+ * The cells, from first to just past last, along one side of a thing `from`
+ * cells long that new cell `at` of the resized thing, `to` cells long,
+ * takes its ink from.
+ */
+function sourceSpan(at: number, from: number, to: number): [number, number] {
+  if (to >= from) {
+    const middle = Math.floor(((at + 0.5) * from) / to);
+    return [middle, middle + 1];
+  }
+  return [Math.floor((at * from) / to), Math.floor(((at + 1) * from) / to)];
 }
