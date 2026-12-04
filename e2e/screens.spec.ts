@@ -517,6 +517,50 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   await expectFits(page, { picture: ".edit-board" });
 });
 
+test("a World starts a new level with only its black, saved with no photo", async ({ page }) => {
+  await openPhoto(page, false);
+  await waitForSavedLevels(page, 1);
+  await page.reload();
+  const worlds = page.getByRole("button", { name: "Worlds" });
+  await expect(worlds).toBeVisible();
+  await worlds.click();
+  const world = page.getByRole("button", { name: "World 1", exact: true });
+  await expect(world).toBeVisible();
+  await expectFits(page, { picture: ".gallery-screen .hint", anySize: true });
+  await world.click();
+  await expect(page.locator(".edit-board")).toBeVisible();
+  // Only black: no colors to fix, and no hero until the kid draws one.
+  await expect(page.getByRole("button", { name: "Fix colors" })).toHaveCount(0);
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  await page.getByRole("button", { name: "Green" }).click();
+  await page.mouse.move(board.x + board.width * 0.5, board.y + board.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(board.x + board.width * 0.52, board.y + board.height * 0.25, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  // Checked with a hero drawn, as the other edit steps are: the hint is then short.
+  await expectFits(page, { picture: ".edit-board" });
+  await page.getByRole("button", { name: "Play!" }).click();
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
+  await waitForSavedLevels(page, 2);
+
+  // Hiding the World never breaks the level made from it.
+  await page.goto("./");
+  await page.getByRole("button", { name: "Worlds" }).click();
+  // Its black was left as it was, so it made no copy of the World.
+  await expect(page.getByRole("button", { name: "World 2", exact: true })).toHaveCount(0);
+  const hide = page.getByRole("button", { name: "Hide World 1" });
+  await hide.click();
+  await hide.click();
+  await expect(page.getByRole("button", { name: "World 1", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "My levels" }).click();
+  await page.getByRole("button", { name: "Level 1" }).click();
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
+});
+
 test("Detailed mode exports, deletes and imports levels", async ({ page }) => {
   await openPhoto(page, false);
   // The level is saved as the editor opens.

@@ -78,6 +78,12 @@ Where a kid's **Stickers** are kept, across **Levels**: they star favorites
 and hide junk there.
 _Avoid_: Library, gallery
 
+**Background**:
+A **Level**'s black ink kept whole, at its **Page** size, to start new
+**Levels** from. Kids see these as "Worlds". One per **Level**, with no
+copies of the same drawing.
+_Avoid_: World (in code; it means the physics world), template, backdrop
+
 **Gallery**:
 The screen listing a kid's saved **Levels**, shown to them as "My levels".
 Not where **Stickers** are kept; that is the **Shelf**.

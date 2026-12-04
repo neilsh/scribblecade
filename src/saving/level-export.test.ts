@@ -1,6 +1,6 @@
 import { MAZE_RULES } from "../platformer/rules";
 import { describe, expect, it } from "vitest";
-import { levelMapFromRows } from "../level/level-map";
+import { keyColorCode, levelMapFromRows } from "../level/level-map";
 import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
 import { exportLevels, importLevels, withFreshIds } from "./level-export";
 import { memoryLevelStore, SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";
@@ -82,6 +82,23 @@ describe("exporting and importing levels", () => {
     const file = JSON.parse(await exportLevels([], shelf)) as { stickers: unknown[] };
     file.stickers.push({ ...shelf[0], color: "black" }, { ...shelf[0], cells: [9, 9] });
     expect(importLevels(JSON.stringify(file)).stickers).toHaveLength(2);
+  });
+
+  it("brings back a level with no photo, and the backgrounds", async () => {
+    const { photo: _photo, corners: _corners, ...rest } = level("w", 4);
+    const fromWorld: SavedLevel = { ...rest, background: "world-1" };
+    const black = keyColorCode("black");
+    const map = { width: 3, height: 2, cells: new Uint8Array([black, 0, 0, black, black, 0]) };
+    const world = { id: "world-1", level: "a", savedAt: 1, map, starred: true, hidden: true };
+    const back = importLevels(await exportLevels([fromWorld], [], [world]));
+    expect(back.levels[0]).not.toHaveProperty("photo");
+    expect(back.levels[0]).not.toHaveProperty("corners");
+    expect(back.levels[0]?.background).toBe("world-1");
+    expect(back.backgrounds).toEqual([world]);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test made this file just above
+    const file = JSON.parse(await exportLevels([], [], [world])) as { backgrounds: unknown[] };
+    file.backgrounds.push({ ...world, runs: [1] }, { ...world, width: -1 });
+    expect(importLevels(JSON.stringify(file)).backgrounds).toHaveLength(1);
   });
 
   it("rejects a file that isn't an export, and skips broken levels", async () => {

@@ -4,14 +4,12 @@ import { validRules } from "../platformer/rules";
 import { KEY_COLORS, type LevelMap } from "../level/level-map";
 import type { Feel } from "../platformer/simulation";
 import type { ShelfSticker } from "../level/repeat-stickers";
+import { type Background, fromRuns, toRuns } from "../level/backgrounds";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";
 
 /** An export file: saved levels as JSON, their pictures as data URLs. */
 const FORMAT = "scribblecade-levels";
 const VERSION = 1;
-
-type Picture = "photo" | "page" | "evenPage";
-const PICTURES: readonly Picture[] = ["photo", "page", "evenPage"];
 
 async function toDataUrl(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -36,20 +34,23 @@ function fromDataUrl(url: unknown): Blob | undefined {
   }
 }
 
-/** Saved levels, and the shelf if given, as the text of an export file. */
+/** Saved levels, and the shelf and backgrounds if given, as the text of an export file. */
 export async function exportLevels(
   levels: readonly SavedLevel[],
   shelf: readonly ShelfSticker[] = [],
+  backgrounds: readonly Background[] = [],
 ): Promise<string> {
   const records = await Promise.all(
     levels.map(async (level) => {
-      const [photo, page, evenPage] = await Promise.all(
-        PICTURES.map((key) => toDataUrl(level[key])),
-      );
+      const [photo, page, evenPage] = await Promise.all([
+        level.photo && toDataUrl(level.photo),
+        toDataUrl(level.page),
+        toDataUrl(level.evenPage),
+      ]);
       // A level map's cells are a typed array; JSON keeps them as a plain list.
       return {
         ...level,
-        photo,
+        ...(photo === undefined ? {} : { photo }),
         page,
         evenPage,
         map: { ...level.map, cells: [...level.map.cells] },
@@ -57,7 +58,20 @@ export async function exportLevels(
     }),
   );
   const stickers = shelf.map((sticker) => ({ ...sticker, cells: [...sticker.cells] }));
-  return JSON.stringify({ format: FORMAT, version: VERSION, levels: records, stickers });
+  // A background's black is kept as runs: plain lists of its cells would be huge.
+  const worlds = backgrounds.map(({ map, ...rest }) => ({
+    ...rest,
+    width: map.width,
+    height: map.height,
+    runs: toRuns(map),
+  }));
+  return JSON.stringify({
+    format: FORMAT,
+    version: VERSION,
+    levels: records,
+    stickers,
+    backgrounds: worlds,
+  });
 }
 
 /** What reading an export file found. */
@@ -67,6 +81,8 @@ export interface ImportResult {
   readonly skipped: number;
   /** The shelf's stickers in the file; any that don't read are left out. */
   readonly stickers: ShelfSticker[];
+  /** The backgrounds in the file; any that don't read are left out. */
+  readonly backgrounds: Background[];
 }
 
 /**
@@ -79,7 +95,9 @@ export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
 export function importLevels(text: string): ImportResult {
   const file: unknown = JSON.parse(text);
   if (typeof file !== "object" || file === null) throw new Error("Not a levels file.");
-  const { format, version, levels, stickers } = file as Partial<Record<string, unknown>>;
+  const { format, version, levels, stickers, backgrounds } = file as Partial<
+    Record<string, unknown>
+  >;
   if (format !== FORMAT || version !== VERSION || !Array.isArray(levels)) {
     throw new Error("Not a levels file this version can read.");
   }
@@ -91,24 +109,33 @@ export function importLevels(text: string): ImportResult {
   const shelf = Array.isArray(stickers)
     ? stickers.map(readSticker).filter((sticker) => sticker !== undefined)
     : [];
-  return { levels: read, skipped: levels.length - read.length, stickers: shelf };
+  const worlds = Array.isArray(backgrounds)
+    ? backgrounds.map(readBackground).filter((background) => background !== undefined)
+    : [];
+  return {
+    levels: read,
+    skipped: levels.length - read.length,
+    stickers: shelf,
+    backgrounds: worlds,
+  };
 }
 
 function readLevel(record: unknown): SavedLevel | undefined {
   if (typeof record !== "object" || record === null) return undefined;
   const fields = record as Partial<Record<keyof SavedLevel, unknown>>;
   const map = readMap(fields.map);
-  const [photo, page, evenPage] = PICTURES.map((key) => fromDataUrl(fields[key]));
+  const [photo, page, evenPage] = [fields.photo, fields.page, fields.evenPage].map(fromDataUrl);
   const { id, savedAt, version, corners, teachTaps, colorKey, edits, entityEdits } = fields;
+  // A level started from a background has neither photo nor corners.
+  const noPhoto = fields.photo === undefined && corners === undefined;
   if (
     !map ||
-    !photo ||
+    (!noPhoto && (!photo || !isCorners(corners))) ||
     !page ||
     !evenPage ||
     version !== SAVED_LEVEL_VERSION ||
     typeof id !== "string" ||
     typeof savedAt !== "number" ||
-    !isCorners(corners) ||
     !isList<SavedLevel["teachTaps"][number]>(teachTaps, isTeachTap) ||
     !isColorKey(colorKey) ||
     !isList<SavedLevel["edits"][number]>(edits, (edit) =>
@@ -120,15 +147,16 @@ function readLevel(record: unknown): SavedLevel | undefined {
   ) {
     return undefined;
   }
+  const shot = photo && isCorners(corners) ? { photo, corners } : undefined;
   // Built field by field, so nothing else in the file is kept.
   const level: SavedLevel = {
     version,
     id,
     savedAt,
-    photo,
+    ...shot,
     page,
     evenPage,
-    corners,
+    ...(typeof fields.background === "string" ? { background: fields.background } : {}),
     teachTaps,
     colorKey,
     map,
@@ -171,6 +199,31 @@ function readSticker(record: unknown): ShelfSticker | undefined {
   };
 }
 
+function readBackground(record: unknown): Background | undefined {
+  if (typeof record !== "object" || record === null) return undefined;
+  const { id, level, savedAt, starred, hidden, width, height, runs } = record as Partial<
+    Record<string, unknown>
+  >;
+  if (typeof id !== "string" || typeof level !== "string" || !Number.isFinite(savedAt))
+    return undefined;
+  if (typeof starred !== "boolean" || !isWhole(width) || !isWhole(height) || !Array.isArray(runs))
+    return undefined;
+  if (width < 1 || height < 1 || width * height > MAX_BACKGROUND_CELLS) return undefined;
+  const map = fromRuns(width, height, runs as unknown[]);
+  if (!map) return undefined;
+  return {
+    id,
+    level,
+    savedAt: Number(savedAt),
+    map,
+    starred,
+    ...(hidden === true ? { hidden } : {}),
+  };
+}
+
+/** A background bigger than this many cells isn't one this app made. */
+const MAX_BACKGROUND_CELLS = 1024 * 1024;
+
 /** Cell values: empty plus the five key colors. */
 const CELL_VALUES = KEY_COLORS.length + 1;
 
@@ -193,7 +246,7 @@ function isPoint(value: unknown): value is { x: number; y: number } {
   return Number.isFinite(x) && Number.isFinite(y);
 }
 
-function isCorners(value: unknown): value is SavedLevel["corners"] {
+function isCorners(value: unknown): value is NonNullable<SavedLevel["corners"]> {
   return Array.isArray(value) && value.length === 4 && value.every(isPoint);
 }
 
