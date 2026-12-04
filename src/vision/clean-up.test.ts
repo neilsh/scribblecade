@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { type LevelMap, levelMapFromRows } from "../level/level-map";
-import { absorbFlecks, cleanUp, clearFringes, dropStrays, removeFrame } from "./clean-up";
+import {
+  absorbFlecks,
+  cleanUp,
+  clearFringes,
+  closeGaps,
+  dropStrays,
+  removeFrame,
+} from "./clean-up";
 
 /** A level map as text rows again, the inverse of `levelMapFromRows`. */
 function rows(map: LevelMap): string[] {
@@ -201,5 +208,69 @@ describe("cleanUp keeps ground drawn near the bottom edge", () => {
         ),
       ),
     ).toBe(300 * 4);
+  });
+});
+
+describe("closeGaps", () => {
+  it("fills gaps up to 2 cells wide between strokes of one color", () => {
+    const map = levelMapFromRows([
+      "..........",
+      ".rr.rr..rr",
+      ".rr.rr..rr",
+      ".rr.rr..rr",
+      "..........",
+    ]);
+    expect(rows(closeGaps(map))).toEqual([
+      "..........",
+      ".rrrrrrrrr",
+      ".rrrrrrrrr",
+      ".rrrrrrrrr",
+      "..........",
+    ]);
+  });
+
+  it("leaves gaps of 3 cells or more open", () => {
+    const map = levelMapFromRows(["........", ".gg...gg", ".gg...gg", ".gg...gg", "........"]);
+    expect(rows(closeGaps(map))).toEqual(rows(map));
+  });
+
+  it("fills a small enclosed hole but not the inside of a big outline", () => {
+    const small = levelMapFromRows([
+      "........",
+      ".bbbbbb.",
+      ".b...bb.",
+      ".b...bb.",
+      ".b...bb.",
+      ".bbbbbb.",
+      "........",
+    ]);
+    expect(rows(closeGaps(small))[3]).toBe(".bbbbbb.");
+    const outline = page(20, (grid) => {
+      for (let i = 2; i < 18; i++) {
+        set(grid, i, 2, "r");
+        set(grid, i, 17, "r");
+        set(grid, 2, i, "r");
+        set(grid, 17, i, "r");
+      }
+    });
+    expect(rows(closeGaps(outline))[10]).toBe("..r..............r..");
+  });
+
+  it("never fills across another color, and a cell two colors reach stays empty", () => {
+    const map = levelMapFromRows(["........", ".kk.gg..", ".kk.gg..", ".kk.gg..", "........"]);
+    expect(rows(closeGaps(map))).toEqual(rows(map));
+  });
+
+  it("doesn't fill a hole bordered by two colors", () => {
+    const map = levelMapFromRows([
+      ".......",
+      ".kkkkk.",
+      ".k...g.",
+      ".k...g.",
+      ".k...g.",
+      ".kkkgg.",
+      ".......",
+    ]);
+    expect(rows(closeGaps(map))[3]).toBe(".k...g.");
   });
 });

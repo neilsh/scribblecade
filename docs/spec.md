@@ -377,7 +377,12 @@ What `src/vision/` does today, from the flattened page to the level map:
    colored fringe along strokes. Settle flecks where two colors meet (see
    World rules). Drop specks of 9 cells or fewer, thin ink (under 2.5 cells
    thick on average) lying wholly within 2% of the page edge, and ink that
-   touches the page edge but reaches no further in than 4%.
+   touches the page edge but reaches no further in than 4%. Last, close
+   small gaps in scribbled fills: empty gaps up to 2 cells wide between ink
+   of one color, and empty holes of up to 48 cells enclosed by one color,
+   take that color. Only empty cells change, and a cell two colors reach
+   stays empty. On the platformer fixtures this cuts collider rectangles by
+   a fifth to a half.
 
 Entities merge same-color cells up to 2 empty or other-color cells apart.
 
