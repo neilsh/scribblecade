@@ -54,6 +54,11 @@
   justify-content: center;
 }
 
+/* The edit step's Fix button hides until there is something to fix. */
+.snap .big-button[hidden] {
+  display: none;
+}
+
 .snap .big-button:disabled {
   opacity: 0.4;
   cursor: default;

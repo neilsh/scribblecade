@@ -87,6 +87,7 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   "no-hero": "I can't find a green hero. Paint one in green!",
   "no-goal": "No blue goal yet. Draw one so you can win!",
   "red-at-start": "Red is touching your hero. Erase it or move your hero!",
+  specks: "I see tiny dots. Tap Clean up to erase them!",
   ok: "Fix any wrong colors, then play!",
 };
 /** What the kid sees a level's game called, on the button that swaps them. */
@@ -222,11 +223,33 @@ export function showEditScreen(
             : picked
               ? PICKED_HINT
               : PICK_HINT;
-    const red = problems.find((problem) => problem.kind === "red-at-start");
-    redCells = red?.kind === "red-at-start" ? red.cells : [];
+    // The first problem with a one-tap fix gets marked, and its fix offered.
+    fixable = problems.find(
+      (problem) => problem.kind === "red-at-start" || problem.kind === "specks",
+    );
+    redCells = fixable?.cells ?? [];
+    fixButton.textContent = fixable?.kind === "specks" ? "Clean up" : "Erase red";
+    fixButton.hidden = !fixable;
     showMarks();
   };
-  /** Cells of red too close to a hero, marked until the kid fixes them. */
+  /** The problem the Fix button erases, if any. */
+  let fixable: Extract<LevelProblem, { cells: readonly number[] }> | undefined;
+  /**
+   * Erases what the top problem marks, as one Undo step: an ordinary edit
+   * the kid asked for, never done by itself.
+   */
+  const fixButton = button("", () => {
+    if (!fixable || painter || resize || stamper !== undefined) return;
+    const step: UndoStep = new Map();
+    if (!paintCells(read, edits, fixable.cells, EMPTY_CELL, step, setPixel)) return;
+    addUndo(step);
+    picked = undefined;
+    showPicked();
+    redraw();
+    showHint();
+  });
+  fixButton.hidden = true;
+  /** Cells marked for the kid to fix: red too close to a hero, or specks. */
   let redCells: readonly number[] = [];
   const showMarks = (): void => {
     drawMarks(markCanvas, [
@@ -882,6 +905,7 @@ export function showEditScreen(
         ? button("Fix colors", askFirst)
         : button(actions.backLabel, actions.onBack),
       game,
+      fixButton,
       playButton(play),
     );
     showRules();

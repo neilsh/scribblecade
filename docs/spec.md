@@ -647,7 +647,16 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - A red entity within 2 cells of a hero piece's start box (a red mark on
   the hero, or a red floor under it) is drawn but not deadly, so the level
   can't restart forever. The edit step marks it with a blinking glow and
-  asks the kid to erase it or move the hero.
+  asks the kid to erase it or move the hero, with an Erase red button.
+- One-tap fixes (issue 80): the fixture survey found only two common
+  problems, red at a hero's start (maze flash) and specks, tiny dots of
+  any color left after clean-up (maze and slingshot photos; none in the
+  platformer ones). A speck is a thing under 24 cells on a 512-cell map
+  (scaled by area for smaller maps); the only thing of its color is never one. The edit step marks the first problem
+  that has a fix, even under a hint about another one, and shows Erase red or Clean up, which erases the marked
+  cells as one Undo step. Nothing is fixed without the tap, and saved
+  levels are not rechecked by themselves. No fixture had an unreachable
+  goal or a gap in a wall, so those fixes wait for a drawing that needs them.
 - The play screen has a Restart button beside Back that puts hero pieces,
   goals and pushables back to their start at any time. Both sit in a strip
   above the page, or stacked at the top of the left buttons' column on a
@@ -833,5 +842,5 @@ level with a few manual fixes at most.
 
 ### Step 4. Next
 
-Auto-fix, maze (as rule toggles, issue 88) and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
+Auto-fix (red at start and specks done, issue 80), maze (as rule toggles, issue 88) and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
 renderer.
