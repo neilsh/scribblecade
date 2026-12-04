@@ -542,6 +542,18 @@ purple square in `platformer-triangles`, and the stick figure, the
 raindrop, the fire, the boat, the cart and the lamp with its dock in
 `platformer-fire-boat`.
 
+The shelf keeps one of each thing. A new sticker replaces an old one that
+is the same drawn thing, keeping the old one's star:
+
+- From the same level re-saved: its box overlaps the new one's by more than
+  half of the new one's.
+- The same drawing in a new photo: the same color, aspect ratios within
+  15%, and, shrunk to a 32 × 32 grid (a grid cell counts as ink when at
+  least a quarter of it is), overlapping by 0.8 or more (shared over
+  either). On the fixtures, each thing's flash and no-flash photos overlap
+  by 0.88 to 0.97; different things by at most 0.75 (the two drawings'
+  raindrops) and the two stick figures by 0.41.
+
 ## Fixtures and tests
 
 - Test photos live in `fixtures/`: downscaled to 2048 px wide, EXIF and GPS
