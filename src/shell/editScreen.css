@@ -259,8 +259,13 @@
     grid-column: 1 / -1;
   }
 
+  .snap.edit .buttons {
+    gap: 4px;
+  }
+
   .edit .buttons .big-button {
-    padding: 6px 4px;
+    min-height: 44px;
+    padding: 4px;
     font-size: 1rem;
     white-space: nowrap;
   }

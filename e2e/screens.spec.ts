@@ -489,7 +489,9 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   await expectFits(page, { picture: ".gallery-screen .hint", anySize: true });
   // A level opens to play; Back goes on to edit it.
   await level.click();
-  await expect(page.locator("canvas").first()).toBeVisible();
+  // The play screen's own canvas: the gallery's cards are canvases too, and
+  // its Back would go to the start screen instead.
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
   // The red stroke is back: Undo is empty, but the stroke is in the ink.
