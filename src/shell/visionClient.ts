@@ -1,7 +1,10 @@
 import { findPageCorners } from "../vision/find-page";
 import type { Corners } from "../vision/flatten";
 import type { RgbaImage } from "../vision/image";
-import { type ReadPage, readPage } from "../vision/read-level";
+import type { LevelMap } from "../level/level-map";
+import type { ColorKey } from "../vision/read-colors";
+import { readColors } from "../vision/read-colors";
+import { buildLevel, type PageColors, readPageColors } from "../vision/read-level";
 import type { VisionRequest, VisionResponse, VisionResult, VisionTask } from "../vision/worker";
 
 /** Reading a page takes about a second; past this the worker is presumed gone. */
@@ -58,16 +61,36 @@ export class VisionClient {
   }
 
   /**
-   * Flattens the page inside `corners` and reads it into a level map. The
-   * photo is copied, not moved.
+   * Flattens the page inside `corners`, reads its colors with `colorKey` and
+   * builds the level map. The photo is copied, not moved.
    */
-  async readPage(photo: RgbaImage, corners: Corners): Promise<ReadPage> {
-    const answer = await this.ask({ kind: "read", photo, corners }, () => ({
-      kind: "read",
-      ...readPage(photo, corners),
-    }));
+  async readPage(
+    photo: RgbaImage,
+    corners: Corners,
+    colorKey: ColorKey,
+  ): Promise<PageColors & { readonly map: LevelMap }> {
+    const answer = await this.ask({ kind: "read", photo, corners, colorKey }, () => {
+      const read = readPageColors(photo, corners, colorKey);
+      return { kind: "read", ...read, map: buildLevel(read.colors) };
+    });
     if (answer.kind !== "read") throw new Error("The worker answered the wrong question.");
-    return { page: answer.page, map: answer.map };
+    return answer;
+  }
+
+  /**
+   * Reads the colors of an evened-out page again with `colorKey`, and builds
+   * the level map. The page is copied, not moved.
+   */
+  async recolor(
+    light: RgbaImage,
+    colorKey: ColorKey,
+  ): Promise<{ readonly colors: LevelMap; readonly map: LevelMap }> {
+    const answer = await this.ask({ kind: "recolor", light, colorKey }, () => {
+      const colors = readColors(light, colorKey);
+      return { kind: "recolor", colors, map: buildLevel(colors) };
+    });
+    if (answer.kind !== "recolor") throw new Error("The worker answered the wrong question.");
+    return answer;
   }
 
   /** Gives `task` to the worker, or does it here with `here` if the worker is gone. */

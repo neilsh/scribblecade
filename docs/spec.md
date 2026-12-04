@@ -332,8 +332,11 @@ Layers, each testable on its own:
    Each phase is a pure function over typed arrays, so it runs in a Worker and
    in Vitest under Node. Implementations (hand-written TypeScript, OpenCV.js,
    Rust/wasm) can be swapped behind the phase interface. Color reading uses
-   five anchored key colors; tap-to-teach moves an anchor. v1 uses fixed
-   anchors; adapting them to each photo comes later.
+   five anchored key colors; tap-to-teach moves an anchor. v1 starts from
+   fixed anchors; adapting them to each photo comes later. In v1 the
+   phases are `findPageCorners`, `readPageColors` (which keeps the
+   evened-out page, so a teach tap reads colors again without flattening
+   the photo again) and `buildLevel`; the vision worker runs them.
    Frame removal must not cut drawings that cross the frame.
    See [Color reading in v1](#color-reading-in-v1).
 
@@ -416,13 +419,16 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   fitted from the halves of its two sides nearest it, since lenses bow
   straight lines a little. On the eight fixture photos the guess is within
   about 0.5% of the long edge of corners read by eye.
-- Until the check step arrives, Done on the corners goes straight to the
-  edit step. Back from play returns to the edit step with the edits kept;
-  Fix corners there goes back to the corners where they were, and reading
-  the page again drops the edits. With no
-  green on the page, the edit step asks the kid to paint a green hero, and
-  Play waits until there is one. With no blue, it says there is no goal to
-  win yet, but Play still works.
+- Done on the corners reads the page and shows the check step: the read
+  colors over the faded page. A teach tap on a wrong spot, then a color
+  choice, moves that color's anchor to the middle shade of the darkest
+  quarter of the pixels near the tap, and the page's colors are read
+  again; a tap on bare paper teaches nothing and says so. Undo drops the
+  last teach tap. Teach taps stay with the level while the kid moves
+  between the check, edit and play steps; dragging the corners again
+  starts the check step over without them. Looks good goes on to the edit
+  step. Back from play returns to the edit step with the edits kept; Fix
+  colors there returns to the check step and drops the edits.
 - The v1 editor shows the read colors over the faded page, with a paint
   brush for each key color, an eraser, a thin and a thick brush (sized in
   screen pixels, so they feel the same on any screen, but never more than

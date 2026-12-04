@@ -110,8 +110,14 @@ async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   await expectFits(page, { picture: "canvas.photo" });
   if (hasTouch) await done.tap();
   else await done.click();
-  // Reading the page takes a few seconds on a slow machine.
-  await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
+  // Reading the page takes a few seconds on a slow machine; then the check
+  // step shows what was read, and fits too.
+  const looksGood = page.getByRole("button", { name: "Looks good!" });
+  await expect(looksGood).toBeVisible({ timeout: 30_000 });
+  await expectFits(page, { picture: ".check-board" });
+  if (hasTouch) await looksGood.tap();
+  else await looksGood.click();
+  await expect(page.locator(".edit-board")).toBeVisible();
 }
 
 test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
@@ -162,8 +168,8 @@ test("the corners and edit steps fit, with paint and undo", async ({ page, hasTo
   await page.mouse.up();
   await expect(undo).toBeEnabled();
 
-  // With painting to lose, Fix corners asks first; its buttons fit too.
-  await page.getByRole("button", { name: "Fix corners" }).click();
+  // With painting to lose, Fix colors asks first; its buttons fit too.
+  await page.getByRole("button", { name: "Fix colors" }).click();
   await expect(page.getByRole("button", { name: "Keep painting" })).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
   await page.getByRole("button", { name: "Keep painting" }).click();

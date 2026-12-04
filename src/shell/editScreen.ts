@@ -76,7 +76,7 @@ const PICK_HINT = "Tap a thing to change it.";
 /** The hint when a thing is picked, when nothing is wrong. */
 const PICKED_HINT = "Drag the blue dot to make it bigger or smaller.";
 
-const COLOR_NAMES: Readonly<Record<KeyColor, string>> = {
+export const COLOR_NAMES: Readonly<Record<KeyColor, string>> = {
   black: "Black",
   green: "Green",
   blue: "Blue",
@@ -551,18 +551,18 @@ export function showEditScreen(
     actions.onPlay(map, entityEdits);
   };
 
-  // Fixing the corners reads the page again, so ask first when there is
-  // painting to lose.
+  // Going back to fix the colors reads the page again, so ask first when
+  // there is painting to lose.
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
-    buttons.replaceChildren(button("Fix corners", askFirst), playButton(play));
+    buttons.replaceChildren(button("Fix colors", askFirst), playButton(play));
   };
   const askFirst = (): void => {
     if (edits.size === 0) {
       actions.onBack();
       return;
     }
-    hint.textContent = "Fix the corners? Your painting will be lost.";
+    hint.textContent = "Fix the colors? Your painting will be lost.";
     buttons.replaceChildren(
       button("Keep painting", () => {
         showButtons();
@@ -630,7 +630,7 @@ function drawMarks(
 }
 
 /** Writes a level map's ink into `pixels`, one pixel per cell. */
-function fillInk(pixels: ImageData, map: LevelMap): void {
+export function fillInk(pixels: ImageData, map: LevelMap): void {
   for (let i = 0; i < map.cells.length; i++) writeInk(pixels.data, i, map.cells[i] ?? EMPTY_CELL);
 }
 
@@ -655,12 +655,12 @@ function insidePage(share: number, shift: number): string {
   return `clamp(${String(low)}px, ${String(share * 100)}%, 100% - ${String(high)}px)`;
 }
 
-function cssColor(rgb: number): string {
+export function cssColor(rgb: number): string {
   return `#${rgb.toString(16).padStart(6, "0")}`;
 }
 
 /** A square tool button; `label` names it for screen readers. */
-function toolButton(label: string, text: string, onClick: () => void): HTMLButtonElement {
+export function toolButton(label: string, text: string, onClick: () => void): HTMLButtonElement {
   const b = el("button", { type: "button", className: "tool" }, text);
   b.setAttribute("aria-label", label);
   b.addEventListener("click", onClick);

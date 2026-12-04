@@ -2,7 +2,10 @@ import type { EntityProps } from "../level/edits";
 import type { LevelMap } from "../level/level-map";
 import { cornersArea, type Corners, orderCorners } from "../vision/flatten";
 import type { Point, RgbaImage } from "../vision/image";
+import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
+import type { PageColors } from "../vision/read-level";
 import { button, el } from "./dom";
+import { type CheckSession, showCheckScreen } from "./checkScreen";
 import { createEditSession, type EditSession, showEditScreen } from "./editScreen";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
@@ -22,8 +25,9 @@ const START_INSET = 0.08;
 const DRAG_HINT = "Drag the dots to your page's corners, then tap Done.";
 
 /**
- * The snap, corners and edit steps: take or pick a photo, drag the four
- * page corners into place, fix any misread colors, then play the drawing.
+ * The snap, corners, check and edit steps: take or pick a photo, drag the
+ * four page corners into place, teach any misread colors, fix the rest by
+ * painting, then play the drawing.
  */
 export function mountSnapScreen(root: HTMLElement): void {
   const vision = new VisionClient();
@@ -171,9 +175,9 @@ export function mountSnapScreen(root: HTMLElement): void {
     frame.addEventListener("pointercancel", letGo);
 
     async function read(ordered: Corners): Promise<void> {
-      let result: { page: RgbaImage; map: LevelMap };
+      let result: PageColors & { readonly map: LevelMap };
       try {
-        result = await vision.readPage(current, ordered);
+        result = await vision.readPage(current, ordered, DEFAULT_COLOR_KEY);
       } catch (error) {
         console.error(error);
         if (shown === view) showCorners(current, ordered, "Oops, that didn't work. Try again.");
@@ -181,7 +185,13 @@ export function mountSnapScreen(root: HTMLElement): void {
       }
       if (shown !== view) return;
       lastCorners = ordered;
-      showEdit(createEditSession(result.page, result.map));
+      showCheck({
+        page: result.page,
+        light: result.light,
+        teachTaps: [],
+        colorKey: DEFAULT_COLOR_KEY,
+        map: result.map,
+      });
     }
 
     async function find(): Promise<void> {
@@ -224,13 +234,31 @@ export function mountSnapScreen(root: HTMLElement): void {
     }).observe(canvas);
   }
 
-  function showEdit(session: EditSession): void {
+  /** The check step; Looks good moves on to a fresh edit step. */
+  function showCheck(check: CheckSession): void {
+    const shown = ++view;
+    showCheckScreen(root, check, {
+      recolor: async (colorKey) => {
+        const { map } = await vision.recolor(check.light, colorKey);
+        if (shown !== view) throw new Error("The check step was left.");
+        return map;
+      },
+      onDone: () => {
+        showEdit(createEditSession(check.page, check.map), check);
+      },
+      onBack: backToCorners,
+    });
+  }
+
+  function showEdit(session: EditSession, check: CheckSession): void {
     view++;
     showEditScreen(root, session, {
       onPlay: (map, entityEdits) => {
-        play(map, entityEdits, session);
+        play(map, entityEdits, session, check);
       },
-      onBack: backToCorners,
+      onBack: () => {
+        showCheck(check);
+      },
     });
   }
 
@@ -239,10 +267,11 @@ export function mountSnapScreen(root: HTMLElement): void {
     map: LevelMap,
     entityEdits: ReadonlyMap<number, EntityProps>,
     session: EditSession,
+    check: CheckSession,
   ): void {
     const shown = ++view;
     const back = (): void => {
-      showEdit(session);
+      showEdit(session, check);
     };
     playLevel(root, map, back, entityEdits).catch((error: unknown) => {
       // Back was tapped before the game failed to start: stay where we are.
