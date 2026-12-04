@@ -138,6 +138,8 @@ export function showEditScreen(
   actions: {
     readonly onPlay: (map: LevelMap, entityEdits: ReadonlyMap<number, EntityProps>) => void;
     readonly onBack: () => void;
+    /** Called after each change the kid makes, to save it. */
+    readonly onChange?: () => void;
   },
 ): void {
   const { page, read, edits, entityEdits, undo } = session;
@@ -601,6 +603,7 @@ export function showEditScreen(
           const choice = toolButton(label, label, () => {
             if (resize) return;
             setPropsOf(entityEdits, current.cells, { staysPut: stays });
+            actions.onChange?.();
             showPicked();
           });
           choice.setAttribute("aria-pressed", String(stays === staysPut));
@@ -685,6 +688,7 @@ export function showEditScreen(
     const step = undo.pop();
     if (!step) return;
     undoStroke(read, edits, step, setPixel);
+    actions.onChange?.();
     undoButton.disabled = undo.length === 0;
     picked = undefined;
     showPicked();
@@ -694,6 +698,7 @@ export function showEditScreen(
 
   /** Puts a stroke or other change on the Undo list. */
   const addUndo = (step: UndoStep): void => {
+    actions.onChange?.();
     undo.push(step);
     if (undo.length > MAX_UNDO) undo.shift();
     undoButton.disabled = false;

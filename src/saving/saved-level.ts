@@ -1,0 +1,77 @@
+import type { EntityProps } from "../level/edits";
+import type { KeyColor, LevelMap } from "../level/level-map";
+import type { Corners } from "../vision/flatten";
+import type { ColorKey } from "../vision/read-colors";
+
+/** Saved levels' format version. Unstable, with no migrations, until step 3 ends. */
+export const SAVED_LEVEL_VERSION = 1;
+
+/** A spot the kid taught a color at, in page pixels. */
+interface SavedTeachTap {
+  readonly x: number;
+  readonly y: number;
+  readonly color: KeyColor;
+}
+
+/**
+ * A level kept on the device (docs/spec.md, Level format): the photo and
+ * the pictures made from it, how it was read, and the kid's fixes. Pictures
+ * are encoded image files; everything else is plain data, so the record
+ * stores as is in IndexedDB.
+ */
+export interface SavedLevel {
+  readonly version: typeof SAVED_LEVEL_VERSION;
+  readonly id: string;
+  /** When it was last saved, in milliseconds since 1970. */
+  readonly savedAt: number;
+  /** The photo, downscaled. */
+  readonly photo: Blob;
+  /** The page flattened from the photo, and with its light evened out. */
+  readonly page: Blob;
+  readonly evenPage: Blob;
+  readonly corners: Corners;
+  readonly teachTaps: readonly SavedTeachTap[];
+  readonly colorKey: ColorKey;
+  /** The read level map, before the kid's fixes. */
+  readonly map: LevelMap;
+  /** The kid's fixes and per-thing settings, as `[cell, value]` pairs. */
+  readonly edits: readonly (readonly [number, number])[];
+  readonly entityEdits: readonly (readonly [number, EntityProps])[];
+}
+
+/** Where saved levels are kept. */
+export interface LevelStore {
+  put(level: SavedLevel): Promise<void>;
+  get(id: string): Promise<SavedLevel | undefined>;
+  /** Every saved level, last saved first. */
+  list(): Promise<SavedLevel[]>;
+}
+
+/** Whether a stored record is a level this version can open. */
+function isSavedLevel(record: unknown): record is SavedLevel {
+  if (typeof record !== "object" || record === null) return false;
+  const { version, id, map } = record as Partial<Record<keyof SavedLevel, unknown>>;
+  return version === SAVED_LEVEL_VERSION && typeof id === "string" && typeof map === "object";
+}
+
+/** Saved levels, last saved first, leaving out any this version can't open. */
+export function newestFirst(records: readonly unknown[]): SavedLevel[] {
+  // oxlint-disable-next-line unicorn/no-array-sort -- sorts a fresh copy; the app lib lacks toSorted
+  return records.filter(isSavedLevel).sort((a, b) => b.savedAt - a.savedAt);
+}
+
+/** A store in memory, for tests and when the device won't keep anything. */
+export function memoryLevelStore(): LevelStore {
+  const levels = new Map<string, SavedLevel>();
+  return {
+    put: (level) => {
+      levels.set(level.id, structuredClone(level));
+      return Promise.resolve();
+    },
+    get: (id) => {
+      const level = levels.get(id);
+      return Promise.resolve(level && structuredClone(level));
+    },
+    list: () => Promise.resolve(newestFirst([...levels.values()].map((l) => structuredClone(l)))),
+  };
+}

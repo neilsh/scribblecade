@@ -311,8 +311,17 @@ A saved level holds:
 No automatic reprocessing. Changing a saved level's corners restarts its check
 step and warns that paint edits will be lost.
 
-Storage: IndexedDB with persistent storage requested, plus file export and
-import. Sharing is deferred; see
+Saving is automatic: a level is saved when the check step hands it to the
+editor, a moment after each change, and before play. The start screen's
+**Keep going** reopens the last level saved, until the gallery lists them
+all. Each saved level is one record (version 1, `src/saving/saved-level.ts`)
+with the photo, page and evened page as JPEG files, the corners, teach taps,
+color key, read level map, edits and per-entity properties. The entity list
+is not stored: it is found again from the map, which is not reread.
+Golden test levels use a separate, smaller version 0 file.
+
+Storage: IndexedDB with persistent storage requested (in memory when the
+browser won't open it), plus file export and import. Sharing is deferred; see
 [ADR 0005](adr/0005-levels-stay-on-the-device.md).
 
 ## Architecture

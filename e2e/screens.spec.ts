@@ -320,3 +320,35 @@ test("a sticker stamps from the open shelf, and Undo takes it back", async ({ pa
   await expect(page.getByRole("button", { name: "Play!" })).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
 });
+
+test("a level is saved, and Keep going brings it back after a reload", async ({ page }) => {
+  await openPhoto(page, false);
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  await page.getByRole("button", { name: "Red" }).click();
+  await page.mouse.move(board.x + board.width * 0.3, board.y + board.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(board.x + board.width * 0.6, board.y + board.height * 0.5, { steps: 8 });
+  await page.mouse.up();
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  // Saving waits for a pause in the kid's changes.
+  await page.waitForTimeout(1500);
+
+  await page.reload();
+  const keepGoing = page.getByRole("button", { name: "Keep going" });
+  await expect(keepGoing).toBeVisible();
+  await expectFits(page, { picture: "h1", anySize: true });
+  await keepGoing.click();
+  await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
+  // The red stroke is back: Undo is empty, but the stroke is in the ink.
+  const red = await page.locator("canvas.edit-ink").evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return 0;
+    const y = Math.round(canvas.height * 0.5);
+    const { data } = ctx.getImageData(Math.round(canvas.width * 0.45), y, 1, 1);
+    return data[0] ?? 0;
+  });
+  expect(red).toBeGreaterThan(150);
+  await expectFits(page, { picture: ".edit-board" });
+});

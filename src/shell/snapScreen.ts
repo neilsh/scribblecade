@@ -12,6 +12,21 @@ import { playLevel, showOops } from "./playScreen";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
 import { VisionClient } from "./visionClient";
+import { openLevelStore } from "../saving/indexeddb-store";
+import { SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
+import { decodePicture, encodePicture } from "./pictures";
+
+/** How long after the kid's last change the level is saved, in milliseconds. */
+const SAVE_DELAY = 800;
+
+/** What a level is saved with besides its edit session. */
+interface LevelSource {
+  readonly id: string;
+  readonly photo: RgbaImage;
+  readonly corners: Corners;
+  /** The pictures encoded, once per level. */
+  pictures?: Promise<Pick<SavedLevel, "photo" | "page" | "evenPage">> | undefined;
+}
 
 /** Corners that enclose less than this share of the photo are probably a mistake. */
 const MIN_PAGE_SHARE = 0.05;
@@ -36,6 +51,73 @@ export function mountSnapScreen(root: HTMLElement): void {
   let lastCorners: Corners | undefined;
   // Bumped on every screen change, so late results from an old screen are dropped.
   let view = 0;
+  const store = openLevelStore();
+  const sources = new WeakMap<EditSession, LevelSource>();
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Saves the level being fixed, now. Failing to save never stops play. */
+  async function saveNow(session: EditSession, check: CheckSession): Promise<void> {
+    clearTimeout(saveTimer);
+    const source = sources.get(session);
+    if (!source) return;
+    try {
+      source.pictures ??= Promise.all([
+        encodePicture(source.photo),
+        encodePicture(session.page),
+        encodePicture(session.evenPage),
+      ]).then(([photoFile, page, evenPage]) => ({ photo: photoFile, page, evenPage }));
+      const level: SavedLevel = {
+        version: SAVED_LEVEL_VERSION,
+        id: source.id,
+        savedAt: Date.now(),
+        ...(await source.pictures),
+        corners: source.corners,
+        teachTaps: [...check.teachTaps],
+        colorKey: check.colorKey,
+        map: session.read,
+        edits: [...session.edits],
+        entityEdits: [...session.entityEdits],
+      };
+      await (await store).put(level);
+    } catch (error) {
+      source.pictures = undefined;
+      console.error("Couldn't save the level:", error);
+    }
+  }
+  function saveSoon(session: EditSession, check: CheckSession): void {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      void saveNow(session, check);
+    }, SAVE_DELAY);
+  }
+
+  /** Opens a saved level in the edit step, as it was left. */
+  async function reopen(level: SavedLevel): Promise<void> {
+    const [shownPhoto, page, evenPage] = await Promise.all([
+      decodePicture(level.photo),
+      decodePicture(level.page),
+      decodePicture(level.evenPage),
+    ]);
+    photo = shownPhoto;
+    lastCorners = level.corners;
+    const check: CheckSession = {
+      page,
+      light: evenPage,
+      teachTaps: [...level.teachTaps],
+      colorKey: level.colorKey,
+      map: level.map,
+    };
+    const session = createEditSession({ page, evenPage, map: level.map });
+    for (const [index, value] of level.edits) session.edits.set(index, value);
+    for (const [index, props] of level.entityEdits) session.entityEdits.set(index, props);
+    sources.set(session, {
+      id: level.id,
+      photo: shownPhoto,
+      corners: level.corners,
+      pictures: Promise.resolve({ photo: level.photo, page: level.page, evenPage: level.evenPage }),
+    });
+    showEdit(session, check);
+  }
 
   function showPick(): void {
     const shown = ++view;
@@ -61,17 +143,36 @@ export function mountSnapScreen(root: HTMLElement): void {
       input.value = "";
       if (file) void open(file);
     };
+    const startButtons = el("div", { className: "buttons" }, [
+      fileButton("Take a photo", true, onFile),
+      fileButton("Pick a photo", false, onFile),
+    ]);
     root.replaceChildren(
       el("div", { className: "snap start" }, [
         el("h1", {}, "Scribblecade"),
         el("p", { className: "hint" }, "Snap a photo of your drawing."),
-        el("div", { className: "buttons" }, [
-          fileButton("Take a photo", true, onFile),
-          fileButton("Pick a photo", false, onFile),
-        ]),
+        startButtons,
         message,
       ]),
     );
+    // The last level saved, to pick up where the kid left off, until the
+    // gallery shows them all (#66).
+    const offerLast = async (): Promise<void> => {
+      const [last] = await (await store).list();
+      if (!last || shown !== view) return;
+      startButtons.append(
+        button("Keep going", () => {
+          message.textContent = "Opening…";
+          reopen(last).catch((error: unknown) => {
+            console.error(error);
+            if (shown === view) message.textContent = "Can't open that one. Snap a new photo!";
+          });
+        }),
+      );
+    };
+    offerLast().catch((error: unknown) => {
+      console.error(error);
+    });
   }
 
   /**
@@ -244,10 +345,16 @@ export function mountSnapScreen(root: HTMLElement): void {
         return map;
       },
       onDone: () => {
-        showEdit(
-          createEditSession({ page: check.page, evenPage: check.light, map: check.map }),
-          check,
-        );
+        const session = createEditSession({
+          page: check.page,
+          evenPage: check.light,
+          map: check.map,
+        });
+        if (photo && lastCorners) {
+          sources.set(session, { id: crypto.randomUUID(), photo, corners: lastCorners });
+        }
+        showEdit(session, check);
+        void saveNow(session, check);
       },
       onBack: backToCorners,
     });
@@ -262,6 +369,9 @@ export function mountSnapScreen(root: HTMLElement): void {
       onBack: () => {
         showCheck(check);
       },
+      onChange: () => {
+        saveSoon(session, check);
+      },
     });
   }
 
@@ -273,6 +383,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     check: CheckSession,
   ): void {
     const shown = ++view;
+    void saveNow(session, check);
     const back = (): void => {
       showEdit(session, check);
     };
