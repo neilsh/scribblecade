@@ -45,6 +45,7 @@ Node 22.12 or newer (see `.nvmrc`).
   touch targets, and friendly fallbacks over error messages.
 - Test photos live in `fixtures/` and are already sanitized. Never commit a
   full-resolution original, a photo with EXIF/GPS data, or printed sheet text.
+  Photos and screenshots of drawings are CC BY 4.0, not the code license.
 - TypeScript is strict, including `noUncheckedIndexedAccess` and
   `erasableSyntaxOnly` (no enums, namespaces or parameter properties). Don't
   loosen compiler or lint settings to make code pass; if a rule is wrong for

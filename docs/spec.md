@@ -25,8 +25,8 @@ play it.
   black, green, blue, red, purple. The color key is customizable.
 - **First game mode:** platformer. Later: maze, slingshot (physics
   launcher), pinball.
-- **License:** code is MIT OR Apache-2.0 (dual); photos and screenshots of
-  drawings are CC BY 4.0. Public repo.
+- **License:** code is MIT OR Apache-2.0 (dual); photos in `fixtures/` and
+  screenshots in `docs/images/` are CC BY 4.0. Public repo.
 
 ## Color rules
 

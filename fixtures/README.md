@@ -18,9 +18,10 @@ gitignored `fixtures/originals/` folder on a contributor's machine.
 
 These photos are licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), not the code's
-MIT OR Apache-2.0. Credit them to Scribblecade,
-<https://github.com/neilsh/scribblecade>. New photos added here are under the
-same license.
+MIT OR Apache-2.0. Credit them to Scribblecade
+(<https://github.com/neilsh/scribblecade>), link the license, and say if you
+changed them. New photos in `fixtures/`, including `fixtures/holdout/`, are
+under the same license.
 
 ## Tuning and holdout
 

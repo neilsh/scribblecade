@@ -27,4 +27,5 @@ Unless you explicitly state otherwise, any contribution intentionally
 submitted for inclusion in the work by you, as defined in the Apache-2.0
 license, shall be dual licensed under the MIT and Apache-2.0 licenses, as
 described in the [README](README.md#license), without any additional terms or
-conditions.
+conditions. Photos and screenshots of drawings are licensed under CC BY 4.0
+instead, as described above.
