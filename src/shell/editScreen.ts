@@ -24,6 +24,7 @@ import {
   type LevelMap,
 } from "../level/level-map";
 import { checkLevel, type LevelProblem } from "../platformer/check";
+import type { Feel } from "../platformer/simulation";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
 import type { ReadPage } from "../vision/read-level";
@@ -114,6 +115,8 @@ export interface EditSession {
   readonly entityEdits: EntityEdits;
   /** What each stroke changed, newest last, for Undo. */
   readonly undo: UndoStep[];
+  /** The kid's jump and speed tweak, picked on the play screen. */
+  feel?: Feel;
   /** The tool and brush size last picked, kept when coming back from play. */
   brush?: { tool: Tool; size: BrushSize };
 }

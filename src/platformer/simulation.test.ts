@@ -4,7 +4,7 @@ import type { Actions } from "./actions";
 import { noActions } from "./actions";
 import { compilePlatformer } from "./compile";
 import type { PlatformerLevel } from "./compile";
-import type { Position, PlatformerEvent, PlatformerSimulation } from "./simulation";
+import type { Feel, Position, PlatformerEvent, PlatformerSimulation } from "./simulation";
 import { createPlatformerSimulation } from "./simulation";
 
 // Every level here is 32 cells wide, so one cell is 0.5 world units and the
@@ -50,6 +50,11 @@ async function play(
 }
 
 const pad = (row: string): string => row.padEnd(32, ".");
+
+/** A floor across the page, with the hero at its left end. */
+const FLAT = [...Array.from({ length: 11 }, () => ""), ".g", ".g", ".g", "k".repeat(32), ""].map(
+  pad,
+);
 
 /** A high platform on the left and a lower ledge to its right, over a pit. */
 const STEP_DOWN = [
@@ -1199,5 +1204,49 @@ describe("platformer pushables that stay put", () => {
     sim.restart();
     runUntil(sim, IDLE, 60);
     expect(sim.pushablePosition(0)).toEqual(start);
+  });
+});
+
+/** How high the hero's feet get above the floor (y = 7), and how far it runs in 30 steps. */
+async function measure(feel: Feel): Promise<{ jump: number; run: number }> {
+  const level = compilePlatformer(levelMapFromRows(FLAT));
+  const jumper = await createPlatformerSimulation(level, feel);
+  simulations.push(jumper);
+  for (let i = 0; i < 20; i++) jumper.step(IDLE);
+  let top = Infinity;
+  for (let i = 0; i < 60; i++) {
+    jumper.step(JUMP);
+    top = Math.min(top, jumper.heroPosition(0).y);
+  }
+  const runner = await createPlatformerSimulation(level, feel);
+  simulations.push(runner);
+  for (let i = 0; i < 20; i++) runner.step(IDLE);
+  const from = runner.heroPosition(0).x;
+  for (let i = 0; i < 30; i++) runner.step(RIGHT);
+  return { jump: 7 - (top + HERO_HALF_HEIGHT), run: runner.heroPosition(0).x - from };
+}
+
+describe("the kid's jump and speed tweak", () => {
+  it("jumps higher and runs faster with each step", async () => {
+    const low = await measure({ jump: 0, speed: 0 });
+    const mid = await measure({ jump: 1, speed: 1 });
+    const high = await measure({ jump: 2, speed: 2 });
+    // The middle step is the tuned jump: 16% of the 16-unit page.
+    expect(mid.jump).toBeCloseTo(2.56, 0);
+    expect(low.jump / mid.jump).toBeCloseTo(0.75, 1);
+    expect(high.jump / mid.jump).toBeCloseTo(1.3, 1);
+    expect(low.run / mid.run).toBeCloseTo(0.7, 1);
+    expect(high.run / mid.run).toBeCloseTo(1.35, 1);
+  });
+
+  it("changes mid-level", async () => {
+    const sim = await createPlatformerSimulation(compilePlatformer(levelMapFromRows(FLAT)));
+    simulations.push(sim);
+    for (let i = 0; i < 20; i++) sim.step(IDLE);
+    sim.setFeel({ jump: 2, speed: 2 });
+    const from = sim.heroPosition(0).x;
+    for (let i = 0; i < 30; i++) sim.step(RIGHT);
+    const fast = (await measure({ jump: 2, speed: 2 })).run;
+    expect(sim.heroPosition(0).x - from).toBeCloseTo(fast, 2);
   });
 });

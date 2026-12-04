@@ -16,6 +16,14 @@ export const JUMP_HEIGHT = 0.16;
 export const JUMP_RISE_SECONDS = 0.4;
 /** Walking speed, in page long edges per second. */
 export const RUN_SPEED = 0.35;
+/**
+ * The kid's jump and speed tweak: three steps each, the middle one as
+ * tuned above. Jumps scale in height (gravity stays), runs in speed, and a
+ * pushable moves with the hero's speed.
+ */
+export const JUMP_STEPS = [0.75, 1, 1.3] as const;
+export const SPEED_STEPS = [0.7, 1, 1.35] as const;
+
 /** Fastest fall, in page long edges per second. */
 export const MAX_FALL_SPEED = 1.2;
 

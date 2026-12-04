@@ -124,6 +124,10 @@ it is built.
 
 ## World rules
 
+- The kid can tweak how high heroes jump and how fast they run: the play
+  screen's ⚙ opens Jump and Speed, three steps each (jumps 0.75, 1 or 1.3
+  times as high; runs and pushes 0.7, 1 or 1.35 times as fast). The middle
+  step is the tuned feel, and the choice is saved with the level.
 - Left, right and top page edges are walls. A hero piece that falls off the
   bottom respawns at its start. A pushable that falls off the bottom is gone
   until the level restarts.

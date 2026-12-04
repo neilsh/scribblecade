@@ -24,6 +24,8 @@ import {
   PUSHABLE_FRICTION,
   RESPAWN_DEPTH,
   RUN_SPEED,
+  SPEED_STEPS,
+  JUMP_STEPS,
   STEP_UP_FRACTION,
   STEPS_PER_SECOND,
   SWING_DAMPING_RATIO,
@@ -102,6 +104,8 @@ export interface PlatformerSimulation {
    * hero piece is destroyed. The tick count carries on.
    */
   restart(): void;
+  /** Changes the jump and speed tweak from the next step on. */
+  setFeel(feel: Feel): void;
   /**
    * Writes one (id, x, y, angle) entry per moving thing into `out`: the hero
    * pieces, then the pushables, each with its place in that order as its
@@ -212,11 +216,23 @@ interface PushableBody {
   inPlay: boolean;
 }
 
+/** The kid's tweak: a step of `JUMP_STEPS` and of `SPEED_STEPS`, 1 being as tuned. */
+export interface Feel {
+  readonly jump: 0 | 1 | 2;
+  readonly speed: 0 | 1 | 2;
+}
+
+export const DEFAULT_FEEL: Feel = { jump: 1, speed: 1 };
+
 /** Builds the physics world for a compiled level. */
 export async function createPlatformerSimulation(
   level: PlatformerLevel,
+  feel: Feel = DEFAULT_FEEL,
 ): Promise<PlatformerSimulation> {
   await loadPhysics();
+  // Height goes as speed squared under the same gravity.
+  let jumpScale = Math.sqrt(JUMP_STEPS[feel.jump]);
+  let speedScale = SPEED_STEPS[feel.speed];
 
   // y points down, like the level map and the screen. The world's gravity
   // pulls pushables; heroes are kinematic and apply their own.
@@ -294,13 +310,13 @@ export async function createPlatformerSimulation(
       ? JUMP_BUFFER_TICKS
       : Math.max(0, hero.bufferedJumpTicks - 1);
     if (hero.bufferedJumpTicks > 0 && hero.coyoteTicks > 0) {
-      hero.fallSpeed = -JUMP_SPEED;
+      hero.fallSpeed = -JUMP_SPEED * jumpScale;
       hero.bufferedJumpTicks = 0;
       hero.coyoteTicks = 0;
     } else if (jumpPressed && hero.canDoubleJump && !landingSoon(hero)) {
       // In the air, too late for a jump from the ground. A double jump
       // starts afresh, whether the hero was rising or falling.
-      hero.fallSpeed = -DOUBLE_JUMP_SPEED;
+      hero.fallSpeed = -DOUBLE_JUMP_SPEED * jumpScale;
       hero.bufferedJumpTicks = 0;
       hero.canDoubleJump = false;
       const at = hero.body.translation();
@@ -315,7 +331,7 @@ export async function createPlatformerSimulation(
     }
 
     const wanted = {
-      x: direction * RUN_SPEED * PAGE_LONG_EDGE * DT,
+      x: direction * RUN_SPEED * speedScale * PAGE_LONG_EDGE * DT,
       y: hero.fallSpeed * DT,
     };
     // Standing on a pushable: ride along as it slides or sinks. Standing on
@@ -419,7 +435,7 @@ export async function createPlatformerSimulation(
       wake(pushable);
       if (direction === 0 || collision.normal2.x * direction < SIDEWAYS) continue;
       const velocity = pushable.body.linvel();
-      const speed = direction * pushable.pushSpeed;
+      const speed = direction * pushable.pushSpeed * speedScale;
       if (Math.abs(velocity.x) < Math.abs(speed) || velocity.x * direction < 0) {
         pushable.body.setLinvel({ x: speed, y: velocity.y }, true);
       }
@@ -427,7 +443,7 @@ export async function createPlatformerSimulation(
       // y pointing down, a positive turn tips the top to the right.
       // Once it lies down, it only slides, like any box.
       if (pushable.topples && Math.abs(pushable.body.rotation()) < Math.PI / 2 - TIPPED) {
-        const tip = (direction * pushable.pushSpeed) / pushable.halfHeight;
+        const tip = (direction * pushable.pushSpeed * speedScale) / pushable.halfHeight;
         if (Math.abs(pushable.body.angvel()) < Math.abs(tip)) pushable.body.setAngvel(tip, true);
       }
       liftOverLip(pushable.body, direction * Math.max(Math.abs(speed) * DT, LIP_PROBE));
@@ -686,6 +702,10 @@ export async function createPlatformerSimulation(
       return won;
     },
     restart,
+    setFeel(next) {
+      jumpScale = Math.sqrt(JUMP_STEPS[next.jump]);
+      speedScale = SPEED_STEPS[next.speed];
+    },
     writeTransforms(out) {
       const write = (id: number, body: RigidBody): void => {
         const at = body.translation();
