@@ -13,7 +13,12 @@ import {
 import { boundsOf, type Entity, entityAt, findEntities } from "../level/entities";
 import type { EntityProps } from "../level/edits";
 import { toLevelFile } from "../level/level-file";
-import { addToShelf, changeSticker, type ShelfSticker } from "../level/repeat-stickers";
+import {
+  addToShelf,
+  changeSticker,
+  sameSticker,
+  type ShelfSticker,
+} from "../level/repeat-stickers";
 import { type StampSize, stampCells } from "../level/stamp";
 import { cutSticker, type Sticker } from "../level/stickers";
 import {
@@ -350,7 +355,9 @@ export function showEditScreen(
     buttons.hidden = open || picked !== undefined;
     if (!open) return;
     const shown = shelfOrder(visibleShelf()).slice(0, SHELF_SHOWN);
-    if (chosen && !shown.includes(chosen)) chosen = undefined;
+    // The shelf may have been read again since: keep the same sticker chosen.
+    const before = chosen;
+    chosen = before && shown.find((sticker) => sameSticker(sticker, before));
     chosen ??= shown[0];
     stickerRow.replaceChildren();
     shown.forEach((sticker, n) => {
@@ -909,11 +916,20 @@ export function setShelf(stickers: readonly ShelfSticker[]): void {
   shelfChanged?.();
 }
 
-/** Keeps the shelf after the kid stars, hides or keeps a sticker. */
-export function saveShelfWith(save: (stickers: readonly ShelfSticker[]) => void): void {
+/** A change to the shelf, applied to the shelf as kept on the device. */
+type ShelfChange = (stickers: readonly ShelfSticker[]) => ShelfSticker[];
+
+/** Keeps each change the kid makes to the shelf: a star, a hide, a kept thing. */
+export function saveShelfWith(save: (change: ShelfChange) => void): void {
   saveShelf = save;
 }
-let saveShelf: ((stickers: readonly ShelfSticker[]) => void) | undefined;
+let saveShelf: ((change: ShelfChange) => void) | undefined;
+
+/** Makes `change` here at once, and on the device in turn (see `saveShelfWith`). */
+function applyShelfChange(change: ShelfChange): void {
+  shelf = change(shelf);
+  saveShelf?.(change);
+}
 
 function visibleShelf(): ShelfSticker[] {
   return shelf.filter((sticker) => sticker.hidden !== true);
@@ -925,8 +941,7 @@ function editShelf(
   change: Partial<Pick<ShelfSticker, "starred" | "hidden">>,
 ): ShelfSticker | undefined {
   const at = shelf.indexOf(target);
-  shelf = changeSticker(shelf, target, change);
-  saveShelf?.(shelf);
+  applyShelfChange((stickers) => changeSticker(stickers, target, change));
   return shelf[at];
 }
 
@@ -941,8 +956,7 @@ function keepSticker(sticker: Sticker): void {
     savedAt: Date.now(),
     starred: true,
   };
-  shelf = addToShelf(shelf, kept);
-  saveShelf?.(shelf);
+  applyShelfChange((stickers) => addToShelf(stickers, kept));
 }
 
 /** Redraws the open editor's shelf when it changes, say once a save added a page's stickers. */

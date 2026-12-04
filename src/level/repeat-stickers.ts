@@ -40,13 +40,30 @@ export function capShelf(
   return shelf.map((sticker) => (oldest.has(sticker) ? { ...sticker, hidden: true } : sticker));
 }
 
-/** `shelf` with `target` changed by `change`; the others as they were. */
+/**
+ * `shelf` with `target` changed by `change`; the others as they were.
+ * `target` is found by where and when it was drawn, not as the same object,
+ * so a change made to one copy of the shelf applies to a fresh read of it.
+ */
 export function changeSticker(
   shelf: readonly ShelfSticker[],
   target: ShelfSticker,
   change: Partial<Pick<ShelfSticker, "starred" | "hidden">>,
 ): ShelfSticker[] {
-  return shelf.map((sticker) => (sticker === target ? { ...sticker, ...change } : sticker));
+  return shelf.map((sticker) =>
+    sameSticker(sticker, target) ? { ...sticker, ...change } : sticker,
+  );
+}
+
+/** Whether `a` and `b` are one sticker, maybe changed or read again. */
+export function sameSticker(a: ShelfSticker, b: ShelfSticker): boolean {
+  return (
+    a.level === b.level &&
+    a.savedAt === b.savedAt &&
+    a.color === b.color &&
+    a.box.x === b.box.x &&
+    a.box.y === b.box.y
+  );
 }
 
 /**
