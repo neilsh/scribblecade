@@ -1,5 +1,6 @@
 import {
   ColliderDesc,
+  JointData,
   QueryFilterFlags,
   RigidBodyDesc,
   RigidBodyType,
@@ -23,6 +24,8 @@ import {
   RUN_SPEED,
   STEP_UP_FRACTION,
   STEPS_PER_SECOND,
+  TOPPLE_RATIO,
+  TURN_DAMPING,
 } from "./tuning";
 
 /** Something that happened during a step, for sounds and effects. */
@@ -71,6 +74,8 @@ export interface PlatformerSimulation {
   heroAlive(piece: number): boolean;
   readonly heroCount: number;
   pushablePosition(pushable: number): Position;
+  /** How far a pushable has turned from how it was drawn, in radians, clockwise. */
+  pushableAngle(pushable: number): number;
   /** Whether a pushable is still in play, not fallen off the bottom. */
   pushableInPlay(pushable: number): boolean;
   readonly pushableCount: number;
@@ -126,6 +131,16 @@ const WAKING_SPEED = 0.02 * PAGE_LONG_EDGE;
 /** A contact counts as a sideways push when its normal is at most about 45° off level. */
 const SIDEWAYS = Math.SQRT1_2;
 
+/**
+ * Collision groups, as Rapier packs them: which groups a collider is in
+ * (high 16 bits), then which it touches (low 16 bits). Hooks touch
+ * everything but pushables, so a ring turns freely around its hook.
+ */
+const HOOK_GROUP = 0x0001;
+const PUSHABLE_GROUP = 0x0002;
+const HOOK_GROUPS = (HOOK_GROUP << 16) | (0xffff & ~PUSHABLE_GROUP);
+const PUSHABLE_GROUPS = (PUSHABLE_GROUP << 16) | 0xffff;
+
 let physicsReady: Promise<void> | undefined;
 
 /** Loads Rapier's WebAssembly once. */
@@ -159,8 +174,13 @@ interface PushableBody {
   readonly halfHeight: number;
   /** How fast a hero piece pushes it, in world units per second. */
   readonly pushSpeed: number;
-  /** Set in the editor: it hangs where drawn until something touches it. */
+  /**
+   * It hangs where drawn until something touches it: set in the editor, or
+   * because it hangs on a hook.
+   */
   readonly staysPut: boolean;
+  /** Tall and thin: a sideways push tips it over. */
+  readonly topples: boolean;
   /** True while it stays put and nothing has touched it yet. */
   waiting: boolean;
   /** False once it fell off the bottom, until the level restarts. */
@@ -179,6 +199,7 @@ export async function createPlatformerSimulation(
   world.timestep = DT;
 
   for (const box of level.terrain) addStaticBox(world, box);
+  for (const box of level.hooks) addStaticBox(world, box).setCollisionGroups(HOOK_GROUPS);
   addPageEdgeWalls(world, level);
   // Goals and hazards are sensors: heroes pass into them, and a query after
   // each step finds what they touch.
@@ -323,6 +344,12 @@ export async function createPlatformerSimulation(
       if (Math.abs(velocity.x) < Math.abs(speed) || velocity.x * direction < 0) {
         pushable.body.setLinvel({ x: speed, y: velocity.y }, true);
       }
+      // Pushed partway up, a domino tips over instead of only sliding. With
+      // y pointing down, a positive turn tips the top to the right.
+      if (pushable.topples) {
+        const tip = (direction * pushable.pushSpeed) / pushable.halfHeight;
+        if (Math.abs(pushable.body.angvel()) < Math.abs(tip)) pushable.body.setAngvel(tip, true);
+      }
       liftOverLip(pushable.body, direction * Math.max(Math.abs(speed) * DT, LIP_PROBE));
     }
   };
@@ -460,7 +487,9 @@ export async function createPlatformerSimulation(
       );
       pushable.body.setEnabled(true);
       pushable.body.setTranslation(pushable.start, true);
+      pushable.body.setRotation(0, true);
       pushable.body.setLinvel({ x: 0, y: 0 }, true);
+      pushable.body.setAngvel(0, true);
     }
     collected.fill(false);
     goalsLeft = collected.length;
@@ -564,6 +593,9 @@ export async function createPlatformerSimulation(
       const { x, y } = pushableAt(index).body.translation();
       return { x, y };
     },
+    pushableAngle(index) {
+      return pushableAt(index).body.rotation();
+    },
     pushableInPlay(index) {
       return pushableAt(index).inPlay;
     },
@@ -581,7 +613,7 @@ export async function createPlatformerSimulation(
         out[offset] = id;
         out[offset + 1] = at.x;
         out[offset + 2] = at.y;
-        out[offset + 3] = 0;
+        out[offset + 3] = body.rotation();
       };
       heroes.forEach((hero, piece) => {
         write(piece, hero.body);
@@ -626,8 +658,8 @@ function addSensorBox(world: World, box: Box): Collider {
   );
 }
 
-function addStaticBox(world: World, box: Box): void {
-  world.createCollider(
+function addStaticBox(world: World, box: Box): Collider {
+  return world.createCollider(
     ColliderDesc.cuboid(box.width / 2, box.height / 2).setTranslation(
       box.x + box.width / 2,
       box.y + box.height / 2,
@@ -655,24 +687,36 @@ function addPageEdgeWalls(world: World, level: PlatformerLevel): void {
 
 /**
  * A pushable is one dynamic body made of its cell rectangles, centered on its
- * bounds. It can't rotate: a box that tips lets a hero ride up over it
- * (docs/adr/0007).
+ * bounds. Most can't rotate: a box that tips lets a hero ride up over it
+ * (docs/adr/0007). One hanging on a hook swings around it, and a tall, thin
+ * one can topple like a domino.
  */
 function createPushable(world: World, shape: Pushable): PushableBody {
-  const { bounds } = shape;
+  const { bounds, pivot } = shape;
   const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-  // One that stays put is fixed until touched (see `wake`).
-  const body = world.createRigidBody(
-    (shape.staysPut ? RigidBodyDesc.fixed() : RigidBodyDesc.dynamic())
-      .lockRotations()
-      .setCcdEnabled(true)
-      .setTranslation(start.x, start.y),
-  );
+  const turns = pivot !== undefined || bounds.height >= TOPPLE_RATIO * bounds.width;
+  // One that stays put, or hangs on a hook, is fixed until touched (see `wake`).
+  const staysPut = shape.staysPut || pivot !== undefined;
+  const desc = (staysPut ? RigidBodyDesc.fixed() : RigidBodyDesc.dynamic())
+    .setCcdEnabled(true)
+    .setAngularDamping(TURN_DAMPING)
+    .setTranslation(start.x, start.y);
+  const body = world.createRigidBody(turns ? desc : desc.lockRotations());
+  if (pivot) {
+    const hook = world.createRigidBody(RigidBodyDesc.fixed().setTranslation(pivot.x, pivot.y));
+    world.createImpulseJoint(
+      JointData.revolute({ x: 0, y: 0 }, { x: pivot.x - start.x, y: pivot.y - start.y }),
+      hook,
+      body,
+      true,
+    );
+  }
   for (const box of shape.boxes) {
     world.createCollider(
       ColliderDesc.cuboid(box.width / 2, box.height / 2)
         .setTranslation(box.x + box.width / 2 - start.x, box.y + box.height / 2 - start.y)
-        .setFriction(PUSHABLE_FRICTION),
+        .setFriction(PUSHABLE_FRICTION)
+        .setCollisionGroups(PUSHABLE_GROUPS),
       body,
     );
   }
@@ -683,8 +727,9 @@ function createPushable(world: World, shape: Pushable): PushableBody {
     start,
     halfHeight: bounds.height / 2,
     pushSpeed: RUN_SPEED * PAGE_LONG_EDGE * (PUSH_EASY_AREA / (PUSH_EASY_AREA + pageArea)),
-    staysPut: shape.staysPut,
-    waiting: shape.staysPut,
+    staysPut,
+    waiting: staysPut,
+    topples: turns && pivot === undefined,
     inPlay: true,
   };
 }

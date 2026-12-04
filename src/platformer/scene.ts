@@ -14,6 +14,7 @@ export function platformerScene(level: PlatformerLevel): SceneSetup {
     height: level.pageHeight,
     rects: [
       ...level.terrain.map((box) => ({ ...box, color: "black" as const })),
+      ...level.hooks.map((box) => ({ ...box, color: "black" as const })),
       ...level.hazards.map((box) => ({ ...box, color: "red" as const })),
       ...level.harmlessRed.map((box) => ({ ...box, color: "red" as const })),
     ],

@@ -234,8 +234,8 @@ of the dock is drawn as coils, maybe a spring.
 | Red fire on the cart                            | Hazard, stays where drawn | Accepted for v1. If the cart moves, the fire hangs in midair, as "never ride on purple" says.                                      |
 | Purple cart                                     | Pushable, falls at start  | Yes, by luck. It rests on its own black wheels, so it stays up until the hero pushes it off them; then it lands on the lamp below. |
 | Black wheels                                    | Terrain                   | Yes. Four small fixed bumps that hold the cart up.                                                                                 |
-| Purple lamp post and dock (one entity)          | Pushable, falls at start  | Probably. Its ring hangs on the black shade inside it, so the lamp and dock hang there instead of falling off the page.            |
-| Black lamp shade                                | Terrain                   | Yes. It is the hook the lamp hangs from.                                                                                           |
+| Purple lamp post and dock (one entity)          | Pushable, swings on hook  | Probably. Its ring hangs on the black shade inside it, so the lamp and dock hang there instead of falling off the page.            |
+| Black lamp shade                                | Terrain, a hook           | Yes. It is the hook the lamp hangs from: the lamp and dock hang still until touched, then swing on it.                             |
 | Blue raindrop on the dock                       | Goal, stays where drawn   | Yes, while the dock hangs.                                                                                                         |
 
 Verdict: probably winnable, but only because the black wheels and shade hold
@@ -432,8 +432,16 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   the buttons sit in a row under the page instead; on a small phone held
   sideways the page shrinks to make room for them.
 - Each purple entity is one pushable: a dynamic body made of its merged cell
-  rectangles, which can't rotate (a box that tips lets a hero ride up over
-  it; see [ADR 0007](adr/0007-kinematic-hero-controller.md)). A hero piece
+  rectangles. Most can't rotate (a box that tips lets a hero ride up over
+  it; see [ADR 0007](adr/0007-kinematic-hero-controller.md)), with two
+  exceptions. One at least twice as tall as it is wide can topple like a
+  domino: a sideways push also tips it. One that hangs on black ink swings:
+  when a piece of black ink inside its bounds has its purple straight below
+  the black's middle and on both sides, like a hook through a ring, that
+  black is a hook. The pushable hangs from a hinge at the hook's center and
+  passes through the hook, which stays terrain for heroes. A hung pushable
+  hangs still until touched, like one set to stay put; then it swings, and
+  its turning dies down over time. A hero piece
   that walks into one sets its sideways speed to walking speed times
   `0.01 / (0.01 + area)`, with its ink area in page long edges squared: a
   square a tenth of the page across goes at half speed, smaller ones nearly
