@@ -25,7 +25,8 @@ play it.
   black, green, blue, red, purple. The color key is customizable.
 - **First game mode:** platformer. Later: maze, slingshot (physics
   launcher), pinball.
-- **License:** MIT OR Apache-2.0 (dual), public repo.
+- **License:** code is MIT OR Apache-2.0 (dual); photos in `fixtures/` and
+  screenshots in `docs/images/` are CC BY 4.0. Public repo.
 
 ## Color rules
 
@@ -446,7 +447,7 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 
 - Test photos live in `fixtures/`: downscaled to 2048 px wide, EXIF and GPS
   stripped, printed sheet text painted out. Full-resolution originals stay in
-  the gitignored `fixtures/originals/`.
+  the gitignored `fixtures/originals/`. Fixture photos are CC BY 4.0.
 - Golden tests on fixtures use editor-corrected levels as ground truth.
 - A **holdout** set is never tuned on: another phone, daylight, a hand
   shadow, plain paper.

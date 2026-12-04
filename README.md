@@ -52,7 +52,7 @@ scripts/check-site.sh <url>  # check a build served under a subpath loads its as
 
 ## License
 
-Licensed under either of
+The code is licensed under either of
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
   <https://www.apache.org/licenses/LICENSE-2.0>)
@@ -60,6 +60,12 @@ Licensed under either of
   <https://opensource.org/licenses/MIT>)
 
 at your option.
+
+The photos of kids' drawings in `fixtures/` and the screenshots in
+`docs/images/` are licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) instead. Credit
+them to Scribblecade (<https://github.com/neilsh/scribblecade>), link the
+license, and say if you changed them.
 
 Third-party content keeps its own license. The agent skills vendored in
 `.claude/skills/` are Matt Pocock's, under the MIT license in
@@ -72,4 +78,5 @@ The build writes the licenses of bundled dependencies to
 Unless you explicitly state otherwise, any contribution intentionally
 submitted for inclusion in the work by you, as defined in the Apache-2.0
 license, shall be dual licensed as above, without any additional terms or
-conditions.
+conditions. Photos and screenshots of drawings are licensed under CC BY 4.0
+instead, as described above.
