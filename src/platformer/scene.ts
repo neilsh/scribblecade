@@ -5,8 +5,8 @@ import type { Box, PlatformerLevel } from "./compile";
 /**
  * What the platformer looks like: terrain and red ink drawn once; then the
  * moving things, whose ids match the simulation's transforms: one sprite per
- * hero piece (its index), drawn as the kid drew it, then one per pushable (see `pushableSpriteId`);
- * then one sprite per goal (see `goalSpriteId`).
+ * hero piece (its index), drawn as the kid drew it, then one per pushable
+ * (see `pushableSpriteId`), then one per goal (see `goalSpriteId`).
  */
 export function platformerScene(level: PlatformerLevel): SceneSetup {
   return {
@@ -20,9 +20,11 @@ export function platformerScene(level: PlatformerLevel): SceneSetup {
     sprites: [
       // Placed by its collision box's center, as the simulation reports it;
       // the drawing keeps its place around that box.
-      ...level.heroStarts.map((box, id) =>
-        inkSprite(id, level.heroLooks[id]?.boxes ?? [box], "green", center(box)),
-      ),
+      ...level.heroStarts.map((box, id) => {
+        const look = level.heroLooks[id];
+        if (!look) throw new Error(`Hero piece ${String(id)} has no drawing.`);
+        return inkSprite(id, look.boxes, "green", center(box));
+      }),
       ...level.pushables.map((pushable, index) =>
         // Placed by its center, as the simulation reports it.
         inkSprite(

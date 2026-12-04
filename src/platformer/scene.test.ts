@@ -65,6 +65,7 @@ describe("platformerScene", () => {
     const start = level.heroStarts[0];
     const hero = platformerScene(level).sprites.find((s) => s.id === 0);
     expect(start).toBeDefined();
+    expect(hero).toBeDefined();
     if (!start || !hero) return;
     expect(hero.x).toBe(start.x + start.width / 2);
     expect(hero.y).toBe(start.y + start.height / 2);
@@ -74,7 +75,29 @@ describe("platformerScene", () => {
       width,
       height,
     }));
-    expect(drawn).toEqual(level.heroLooks[0]?.boxes);
-    expect(drawn).toContainEqual({ x: 1, y: 0, width: 1, height: 2 });
+    expect(drawn).toEqual([
+      { x: 1, y: 0, width: 1, height: 2 },
+      { x: 0, y: 2, width: 1, height: 1 },
+      { x: 2, y: 2, width: 1, height: 1 },
+    ]);
+  });
+
+  it("gives each hero piece its own drawing", () => {
+    // A tall one at the left and a flat one at the right.
+    const level = compilePlatformer(
+      levelMapFromRows([
+        "g...............",
+        "g...............",
+        "g..........ggg..",
+        "kkkkkkkkkkkkkkkk",
+      ]),
+    );
+    const sprites = platformerScene(level).sprites;
+    const widest = (id: number): number =>
+      Math.max(...(sprites.find((s) => s.id === id)?.rects ?? []).map((r) => r.width));
+    const tallest = (id: number): number =>
+      Math.max(...(sprites.find((s) => s.id === id)?.rects ?? []).map((r) => r.height));
+    expect([widest(0), tallest(0)]).toEqual([1, 3]);
+    expect([widest(1), tallest(1)]).toEqual([3, 1]);
   });
 });
