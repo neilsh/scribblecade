@@ -568,7 +568,9 @@ is the same drawn thing, keeping the old one's star:
   by 0.88 to 0.97; different things by at most 0.75 (the two drawings'
   raindrops) and the two stick figures by 0.41.
 
-The editor's **My objects** tool (★; Neil's kid-facing name for stickers, 2026-12-04) opens the shelf in place of the tools:
+The editor's **My objects** tool (★; the kid-facing name for stickers,
+Neil, 2026-12-04; code and glossary say Sticker) opens the shelf in place
+of the tools:
 up to four stickers, starred first (starring comes with issue 55), then
 newest by when their page was first opened; three sizes (small is half
 as drawn, big one and a half times, where "as drawn" keeps its longer side
