@@ -144,7 +144,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     const session = createEditSession({ page, evenPage, map: level.map });
     for (const [index, value] of level.edits) session.edits.set(index, value);
     for (const [index, props] of level.entityEdits) session.entityEdits.set(index, props);
-    if (level.feel) session.feel = level.feel;
+    if (level.feel) session.feel = validFeel(level.feel);
     sources.set(session, {
       id: level.id,
       photo: shownPhoto,
@@ -549,4 +549,13 @@ function fileButton(
     onFile(input);
   });
   return el("label", { className: "big-button" }, [label, input]);
+}
+
+/** A saved tweak, or the tuned feel if it isn't one this version knows. */
+function validFeel(feel: Feel): Feel {
+  return isStep(feel.jump) && isStep(feel.speed) ? feel : DEFAULT_FEEL;
+}
+
+function isStep(value: unknown): value is 0 | 1 | 2 {
+  return value === 0 || value === 1 || value === 2;
 }

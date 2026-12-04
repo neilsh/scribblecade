@@ -1232,7 +1232,8 @@ describe("the kid's jump and speed tweak", () => {
     const mid = await measure({ jump: 1, speed: 1 });
     const high = await measure({ jump: 2, speed: 2 });
     // The middle step is the tuned jump: 16% of the 16-unit page.
-    expect(mid.jump).toBeCloseTo(2.56, 0);
+    expect(mid.jump).toBeGreaterThan(2.45);
+    expect(mid.jump).toBeLessThan(2.65);
     expect(low.jump / mid.jump).toBeCloseTo(0.75, 1);
     expect(high.jump / mid.jump).toBeCloseTo(1.3, 1);
     expect(low.run / mid.run).toBeCloseTo(0.7, 1);
@@ -1248,5 +1249,14 @@ describe("the kid's jump and speed tweak", () => {
     for (let i = 0; i < 30; i++) sim.step(RIGHT);
     const fast = (await measure({ jump: 2, speed: 2 })).run;
     expect(sim.heroPosition(0).x - from).toBeCloseTo(fast, 2);
+    // And jumps higher: wait to land, then jump.
+    for (let i = 0; i < 60; i++) sim.step(IDLE);
+    let top = Infinity;
+    for (let i = 0; i < 60; i++) {
+      sim.step(JUMP);
+      top = Math.min(top, sim.heroPosition(0).y);
+    }
+    const high = (await measure({ jump: 2, speed: 2 })).jump;
+    expect(7 - (top + HERO_HALF_HEIGHT)).toBeCloseTo(high, 1);
   });
 });

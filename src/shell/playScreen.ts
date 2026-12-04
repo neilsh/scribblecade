@@ -150,6 +150,8 @@ export async function playLevel(
     const close = (): void => {
       tweaks.hidden = true;
       cornerButtons.hidden = false;
+      // Space is jump, and Enter would press a button that kept the focus.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     };
     tweaks.append(...rows, button("Done", "big-button", close));
     cornerButtons.append(
@@ -229,7 +231,8 @@ export async function playLevel(
   let last = performance.now();
   const frame = (now: number): void => {
     try {
-      const steps = stepper.advance((now - last) / 1000);
+      // The game waits while the tweak panel is open.
+      const steps = tweaks.hidden ? stepper.advance((now - last) / 1000) : 0;
       last = now;
       for (let i = 0; i < steps; i++) {
         simulation.step(input.next());
