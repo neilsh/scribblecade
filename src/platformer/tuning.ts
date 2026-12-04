@@ -17,6 +17,11 @@ export const JUMP_RISE_SECONDS = 0.4;
 /** Walking speed, in page long edges per second. */
 export const RUN_SPEED = 0.35;
 /**
+ * How fast red ink that chases moves, in page long edges per second: slower
+ * than a hero piece, so a kid can get away.
+ */
+export const CHASE_SPEED = 0.12;
+/**
  * The kid's jump and speed tweak: three steps each, the middle one as
  * tuned above. Jumps scale in height (gravity stays), runs in speed, and a
  * pushable moves with the hero's speed.

@@ -11,9 +11,10 @@ import {
 import type { Collider, RigidBody } from "@dimforge/rapier2d-deterministic-compat";
 import { TRANSFORM_STRIDE } from "../scene/scene";
 import type { Actions } from "./actions";
-import type { Box, PlatformerLevel, Pushable } from "./compile";
+import type { Box, Hazard, PlatformerLevel, Pushable } from "./compile";
 import { JUMP_RULES, type Rules } from "./rules";
 import {
+  CHASE_SPEED,
   COYOTE_SECONDS,
   DOUBLE_JUMP_HEIGHT,
   JUMP_BUFFER_SECONDS,
@@ -101,6 +102,9 @@ export interface PlatformerSimulation {
   /** Whether a pushable is still in play, not fallen off the bottom. */
   pushableInPlay(pushable: number): boolean;
   readonly pushableCount: number;
+  /** Where a chasing red thing's middle is. */
+  chaserPosition(chaser: number): Position;
+  readonly chaserCount: number;
   /** Goals not collected yet. */
   readonly goalsLeft: number;
   /** Whether every goal has been collected. */
@@ -115,8 +119,9 @@ export interface PlatformerSimulation {
   /**
    * Writes one (id, x, y, angle) entry per moving thing into `out`: the hero
    * pieces, then the pushables, each with its place in that order as its
-   * id. `out` needs room for `(heroCount + pushableCount) *
-   * TRANSFORM_STRIDE` numbers.
+   * id, then the chasing red things, with ids after the goals' (see
+   * `chaserSpriteId`). `out` needs room for `(heroCount + pushableCount +
+   * chaserCount) * TRANSFORM_STRIDE` numbers.
    */
   writeTransforms(out: Float32Array): void;
   /** Releases the physics world. The simulation can't be used afterwards. */
@@ -267,9 +272,19 @@ export async function createPlatformerSimulation(
       touchables.set(addSensorBox(world, box).handle, { kind: "goal", index });
     }
   });
-  for (const box of level.hazards) {
-    touchables.set(addSensorBox(world, box).handle, { kind: "hazard", index: 0 });
+  for (const hazard of level.hazards) {
+    for (const box of hazard.boxes) {
+      touchables.set(addSensorBox(world, box).handle, {
+        kind: "hazard",
+        sendsBack: hazard.sendsBack,
+      });
+    }
   }
+  const chasers = level.chasers.map((hazard) => createChaser(world, hazard, touchables));
+  // Chasers slide along black ink and the page edges, and pass through
+  // everything else.
+  const chaseController = world.createCharacterController(CONTACT_GAP);
+  chaseController.setSlideEnabled(true);
   const collected = level.goals.map(() => false);
   let goalsLeft = collected.length;
   let won = false;
@@ -610,6 +625,40 @@ export async function createPlatformerSimulation(
     });
   };
 
+  /**
+   * Moves each chasing red thing a step towards the nearest hero piece in
+   * play, sliding along anything fixed in its way.
+   */
+  const moveChasers = (): void => {
+    const step = CHASE_SPEED * PAGE_LONG_EDGE * DT;
+    for (const chaser of chasers) {
+      const at = chaser.body.translation();
+      let target: Position | undefined;
+      let nearest = Infinity;
+      for (const hero of heroes) {
+        if (!hero.alive) continue;
+        const { x, y } = hero.body.translation();
+        const distance = Math.hypot(x - at.x, y - at.y);
+        if (distance < nearest) {
+          nearest = distance;
+          target = { x, y };
+        }
+      }
+      if (!target || nearest < step) continue;
+      const wanted = {
+        x: ((target.x - at.x) / nearest) * step,
+        y: ((target.y - at.y) / nearest) * step,
+      };
+      chaseController.computeColliderMovement(
+        chaser.mover,
+        wanted,
+        QueryFilterFlags.ONLY_FIXED | QueryFilterFlags.EXCLUDE_SENSORS,
+      );
+      const moved = chaseController.computedMovement();
+      chaser.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
+    }
+  };
+
   /** Pushables moving before this step, reused every step. */
   const moving = new Set<PushableBody>();
 
@@ -632,6 +681,7 @@ export async function createPlatformerSimulation(
       pushable.body.setLinvel({ x: 0, y: 0 }, true);
       pushable.body.setAngvel(0, true);
     }
+    for (const chaser of chasers) chaser.body.setTranslation(chaser.start, true);
     collected.fill(false);
     goalsLeft = collected.length;
     won = false;
@@ -643,7 +693,7 @@ export async function createPlatformerSimulation(
     heroes.forEach((hero, piece) => {
       if (!hero.alive) return;
       // An object, as the query's callback sets it.
-      const touched = { red: false };
+      const touched = { destroys: false, sendsBack: false };
       const goals = new Set<number>();
       world.intersectionsWithShape(
         hero.collider.translation(),
@@ -651,7 +701,8 @@ export async function createPlatformerSimulation(
         hero.collider.shape,
         (other) => {
           const thing = touchables.get(other.handle);
-          if (thing?.kind === "hazard") touched.red = true;
+          if (thing?.kind === "hazard" && thing.sendsBack) touched.sendsBack = true;
+          else if (thing?.kind === "hazard") touched.destroys = true;
           else if (thing?.kind === "goal") goals.add(thing.index);
           return true;
         },
@@ -664,11 +715,12 @@ export async function createPlatformerSimulation(
         goalsLeft--;
         events.push({ type: "collected", goal, left: goalsLeft });
       }
-      if (touched.red && rules.red === "sendsBack") {
+      // Red that destroys wins over red that sends back.
+      if (touched.sendsBack && !touched.destroys) {
         const { x, y } = hero.body.translation();
         putBack(hero);
         events.push({ type: "sentBack", piece, x, y });
-      } else if (touched.red) {
+      } else if (touched.destroys) {
         hero.alive = false;
         hero.collider.setEnabled(false);
         const { x, y } = hero.body.translation();
@@ -707,6 +759,7 @@ export async function createPlatformerSimulation(
         if (topDown) steerHero(hero, actions);
         else moveHero(hero, piece, actions, jumpPressed);
       });
+      moveChasers();
       moving.clear();
       for (const pushable of pushables) {
         const { x, y } = pushable.body.linvel();
@@ -736,6 +789,13 @@ export async function createPlatformerSimulation(
       return heroAt(piece).alive;
     },
     pushableCount: pushables.length,
+    chaserCount: chasers.length,
+    chaserPosition(index) {
+      const chaser = chasers[index];
+      if (!chaser) throw new RangeError(`No chaser ${String(index)}.`);
+      const { x, y } = chaser.body.translation();
+      return { x, y };
+    },
     pushablePosition(index) {
       const { x, y } = pushableAt(index).body.translation();
       return { x, y };
@@ -772,6 +832,15 @@ export async function createPlatformerSimulation(
       pushables.forEach((pushable, index) => {
         write(heroes.length + index, pushable.body);
       });
+      const firstChaser = heroes.length + pushables.length;
+      chasers.forEach((chaser, index) => {
+        const at = chaser.body.translation();
+        const offset = (firstChaser + index) * TRANSFORM_STRIDE;
+        out[offset] = firstChaser + level.goals.length + index;
+        out[offset + 1] = at.x;
+        out[offset + 2] = at.y;
+        out[offset + 3] = 0;
+      });
     },
     free() {
       world.free();
@@ -780,9 +849,43 @@ export async function createPlatformerSimulation(
 }
 
 /** Something a hero piece can touch: a goal (by index) or red ink. */
-interface Touchable {
-  readonly kind: "goal" | "hazard";
-  readonly index: number;
+type Touchable =
+  | { readonly kind: "goal"; readonly index: number }
+  | { readonly kind: "hazard"; readonly sendsBack: boolean };
+
+/** A red thing that chases the hero pieces. */
+interface Chaser {
+  readonly body: RigidBody;
+  /** A sensor box over its bounds that the chase controller moves; touching it does nothing. */
+  readonly mover: Collider;
+  /** Where its middle starts. */
+  readonly start: Position;
+}
+
+/**
+ * A chasing red thing: a kinematic body at its bounds' middle, holding a
+ * deadly sensor per ink box (added to `touchables`).
+ */
+function createChaser(world: World, hazard: Hazard, touchables: Map<number, Touchable>): Chaser {
+  const { bounds } = hazard;
+  const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const body = world.createRigidBody(
+    RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y),
+  );
+  for (const box of hazard.boxes) {
+    const collider = world.createCollider(
+      ColliderDesc.cuboid(box.width / 2, box.height / 2)
+        .setTranslation(box.x + box.width / 2 - start.x, box.y + box.height / 2 - start.y)
+        .setSensor(true),
+      body,
+    );
+    touchables.set(collider.handle, { kind: "hazard", sendsBack: hazard.sendsBack });
+  }
+  const mover = world.createCollider(
+    ColliderDesc.cuboid(bounds.width / 2, bounds.height / 2).setSensor(true),
+    body,
+  );
+  return { body, mover, start };
 }
 
 /**

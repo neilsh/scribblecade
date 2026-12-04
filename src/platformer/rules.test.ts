@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 async function simulate(rows: readonly string[], rules: Rules): Promise<PlatformerSimulation> {
-  const level = compilePlatformer(levelMapFromRows(rows.map(pad)), new Map(), rules.purple);
+  const level = compilePlatformer(levelMapFromRows(rows.map(pad)), new Map(), rules);
   const sim = await createPlatformerSimulation(level, undefined, rules);
   simulations.push(sim);
   return sim;
@@ -175,7 +175,76 @@ describe("the purple rule", () => {
 
     // The kid said this one falls: that wins over the level's rule.
     const map = levelMapFromRows(SHELF.map(pad));
-    const level = compilePlatformer(map, new Map([[2 * 32 + 2, { staysPut: false }]]), "staysPut");
+    const level = compilePlatformer(map, new Map([[2 * 32 + 2, { staysPut: false }]]), {
+      ...JUMP_RULES,
+      purple: "staysPut",
+    });
     expect(level.pushables[0]?.staysPut).toBe(false);
+  });
+});
+
+describe("red per thing, and red that chases", () => {
+  /** A hero on a floor, with a red post to its right. */
+  const POST = ["", "", "", "..gg....r", "..gg....r", "..gg....r", "k".repeat(32)];
+  const POST_CELL = 3 * 32 + 8;
+
+  it("lets one red thing send back while the level's red destroys", async () => {
+    const map = levelMapFromRows(POST.map(pad));
+    const level = compilePlatformer(map, new Map([[POST_CELL, { sendsBack: true }]]));
+    expect(level.hazards.map((hazard) => hazard.sendsBack)).toEqual([true]);
+    const sim = await createPlatformerSimulation(level);
+    simulations.push(sim);
+    const events = run(sim, RIGHT, 60);
+    expect(events.some((e) => e.type === "sentBack")).toBe(true);
+    expect(events.some((e) => e.type === "destroyed")).toBe(false);
+  });
+
+  it("moves chasing red towards the nearest hero piece, and catches it", async () => {
+    const rows = [
+      "",
+      "",
+      "",
+      "..gg",
+      "..gg",
+      "..gg............r",
+      "................r",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(rows, { ...JUMP_RULES, redMoves: "chases" });
+    expect(sim.chaserCount).toBe(1);
+    const start = sim.chaserPosition(0);
+    run(sim, IDLE, 10);
+    expect(sim.chaserPosition(0).x).toBeLessThan(start.x - 0.1);
+    let restarted = false;
+    for (let i = 0; i < 600 && !restarted; i++) {
+      sim.step(IDLE);
+      restarted = sim.events.some((e) => e.type === "restarted");
+    }
+    // It caught the only hero piece, so the level started over, and
+    // restarting put it back where it was drawn.
+    expect(restarted).toBe(true);
+    expect(sim.chaserPosition(0)).toEqual(start);
+  });
+
+  it("doesn't chase through black ink", async () => {
+    // A wall from the floor to the top between the hero and the red.
+    const wall = Array.from({ length: 7 }, (_, y) =>
+      y < 3 ? "..........k" : y < 6 ? "..gg......k.....r" : "k".repeat(32),
+    );
+    const sim = await simulate(wall, { ...JUMP_RULES, redMoves: "chases" });
+    const events = run(sim, IDLE, 300);
+    expect(events.some((e) => e.type === "destroyed")).toBe(false);
+    // The wall's right side is at x = 5.5; the red stays right of it.
+    expect(sim.chaserPosition(0).x).toBeGreaterThan(5.5);
+  });
+
+  it("writes chasers' transforms with ids after the goals", async () => {
+    const rows = ["", "..gg....b", "..gg", "..gg............r", "k".repeat(32)];
+    const sim = await simulate(rows, { ...JUMP_RULES, redMoves: "chases" });
+    const out = new Float32Array((sim.heroCount + sim.pushableCount + sim.chaserCount) * 4);
+    sim.writeTransforms(out);
+    // One hero, no pushables, one goal: the chaser's sprite id is 2.
+    expect(out[4]).toBe(2);
+    expect(out[5]).toBeCloseTo(sim.chaserPosition(0).x);
   });
 });

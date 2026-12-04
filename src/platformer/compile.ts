@@ -1,7 +1,7 @@
 import { mergeCellRects } from "../level/cell-rects";
 import type { CellRect } from "../level/cell-rects";
 import { type EntityProps, propsOf } from "../level/edits";
-import type { Rules } from "./rules";
+import { JUMP_RULES, type Rules } from "./rules";
 import { type Entity, findEntities } from "../level/entities";
 import { EMPTY_CELL, type KeyColor, keyColorCode, type LevelMap } from "../level/level-map";
 import {
@@ -42,8 +42,10 @@ export interface PlatformerLevel {
   readonly goals: readonly InkShape[];
   /** One pushable per purple entity. */
   readonly pushables: readonly Pushable[];
-  /** Red cells, merged into rectangles: only the ink is deadly. */
-  readonly hazards: readonly Box[];
+  /** Red entities that stay where drawn: only the ink is deadly. */
+  readonly hazards: readonly Hazard[];
+  /** Red entities that chase the nearest hero piece. */
+  readonly chasers: readonly Hazard[];
   /**
    * Red that touches a hero piece where it starts (see `START_CLEARANCE`),
    * merged into rectangles: drawn, but not deadly.
@@ -70,6 +72,12 @@ interface InkShape {
   readonly boxes: readonly Box[];
 }
 
+/** A deadly red entity's shape, and what it does to a hero piece. */
+export interface Hazard extends InkShape {
+  /** Sends a hero piece back to its start instead of destroying it. */
+  readonly sendsBack: boolean;
+}
+
 /** A purple entity's shape, and how it starts. */
 export interface Pushable extends InkShape {
   /**
@@ -94,13 +102,13 @@ export interface Pushable extends InkShape {
  * 4). The editor marks it for the kid to move or erase (see `checkLevel`).
  *
  * `entityEdits` holds what the kid set per entity in the editor, such as a
- * pushable that stays put; a pushable the kid didn't set follows
- * the level-wide rule `purpleRule`.
+ * pushable that stays put or red that chases; anything the kid didn't set
+ * follows the level-wide `rules`.
  */
 export function compilePlatformer(
   map: LevelMap,
   entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
-  purpleRule: Rules["purple"] = "falls",
+  rules: Rules = JUMP_RULES,
 ): PlatformerLevel {
   const cellSize = cellSizeOf(map);
   const toBox = (rect: CellRect): Box => ({
@@ -118,6 +126,18 @@ export function compilePlatformer(
   // Built from the looks, so each hero piece's box and drawing stay paired.
   const heroStarts = heroLooks.map((look) => heroBox(look.bounds));
   const { deadly, harmless } = splitRed(map, heroStarts);
+  const deadlySet = new Set(deadly);
+  const deadlyRed = findEntities(map, "red").filter((entity) =>
+    entity.cells.some((cell) => deadlySet.has(cell)),
+  );
+  const hazards: Hazard[] = deadlyRed.map((entity) => ({
+    bounds: toBox(entity.bounds),
+    boxes: mergeCellRects(onlyCells(map, entity.cells), "red").map(toBox),
+    sendsBack: propsOf(entityEdits, entity.cells).sendsBack ?? rules.red === "sendsBack",
+  }));
+  const chases = deadlyRed.map(
+    (entity) => propsOf(entityEdits, entity.cells).chases ?? rules.redMoves === "chases",
+  );
   const purple = findEntities(map, "purple");
   const hooks = purple.map((entity) => findHook(map, entity));
   const hookCells = hooks.flatMap((hook) => hook?.cells ?? []);
@@ -139,11 +159,12 @@ export function compilePlatformer(
       return {
         bounds: toBox(entity.bounds),
         boxes: mergeCellRects(onlyCells(map, entity.cells), "purple").map(toBox),
-        staysPut: propsOf(entityEdits, entity.cells).staysPut ?? purpleRule === "staysPut",
+        staysPut: propsOf(entityEdits, entity.cells).staysPut ?? rules.purple === "staysPut",
         pivot: hook && { x: hook.center.x * cellSize, y: hook.center.y * cellSize },
       };
     }),
-    hazards: mergeCellRects(onlyCells(map, deadly), "red").map(toBox),
+    hazards: hazards.filter((_, index) => !chases[index]),
+    chasers: hazards.filter((_, index) => chases[index]),
     harmlessRed: mergeCellRects(onlyCells(map, harmless), "red").map(toBox),
   };
 }

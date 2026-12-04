@@ -6,6 +6,7 @@ import {
   paintStroke,
   propsOf,
   resizeCells,
+  hasProps,
   setPropsOf,
   type UndoStep,
   undoStroke,
@@ -98,6 +99,7 @@ const RULE_LABELS: Readonly<Record<keyof Rules, Readonly<Record<string, string>>
   controls: { jump: "Moves: jump", steer: "Moves: steer" },
   bottomEdge: { respawn: "Bottom: fall off", wall: "Bottom: wall" },
   red: { destroys: "Red: destroys", sendsBack: "Red: sends back" },
+  redMoves: { stays: "Red: stays", chases: "Red: chases" },
   purple: { falls: "Purple: falls", staysPut: "Purple: stays put" },
 };
 
@@ -552,16 +554,14 @@ export function showEditScreen(
     const { base, step } = resize;
     resize = undefined;
     if (step.size > 0) addUndo(step);
-    // Grown, it may have joined a neighbor of its color. It keeps how it
-    // starts, even when its first cell, the anchor, is gone.
+    // Grown, it may have joined a neighbor of its color. It keeps its own
+    // settings, even when its first cell, the anchor, is gone.
     const first = picked.cells[0];
     picked = first === undefined ? undefined : entityAt(applyEdits(read, edits), first);
     const props = propsOf(entityEdits, base.cells);
     const anchor = picked?.cells[0];
-    if (picked && anchor !== undefined && props.staysPut !== undefined) {
-      if (propsOf(entityEdits, picked.cells).staysPut === undefined) {
-        entityEdits.set(anchor, props);
-      }
+    if (picked && anchor !== undefined && hasProps(props)) {
+      if (!hasProps(propsOf(entityEdits, picked.cells))) entityEdits.set(anchor, props);
     }
     showPicked();
   };
@@ -674,6 +674,32 @@ export function showEditScreen(
         });
         pickedRow.append(keep);
       }
+      // Red's own rules, over the level's, in the platformer.
+      if (current.color === "red" && session.mode !== "slingshot") {
+        const rules = session.rules ?? JUMP_RULES;
+        const props = propsOf(entityEdits, current.cells);
+        const sendsBack = props.sendsBack ?? rules.red === "sendsBack";
+        const chases = props.chases ?? rules.redMoves === "chases";
+        const choices = [
+          ["Destroys", { sendsBack: false }, !sendsBack],
+          ["Sends back", { sendsBack: true }, sendsBack],
+          ["Stays", { chases: false }, !chases],
+          ["Chases", { chases: true }, chases],
+        ] as const;
+        for (const [label, change, pressed] of choices) {
+          const choice = toolButton(label, label, () => {
+            if (resize) return;
+            setPropsOf(entityEdits, current.cells, {
+              ...propsOf(entityEdits, current.cells),
+              ...change,
+            });
+            actions.onChange?.();
+            showPicked();
+          });
+          choice.setAttribute("aria-pressed", String(pressed));
+          pickedRow.append(choice);
+        }
+      }
       if (current.color === "purple") {
         const staysPut =
           propsOf(entityEdits, current.cells).staysPut ??
@@ -684,7 +710,10 @@ export function showEditScreen(
         ] as const) {
           const choice = toolButton(label, label, () => {
             if (resize) return;
-            setPropsOf(entityEdits, current.cells, { staysPut: stays });
+            setPropsOf(entityEdits, current.cells, {
+              ...propsOf(entityEdits, current.cells),
+              staysPut: stays,
+            });
             actions.onChange?.();
             showPicked();
           });
@@ -849,6 +878,7 @@ export function showEditScreen(
       toggle("controls"),
       toggle("bottomEdge"),
       toggle("red"),
+      toggle("redMoves"),
       toggle("purple"),
     );
   };
