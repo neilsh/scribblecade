@@ -8,15 +8,6 @@ import { expect, type Page, test } from "@playwright/test";
  */
 
 const PHOTO = fileURLToPath(new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url));
-/** The photo's size, and its page corners (as in src/vision/read-level.test.ts). */
-const PHOTO_SIZE = { width: 2048, height: 1542 };
-const CORNERS = [
-  [135, 18],
-  [1997, 42],
-  [2017, 1510],
-  [75, 1496],
-] as const;
-
 /** Smallest control a finger can hit, in CSS pixels (Apple asks for 44). */
 const MIN_TARGET = 44;
 /** Smallest share of the window the photo or page should fill. */
@@ -104,26 +95,18 @@ async function expectFits(page: Page, options: FitOptions): Promise<void> {
   expect(await misfits(page, options)).toEqual([]);
 }
 
-/** Opens the photo and taps its corners, as a finger or a mouse would. */
+/** Opens the photo, lets the page be found, and taps Done, as a kid would. */
 async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   await page.goto("./");
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
   const photo = page.locator("canvas.photo");
   await expect(photo).toBeVisible();
+  // Finding the page takes a moment; the handles then sit on its corners.
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeEnabled({ timeout: 30_000 });
   await expectFits(page, { picture: "canvas.photo" });
-  const box = await photo.boundingBox();
-  if (!box) throw new Error("The photo has no box");
-  for (const [x, y] of CORNERS) {
-    const at = {
-      x: box.x + (x / PHOTO_SIZE.width) * box.width,
-      y: box.y + (y / PHOTO_SIZE.height) * box.height,
-    };
-    // One tap at a time, in order, as a kid would.
-    // oxlint-disable-next-line no-await-in-loop -- the taps must not overlap
-    if (hasTouch) await page.touchscreen.tap(at.x, at.y);
-    // oxlint-disable-next-line no-await-in-loop -- the clicks must not overlap
-    else await page.mouse.click(at.x, at.y);
-  }
+  if (hasTouch) await done.tap();
+  else await done.click();
   // Reading the page takes a few seconds on a slow machine.
   await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
 }
