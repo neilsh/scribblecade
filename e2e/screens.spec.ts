@@ -369,6 +369,8 @@ test("a sticker stamps from the open shelf, and Undo takes it back", async ({ pa
 });
 
 test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
+  // Reading the photo, then a throw played out, take a while on CI's tablet size.
+  test.slow();
   await openPhoto(page, false);
   const game = page.getByRole("button", { name: "Game: Jump" });
   await game.click();
@@ -388,33 +390,10 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator(".aim")).toBeHidden();
   // Back keeps the game chosen.
-  // TEMP diagnostics for CI
-  console.log(
-    "DIAG",
-    await page.evaluate(() => {
-      const corner = document.querySelector(".corner-buttons");
-      const back = corner?.querySelector("button");
-      const r = back?.getBoundingClientRect();
-      const t0 = performance.now();
-      return JSON.stringify({
-        cornerHidden: corner?.hasAttribute("hidden"),
-        rect: r && [r.x, r.y, r.width, r.height],
-        endHidden: document.querySelector(".win")?.hasAttribute("hidden"),
-        endText: document.querySelector(".win")?.textContent,
-        body: document.body.className,
-        t: performance.now() - t0,
-      });
-    }),
-  );
-  const frameTime = await page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        const t0 = performance.now();
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - t0)));
-      }),
-  );
-  console.log("DIAG frames", frameTime);
-  await page.getByRole("button", { name: "Back" }).first().click();
+  // This drawing has one shot, so the game may already say "Try again!",
+  // whose own Back hides the corner's: take whichever Back is showing.
+  await expect(page.getByText("Try again!")).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
 });
 
