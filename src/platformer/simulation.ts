@@ -30,8 +30,13 @@ export type PlatformerEvent =
   | { readonly type: "respawned"; readonly piece: number }
   /** A hero piece touched a goal; `left` goals remain. */
   | { readonly type: "collected"; readonly goal: number; readonly left: number }
-  /** A hero piece touched red ink and is gone. */
-  | { readonly type: "destroyed"; readonly piece: number }
+  /**
+   * A hero piece landed from a fall or a jump; (x, y) is the middle of its
+   * feet.
+   */
+  | { readonly type: "landed"; readonly piece: number; readonly x: number; readonly y: number }
+  /** A hero piece touched red ink and is gone; (x, y) is where its middle was. */
+  | { readonly type: "destroyed"; readonly piece: number; readonly x: number; readonly y: number }
   /** A pushable fell off the bottom and is gone until the level restarts. */
   | { readonly type: "fell"; readonly pushable: number }
   /** Every hero piece was gone, so the whole level started over. */
@@ -97,6 +102,8 @@ const JUMP_BUFFER_TICKS = Math.round(JUMP_BUFFER_SECONDS * STEPS_PER_SECOND);
 const CONTACT_GAP = 0.001 * PAGE_LONG_EDGE;
 /** Thickness of the invisible walls along the page's left, right and top edges. */
 const EDGE_WALL = 0.1 * PAGE_LONG_EDGE;
+/** Falling faster than this, a hero piece touching down counts as landing. */
+const LANDING_SPEED = 0.3 * JUMP_SPEED;
 /** How far below a hero piece to look for a pushable it stands on. */
 const SUPPORT_REACH = 8 * CONTACT_GAP;
 /**
@@ -220,7 +227,13 @@ export async function createPlatformerSimulation(
   let tick = 0;
   let jumpWasHeld = false;
 
-  const moveHero = (hero: HeroPiece, actions: Actions, jumpPressed: boolean): void => {
+  const moveHero = (
+    hero: HeroPiece,
+    piece: number,
+    actions: Actions,
+    jumpPressed: boolean,
+  ): void => {
+    const wasGrounded = hero.grounded;
     const direction = Number(actions.right) - Number(actions.left);
     hero.bufferedJumpTicks = jumpPressed
       ? JUMP_BUFFER_TICKS
@@ -274,6 +287,14 @@ export async function createPlatformerSimulation(
 
     const at = hero.body.translation();
     hero.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
+    if (grounded && !wasGrounded && wanted.y > LANDING_SPEED * DT) {
+      events.push({
+        type: "landed",
+        piece,
+        x: at.x + moved.x,
+        y: at.y + moved.y + hero.halfHeight,
+      });
+    }
   };
 
   /**
@@ -422,7 +443,8 @@ export async function createPlatformerSimulation(
       if (touched.red) {
         hero.alive = false;
         hero.collider.setEnabled(false);
-        events.push({ type: "destroyed", piece });
+        const { x, y } = hero.body.translation();
+        events.push({ type: "destroyed", piece, x, y });
       }
     });
     if (goalsLeft === 0 && collected.length > 0) {
@@ -452,7 +474,9 @@ export async function createPlatformerSimulation(
       if (won) return;
       const jumpPressed = actions.jump && !jumpWasHeld;
       jumpWasHeld = actions.jump;
-      for (const hero of heroes) if (hero.alive) moveHero(hero, actions, jumpPressed);
+      heroes.forEach((hero, piece) => {
+        if (hero.alive) moveHero(hero, piece, actions, jumpPressed);
+      });
       world.step();
       respawnFallenHeroes();
       dropFallenPushables();

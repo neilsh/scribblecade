@@ -206,12 +206,35 @@ body.playing #app .win {
   align-items: center;
   justify-content: center;
   gap: 20px;
-  background: rgb(255 253 247 / 85%);
+  background: rgb(255 253 247 / 55%);
   font-family: system-ui, sans-serif;
+  /* The confetti starts first, then the message pops in. */
+  animation: win-in 0.35s ease-out 0.6s both;
+}
+
+@keyframes win-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.playing #app .win {
+    animation: none;
+  }
 }
 
 body.playing #app .win-title {
   margin: 0;
+  text-shadow:
+    0 0 12px #fffdf7,
+    0 0 4px #fffdf7;
   font-size: 4rem;
   font-weight: 800;
 }

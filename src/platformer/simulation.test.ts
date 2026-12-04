@@ -129,7 +129,10 @@ describe("platformer simulation", () => {
     expect(y + HERO_HALF_HEIGHT).toBeCloseTo(6, 1);
     expect(x).toBeGreaterThan(6);
     expect(x).toBeLessThan(14);
-    expect(events).toEqual([]);
+    // One landing, at its feet on the ledge.
+    expect(events.map((e) => e.type)).toEqual(["landed"]);
+    const landed = events[0];
+    expect(landed?.type === "landed" && landed.y).toBeCloseTo(6, 1);
   });
 
   it("jumps onto a raised ledge", async () => {
@@ -160,7 +163,9 @@ describe("platformer simulation", () => {
         return y >= top ? "k" : ".";
       }).join(""),
     );
-    const { sim } = await play(rows, [[150, RIGHT]]);
+    const { sim, events } = await play(rows, [[150, RIGHT]]);
+    // Walking over bumps is not landing; only the drop at the start is.
+    expect(events.filter((e) => e.type === "landed").length).toBeLessThanOrEqual(1);
     // Reaches past the 2-cell step at x = 11.25, standing on the wobbly
     // floor above it, whose top is at row 23 or 24.
     expect(sim.heroPosition(0).x).toBeGreaterThan(12);
@@ -464,7 +469,9 @@ describe("platformer goals and hazards", () => {
     ].map(pad);
     const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
     const events = runUntil(sim, RIGHT, 60, (step) => step.length > 0);
-    expect(events).toEqual([{ type: "destroyed", piece: 0 }]);
+    expect(events).toEqual([expect.objectContaining({ type: "destroyed", piece: 0 })]);
+    // The event says where it happened, for the puff.
+    expect(events[0]).toMatchObject(sim.heroPosition(0));
     expect(sim.heroAlive(0)).toBe(false);
     expect(sim.heroAlive(1)).toBe(true);
     // A destroyed piece stays where it was; the other keeps walking.
@@ -492,7 +499,10 @@ describe("platformer goals and hazards", () => {
     runUntil(sim, LEFT, 60, (step) => step.some((e) => e.type === "collected"));
     expect(sim.goalsLeft).toBe(1);
     const events = runUntil(sim, RIGHT, 240, (step) => step.some((e) => e.type === "restarted"));
-    expect(events.slice(-2)).toEqual([{ type: "destroyed", piece: 0 }, { type: "restarted" }]);
+    expect(events.slice(-2)).toEqual([
+      expect.objectContaining({ type: "destroyed", piece: 0 }),
+      { type: "restarted" },
+    ]);
     expect(sim.heroAlive(0)).toBe(true);
     expect(sim.heroPosition(0)).toEqual(start);
     expect(sim.goalsLeft).toBe(2);
@@ -515,9 +525,13 @@ describe("platformer goals and hazards", () => {
       "k".repeat(32),
     ].map(pad);
     const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
-    expect(runUntil(sim, IDLE, 60)).toEqual([]);
+    // It drops through the red patch onto the floor: a landing, nothing worse.
+    expect(runUntil(sim, IDLE, 60).map((e) => e.type)).toEqual(["landed"]);
     const walked = runUntil(sim, RIGHT, 120, (step) => step.length > 0);
-    expect(walked).toEqual([{ type: "destroyed", piece: 0 }, { type: "restarted" }]);
+    expect(walked).toEqual([
+      expect.objectContaining({ type: "destroyed", piece: 0 }),
+      { type: "restarted" },
+    ]);
   });
 
   it("is safe inside a red outline: only the ink is deadly", async () => {
@@ -536,7 +550,7 @@ describe("platformer goals and hazards", () => {
     const calm = runUntil(sim, IDLE, 60);
     expect(calm).toEqual([]);
     const walked = runUntil(sim, LEFT, 120, (step) => step.length > 0);
-    expect(walked).toContainEqual({ type: "destroyed", piece: 0 });
+    expect(walked).toContainEqual(expect.objectContaining({ type: "destroyed", piece: 0 }));
   });
 
   it("collects a goal reached by jumping", async () => {

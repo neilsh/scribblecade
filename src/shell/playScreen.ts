@@ -104,18 +104,33 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     const cue = cueFor(event);
     if (cue && !(winning && cue === "collect")) sounds.play(cue);
     switch (event.type) {
-      case "collected":
+      case "collected": {
         renderer.setVisible(goalSpriteId(level, event.goal), false);
+        const bounds = level.goals[event.goal]?.bounds;
+        if (bounds) {
+          renderer.effect(
+            "collect",
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2,
+            "blue",
+          );
+        }
         showGoalsLeft();
         break;
+      }
       case "destroyed":
         renderer.setVisible(event.piece, false);
+        renderer.effect("destroyed", event.x, event.y, "green");
+        break;
+      case "landed":
+        renderer.effect("land", event.x, event.y, "black");
         break;
       case "restarted":
         showEverything(renderer, level);
         showGoalsLeft();
         break;
       case "won":
+        renderer.effect("win", level.pageWidth / 2, 0, "blue");
         win.hidden = false;
         // "You win!" has its own Play again and Back.
         cornerButtons.hidden = true;
