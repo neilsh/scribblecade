@@ -6,6 +6,7 @@ import {
   paintCells,
   paintStroke,
   propsOf,
+  resizeCells,
   setPropsOf,
   type UndoStep,
   undoStroke,
@@ -144,5 +145,65 @@ describe("entity properties", () => {
     setPropsOf(entityEdits, [10, 11], { staysPut: true });
     // A stroke joined more cells on; the anchor is still among them.
     expect(propsOf(entityEdits, [8, 9, 10, 11, 12]).staysPut).toBe(true);
+  });
+});
+
+/** Resizes the green thing in `start` by `scale`, and shows the map after. */
+function resized(start: readonly string[], scale: number, edits: Edits = new Map()) {
+  const read = levelMapFromRows(start);
+  const map = applyEdits(read, edits);
+  const cells = [...map.cells.keys()].filter((index) => map.cells[index] === GREEN);
+  const step: UndoStep = new Map();
+  const after = resizeCells(read, edits, cells, scale, step);
+  return { read, edits, step, after, rows: rows(applyEdits(read, edits)) };
+}
+
+describe("resizeCells", () => {
+  it("doubles a thing, keeping the middle of its bottom where it was", () => {
+    const { rows: out } = resized(["......", "......", "..g...", "..gg..", "kkkkkk"], 2);
+    expect(out).toEqual([".gg...", ".gg...", ".gggg.", ".gggg.", "kkkkkk"]);
+  });
+
+  it("halves a thing, and a thin line survives", () => {
+    const { rows: out } = resized(["gggg", "g...", "g...", "g..."], 0.5);
+    expect(out).toEqual(["....", "....", ".gg.", ".g.."]);
+  });
+
+  it("leaves a thing as it was at scale 1", () => {
+    const { rows: out, step } = resized(["....", ".gg.", ".g.."], 1);
+    expect(out).toEqual(["....", ".gg.", ".g.."]);
+    expect(step.size).toBe(0);
+  });
+
+  it("never paints over other ink or off the map", () => {
+    const { rows: out, after } = resized(["k...", "..g.", "..g."], 3);
+    expect(out).toEqual(["kggg", ".ggg", ".ggg"]);
+    expect(after).toHaveLength(9);
+  });
+
+  // Half a cell to spare on each side: the extra cell goes to the right.
+  it("returns the cells the thing is made of, in an Undo step that takes it back", () => {
+    const { read, edits, step, after } = resized(["....", "....", ".g..", "...."], 2);
+    expect(new Set(after)).toEqual(new Set([5, 6, 9, 10]));
+    undoStroke(read, edits, step);
+    expect(rows(applyEdits(read, edits))).toEqual(["....", "....", ".g..", "...."]);
+    expect(edits.size).toBe(0);
+  });
+
+  it("works on a thing that is already an edit, and keeps edits sparse", () => {
+    const edits: Edits = new Map([[1, GREEN]]);
+    const { rows: out } = resized(["..", ".."], 1, edits);
+    expect(out).toEqual([".g", ".."]);
+    const { rows: shrunk, edits: after } = resized(["gg", "gg"], 0.5);
+    expect(shrunk).toEqual(["..", ".g"]);
+    expect([...after.values()]).toEqual([EMPTY_CELL, EMPTY_CELL, EMPTY_CELL]);
+  });
+
+  it("changes nothing when there is no room left for the thing", () => {
+    const { rows: out, after, step } = resized(["kkk", "kgk", "kkk"], 0);
+    expect(after).toBeUndefined();
+    expect(step.size).toBe(0);
+    expect(out).toEqual(["kkk", "kgk", "kkk"]);
+    expect(resizeCells(levelMapFromRows(["."]), new Map(), [], 2)).toBeUndefined();
   });
 });

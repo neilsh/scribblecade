@@ -423,7 +423,20 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   erased as one Undo step, and a purple one switched between "Falls" (the
   default) and "Stays put". A property is anchored to the entity's first
   cell, and the entity keeps it while any anchor lies among its cells; a
-  thing painted apart from its anchor falls again.
+  thing painted apart from its anchor falls again. While a thing is picked,
+  what can be done to it, with Undo and Done, takes the place of the tools
+  and of Fix corners and Play; Done or a tap on empty page puts them back.
+- The picked thing can be resized, as one Undo step: by dragging a blue dot
+  by its top right corner (away from the thing grows it), by pinching with
+  two fingers anywhere on the page, or with the arrow keys on the dot. One
+  drag or pinch makes it 5 times bigger or smaller at most. A resize keeps
+  the middle of the thing's bottom edge still, so a thing standing on a
+  floor still stands there, and scales its cells: growing, each cell copies
+  the one under its middle; shrinking, a cell keeps ink if any cell it
+  covers had some, so thin lines survive. It never paints over other ink
+  or off the page. A purple thing keeps "Stays put" when resized. With a
+  thing picked, a tap picks only when the finger lifts, so a pinch never
+  picks something else.
 - Controls: arrow keys, WASD and Space, plus on touch screens (a finger
   as the main pointer, or from the first touch) big left and right buttons
   beside the page on the left and a jump button on the right, never over

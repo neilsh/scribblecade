@@ -5,11 +5,12 @@ import {
   paintCells,
   paintStroke,
   propsOf,
+  resizeCells,
   setPropsOf,
   type UndoStep,
   undoStroke,
 } from "../level/edits";
-import { type Entity, entityAt, findEntities } from "../level/entities";
+import { boundsOf, type Entity, entityAt, findEntities } from "../level/entities";
 import type { EntityProps } from "../level/edits";
 import {
   EMPTY_CELL,
@@ -46,6 +47,22 @@ const MARK_RGB = [255, 210, 63] as const;
 const PICK_RGB = [64, 196, 255] as const;
 /** A tap this close to a thing, in CSS pixels, picks it. */
 const PICK_REACH = 16;
+/** How much smaller or bigger one drag or pinch can make a thing. */
+const MIN_SCALE = 0.2;
+const MAX_SCALE = 5;
+/**
+ * Dragging the size handle this far, in CSS pixels, at most doubles a
+ * thing, so a tiny thing doesn't jump in size at the slightest move.
+ */
+const MIN_HANDLE_REACH = 48;
+/**
+ * The size handle's center sits this far up and right of the picked
+ * thing's corner, and stays this close to the page's edges (editScreen.css).
+ */
+const HANDLE_SHIFT = 14;
+const HANDLE_HALF = 22;
+/** How much one arrow key press grows a thing (or shrinks it, inverted). */
+const KEY_SCALE = 1.25;
 
 /** What the hint says for the most important problem with the level. */
 const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
@@ -56,6 +73,8 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
 };
 /** The hint with the Pick tool, when nothing is wrong. */
 const PICK_HINT = "Tap a thing to change it.";
+/** The hint when a thing is picked, when nothing is wrong. */
+const PICKED_HINT = "Drag the blue dot to make it bigger or smaller.";
 
 const COLOR_NAMES: Readonly<Record<KeyColor, string>> = {
   black: "Black",
@@ -117,10 +136,17 @@ export function showEditScreen(
   const showHint = (): void => {
     const problems = checkLevel(applyEdits(read, edits));
     const kind = problems[0]?.kind ?? "ok";
-    hint.textContent = kind === "ok" && tool === "pick" ? PICK_HINT : HINTS[kind];
+    hint.textContent =
+      kind !== "ok" || tool !== "pick" ? HINTS[kind] : picked ? PICKED_HINT : PICK_HINT;
     const red = problems.find((problem) => problem.kind === "red-at-start");
+    redCells = red?.kind === "red-at-start" ? red.cells : [];
+    showMarks();
+  };
+  /** Cells of red too close to a hero, marked until the kid fixes them. */
+  let redCells: readonly number[] = [];
+  const showMarks = (): void => {
     drawMarks(markCanvas, [
-      { cells: red?.kind === "red-at-start" ? red.cells : [], rgb: MARK_RGB },
+      { cells: redCells, rgb: MARK_RGB },
       { cells: picked?.cells ?? [], rgb: PICK_RGB },
     ]);
   };
@@ -137,7 +163,14 @@ export function showEditScreen(
   const ink = inkCanvas.getContext("2d");
   const pixels = new ImageData(read.width, read.height);
   fillInk(pixels, applyEdits(read, edits));
-  const board = el("div", { className: "edit-board" }, [pageCanvas, markCanvas, inkCanvas]);
+  // Drags the picked thing bigger or smaller; it sits on the thing's top
+  // right corner, over the page, so it is no button.
+  const handle = el("div", { className: "size-handle", tabIndex: 0 });
+  handle.setAttribute("role", "slider");
+  handle.setAttribute("aria-label", "Size");
+  handle.setAttribute("aria-valuemin", "1");
+  handle.setAttribute("aria-valuemax", String(Math.max(read.width, read.height)));
+  const board = el("div", { className: "edit-board" }, [pageCanvas, markCanvas, inkCanvas, handle]);
   // The board keeps the page's shape while it grows to fill the room it has.
   board.style.setProperty("--ratio", String(page.width / page.height));
 
@@ -184,7 +217,7 @@ export function showEditScreen(
     if (painter || event.button !== 0) return;
     event.preventDefault();
     if (tool === "pick") {
-      pickAt(event);
+      fingerDown(event);
       return;
     }
     board.setPointerCapture(event.pointerId);
@@ -193,16 +226,16 @@ export function showEditScreen(
   });
   board.addEventListener("pointermove", (event) => {
     if (event.pointerId === painter?.id) paintTo(event);
+    else fingerMove(event);
   });
   const endStroke = (event: PointerEvent): void => {
-    if (event.pointerId !== painter?.id) return;
-    // A stroke that changed nothing leaves nothing to undo.
-    if (painter.step.size > 0) {
-      undo.push(painter.step);
-      if (undo.length > MAX_UNDO) undo.shift();
+    if (event.pointerId !== painter?.id) {
+      fingerUp(event);
+      return;
     }
+    // A stroke that changed nothing leaves nothing to undo.
+    if (painter.step.size > 0) addUndo(painter.step);
     painter = undefined;
-    undoButton.disabled = undo.length === 0;
     showHint();
   };
   board.addEventListener("pointerup", endStroke);
@@ -212,6 +245,9 @@ export function showEditScreen(
   });
 
   // The Pick tool: tap a thing, then change all of it at once.
+  // What can be done to a picked thing takes the tools' place while it is
+  // picked, so the screen still fits; Undo moves along.
+  const toolsRow = el("div", { className: "tools" });
   const pickedRow = el("div", { className: "tools picked" });
   const pickAt = (event: PointerEvent): void => {
     const box = inkCanvas.getBoundingClientRect();
@@ -222,14 +258,162 @@ export function showEditScreen(
     picked = entityAt(applyEdits(read, edits), y * read.width + x, reach);
     showPicked();
   };
+
+  // With the Pick tool, a tap picks a thing, and two fingers on the page
+  // pinch the picked thing bigger or smaller. Once a thing is picked, a tap
+  // picks only when the finger lifts, so a pinch doesn't pick something else.
+  const fingers = new Map<number, { x: number; y: number }>();
+  /** The finger that may be tapping, while it is the only one down. */
+  let tapper: number | undefined;
+  /** A pinch: how far apart its two fingers started. */
+  let pinch: { ids: readonly [number, number]; distance: number } | undefined;
+  const fingerDown = (event: PointerEvent): void => {
+    board.setPointerCapture(event.pointerId);
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    // A finger on the page while the size handle is held does nothing.
+    if (resize) return;
+    if (fingers.size === 1) {
+      if (picked) tapper = event.pointerId;
+      else pickAt(event);
+      return;
+    }
+    tapper = undefined;
+    const [a, b] = [...fingers.keys()];
+    if (fingers.size !== 2 || a === undefined || b === undefined) return;
+    const distance = fingerDistance(a, b);
+    if (distance > 0 && startResize()) pinch = { ids: [a, b], distance };
+  };
+  const fingerMove = (event: PointerEvent): void => {
+    if (!fingers.has(event.pointerId)) return;
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch?.ids.includes(event.pointerId)) {
+      resizeTo(fingerDistance(...pinch.ids) / pinch.distance);
+    }
+  };
+  const fingerUp = (event: PointerEvent): void => {
+    if (!fingers.delete(event.pointerId)) return;
+    if (pinch?.ids.includes(event.pointerId)) {
+      pinch = undefined;
+      endResize();
+    }
+    if (event.pointerId === tapper) {
+      tapper = undefined;
+      if (event.type === "pointerup") pickAt(event);
+    }
+  };
+  const fingerDistance = (a: number, b: number): number => {
+    const p = fingers.get(a);
+    const q = fingers.get(b);
+    return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : 0;
+  };
+
+  /** A resize in progress: the thing as it was, and what it changed so far. */
+  let resize: { base: Entity; step: UndoStep } | undefined;
+  const startResize = (): boolean => {
+    if (!picked || resize) return false;
+    resize = { base: picked, step: new Map() };
+    // A finger already on the page isn't tapping any more.
+    tapper = undefined;
+    return true;
+  };
+  /** Shows the picked thing `scale` times its size when the resize started. */
+  const resizeTo = (scale: number): void => {
+    if (!resize) return;
+    const { base } = resize;
+    undoStroke(read, edits, resize.step, setPixel);
+    resize.step = new Map();
+    const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+    const cells =
+      resizeCells(read, edits, base.cells, clamped, resize.step, setPixel) ?? base.cells;
+    picked = { color: base.color, bounds: boundsOf(cells, read.width), cells };
+    redraw();
+    showMarks();
+    placeHandle();
+  };
+  /** Ends a resize as one Undo step, and picks the thing as it is now. */
+  const endResize = (): void => {
+    if (!resize || !picked) return;
+    const { base, step } = resize;
+    resize = undefined;
+    if (step.size > 0) addUndo(step);
+    // Grown, it may have joined a neighbor of its color. It keeps how it
+    // starts, even when its first cell, the anchor, is gone.
+    const first = picked.cells[0];
+    picked = first === undefined ? undefined : entityAt(applyEdits(read, edits), first);
+    const props = propsOf(entityEdits, base.cells);
+    const anchor = picked?.cells[0];
+    if (picked && anchor !== undefined && props.staysPut === true) {
+      if (propsOf(entityEdits, picked.cells).staysPut !== true) entityEdits.set(anchor, props);
+    }
+    showPicked();
+  };
+
+  // The size handle: dragging it away from the thing's bottom middle, the
+  // point a resize keeps still, grows the thing; toward it, shrinks it.
+  let handleDrag:
+    | { id: number; start: { x: number; y: number }; unit: { x: number; y: number }; reach: number }
+    | undefined;
+  handle.addEventListener("pointerdown", (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    if (handleDrag || event.button !== 0 || !startResize() || !picked) return;
+    handle.setPointerCapture(event.pointerId);
+    const box = inkCanvas.getBoundingClientRect();
+    const { bounds } = picked;
+    // From the bottom middle to the top right corner, in CSS pixels.
+    const dx = ((bounds.width / 2) * box.width) / read.width;
+    const dy = -(bounds.height * box.height) / read.height;
+    const length = Math.hypot(dx, dy) || 1;
+    handleDrag = {
+      id: event.pointerId,
+      start: { x: event.clientX, y: event.clientY },
+      unit: { x: dx / length, y: dy / length },
+      reach: Math.max(MIN_HANDLE_REACH, length),
+    };
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== handleDrag?.id) return;
+    const { start, unit, reach } = handleDrag;
+    const along = (event.clientX - start.x) * unit.x + (event.clientY - start.y) * unit.y;
+    resizeTo((reach + along) / reach);
+  });
+  const endHandleDrag = (event: PointerEvent): void => {
+    if (event.pointerId !== handleDrag?.id) return;
+    handleDrag = undefined;
+    endResize();
+  };
+  handle.addEventListener("pointerup", endHandleDrag);
+  handle.addEventListener("pointercancel", endHandleDrag);
+  // Arrow keys and + and - grow and shrink it, by at least a cell.
+  handle.addEventListener("keydown", (event) => {
+    const grow = ["ArrowUp", "ArrowRight", "+", "="].includes(event.key);
+    if (!grow && !["ArrowDown", "ArrowLeft", "-"].includes(event.key)) return;
+    event.preventDefault();
+    if (!picked || !startResize()) return;
+    const side = Math.max(picked.bounds.width, picked.bounds.height);
+    resizeTo(
+      grow ? Math.max(KEY_SCALE, (side + 1) / side) : Math.min(1 / KEY_SCALE, (side - 1) / side),
+    );
+    endResize();
+    handle.focus();
+  });
+  /** Puts the size handle by the picked thing's top right corner, or hides it. */
+  const placeHandle = (): void => {
+    handle.hidden = picked === undefined;
+    if (!picked) return;
+    const { bounds } = picked;
+    // Kept whole inside the page, so a finger can always reach it.
+    handle.style.left = insidePage((bounds.x + bounds.width) / read.width, HANDLE_SHIFT);
+    handle.style.top = insidePage(bounds.y / read.height, -HANDLE_SHIFT);
+    handle.setAttribute("aria-valuenow", String(Math.max(bounds.width, bounds.height)));
+  };
   /** Changes every cell of the picked thing to `value`, as one Undo step. */
   const repaintPicked = (value: number): void => {
-    if (!picked) return;
+    // Not while a resize is under way: it would undo this change.
+    if (!picked || resize) return;
     const step: UndoStep = new Map();
     if (!paintCells(read, edits, picked.cells, value, step, setPixel)) return;
-    undo.push(step);
-    if (undo.length > MAX_UNDO) undo.shift();
-    undoButton.disabled = false;
+    addUndo(step);
     // Its color changed, so it may have joined a neighbor; erased, it's gone.
     const first = picked.cells[0];
     picked =
@@ -239,9 +423,12 @@ export function showEditScreen(
     redraw();
     showPicked();
   };
-  /** Shows what can be done to the picked thing, under the tools. */
+  /** Shows what can be done to the picked thing, in place of the tools. */
   const showPicked = (): void => {
     pickedRow.hidden = picked === undefined;
+    toolsRow.hidden = picked !== undefined;
+    buttons.hidden = picked !== undefined;
+    placeHandle();
     pickedRow.replaceChildren();
     if (picked) {
       const current = picked;
@@ -266,6 +453,7 @@ export function showEditScreen(
           ["Stays put", true],
         ] as const) {
           const choice = toolButton(label, label, () => {
+            if (resize) return;
             setPropsOf(entityEdits, current.cells, { staysPut: stays });
             showPicked();
           });
@@ -273,6 +461,16 @@ export function showEditScreen(
           pickedRow.append(choice);
         }
       }
+      pickedRow.append(
+        undoButton,
+        toolButton("Done", "Done", () => {
+          if (resize) return;
+          picked = undefined;
+          showPicked();
+        }),
+      );
+    } else {
+      toolsRow.append(undoButton);
     }
     showHint();
   };
@@ -323,8 +521,8 @@ export function showEditScreen(
     sizeButtons.set(s, sizeButton);
   }
   const undoButton = toolButton("Undo", "Undo", () => {
-    // Not in the middle of a stroke: it isn't on the Undo list yet.
-    if (painter) return;
+    // Not in the middle of a stroke or resize: it isn't on the Undo list yet.
+    if (painter || resize) return;
     const step = undo.pop();
     if (!step) return;
     undoStroke(read, edits, step, setPixel);
@@ -334,6 +532,13 @@ export function showEditScreen(
     showHint();
     redraw();
   });
+
+  /** Puts a stroke or other change on the Undo list. */
+  const addUndo = (step: UndoStep): void => {
+    undo.push(step);
+    if (undo.length > MAX_UNDO) undo.shift();
+    undoButton.disabled = false;
+  };
 
   const play = (): void => {
     const map = applyEdits(read, edits);
@@ -368,15 +573,12 @@ export function showEditScreen(
   };
   showButtons();
 
+  toolsRow.append(...toolButtons.values(), ...sizeButtons.values(), undoButton);
   root.replaceChildren(
     el("div", { className: "snap edit" }, [
       hint,
       el("div", { className: "edit-stage" }, [board]),
-      el("div", { className: "tools" }, [
-        ...toolButtons.values(),
-        ...sizeButtons.values(),
-        undoButton,
-      ]),
+      toolsRow,
       pickedRow,
       buttons,
     ]),
@@ -440,6 +642,17 @@ function writeInk(data: Uint8ClampedArray, index: number, value: number): void {
   data[index * 4 + 1] = (rgb >> 8) & 0xff;
   data[index * 4 + 2] = rgb & 0xff;
   data[index * 4 + 3] = color ? INK_ALPHA : 0;
+}
+
+/**
+ * A CSS position at `share` of the page across or down, for the size
+ * handle, which is shifted `shift` pixels from it: kept so the whole handle
+ * stays inside the page.
+ */
+function insidePage(share: number, shift: number): string {
+  const low = HANDLE_HALF - shift;
+  const high = HANDLE_HALF + shift;
+  return `clamp(${String(low)}px, ${String(share * 100)}%, 100% - ${String(high)}px)`;
 }
 
 function cssColor(rgb: number): string {

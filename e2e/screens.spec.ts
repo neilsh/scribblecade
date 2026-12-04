@@ -186,3 +186,67 @@ test("the play screen fits, with the right controls", async ({ page, hasTouch, v
   await expect(page.locator(".edit-board")).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
 });
+
+test("a picked thing grows with its size handle, and with a pinch", async ({ page, hasTouch }) => {
+  await openPhoto(page, hasTouch);
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  const at = (x: number, y: number) => ({
+    x: board.x + board.width * x,
+    y: board.y + board.height * y,
+  });
+
+  // A purple stroke, then pick it: a purple thing has the most to change.
+  await page.getByRole("button", { name: "Purple" }).click();
+  const from = at(0.4, 0.55);
+  const to = at(0.5, 0.55);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Pick" }).click();
+  await page.mouse.click(at(0.45, 0.55).x, at(0.45, 0.55).y);
+  const handle = page.getByRole("slider", { name: "Size" });
+  await expect(handle).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stays put" })).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+  const sizeNow = async () => Number(await handle.getAttribute("aria-valuenow"));
+  const before = await sizeNow();
+
+  // Dragging the handle up and right makes it bigger, as one Undo step.
+  const start = await handle.boundingBox();
+  if (!start) throw new Error("The handle has no box");
+  const grab = { x: start.x + start.width / 2, y: start.y + start.height / 2 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 60, grab.y - 60, { steps: 6 });
+  await page.mouse.up();
+  const grown = await sizeNow();
+  expect(grown).toBeGreaterThan(before);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(handle).toBeHidden();
+
+  // Two fingers spreading apart on the page make the picked thing bigger.
+  if (!hasTouch) return;
+  await page.mouse.click(at(0.45, 0.55).x, at(0.45, 0.55).y);
+  await expect(handle).toBeVisible();
+  expect(await sizeNow()).toBe(before);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (type: "touchStart" | "touchMove" | "touchEnd", spread: number) => {
+    const points =
+      type === "touchEnd"
+        ? []
+        : [
+            { x: at(0.45, 0.75).x - spread, y: at(0.45, 0.75).y, id: 1 },
+            { x: at(0.45, 0.75).x + spread, y: at(0.45, 0.75).y, id: 2 },
+          ];
+    await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  };
+  await touch("touchStart", 20);
+  for (const spread of [30, 40, 50, 60]) {
+    // oxlint-disable-next-line no-await-in-loop -- the fingers move one step at a time
+    await touch("touchMove", spread);
+  }
+  await touch("touchEnd", 0);
+  expect(await sizeNow()).toBeGreaterThan(before);
+});

@@ -95,3 +95,21 @@ export function entityAt(map: LevelMap, index: number, reach = 0): Entity | unde
   if (!color) return undefined;
   return findEntities(map, color).find((entity) => entity.cells.includes(best));
 }
+
+/** The smallest rectangle holding every one of `cells` on a map `width` cells wide. */
+export function boundsOf(cells: readonly number[], width: number): CellRect {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const index of cells) {
+    const x = index % width;
+    const y = (index - x) / width;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  if (maxX < minX) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+}
