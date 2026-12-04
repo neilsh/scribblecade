@@ -100,4 +100,35 @@ describe("platformerScene", () => {
     expect([widest(0), tallest(0)]).toEqual([1, 3]);
     expect([widest(1), tallest(1)]).toEqual([3, 1]);
   });
+
+  it("starts every sprite over the cells it was drawn on, so it shows its own ink", () => {
+    // A hero, a pushable on a swing hook and a goal, each an odd shape.
+    const level = compilePlatformer(
+      levelMapFromRows([
+        ".g.......pkp....",
+        "ggg......ppp..b.",
+        ".g...........bbb",
+        "g.g.............",
+        "kkkkkkkkkkkkkkkk",
+      ]),
+    );
+    const scene = platformerScene(level);
+    const cells = (color: string): Set<string> =>
+      new Set(
+        scene.sprites
+          .filter((sprite) => sprite.color === color)
+          .flatMap((sprite) =>
+            sprite.rects.flatMap((rect) =>
+              Array.from({ length: rect.width * rect.height }, (_, i) => {
+                const x = rect.x + sprite.x + (i % rect.width);
+                const y = rect.y + sprite.y + Math.floor(i / rect.width);
+                return `${String(x)},${String(y)}`;
+              }),
+            ),
+          ),
+      );
+    expect(cells("green")).toEqual(new Set(["0,3", "0,1", "1,0", "1,1", "1,2", "2,1", "2,3"]));
+    expect(cells("purple")).toEqual(new Set(["9,0", "9,1", "10,1", "11,0", "11,1"]));
+    expect(cells("blue")).toEqual(new Set(["13,2", "14,1", "14,2", "15,2"]));
+  });
 });

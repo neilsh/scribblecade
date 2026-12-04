@@ -1,8 +1,9 @@
 import type { KeyColor } from "../level/level-map";
 
 /**
- * How each key color looks on screen, as 0xRRGGBB, in the game and in the
- * editor alike, until sprites use the photo's own pixels.
+ * How each key color looks on screen, as 0xRRGGBB: in the editor, in a
+ * hand-made level, where the kid painted, and in effects. Ink read from a
+ * photo keeps the photo's own shades instead (see `photoLook`).
  */
 export const INK_COLORS: Readonly<Record<KeyColor, number>> = {
   black: 0x26231f,

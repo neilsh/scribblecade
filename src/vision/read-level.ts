@@ -27,6 +27,17 @@ const TEACH_INK_SHARE = 0.25;
  */
 const TEACH_MIN_INK = 90;
 
+/** The flattened page and the level map read from it, for the editor. */
+export interface ReadPage {
+  readonly page: RgbaImage;
+  /**
+   * The page with its light evened out (see `normalizeLight`): what the
+   * colors were read from, and how the ink looks in the game.
+   */
+  readonly evenPage: RgbaImage;
+  readonly map: LevelMap;
+}
+
 /** Phase 2's result: the page, its evened-out light, and the colors read from it. */
 export interface PageColors {
   /** The flattened page as photographed, for showing under the colors. */

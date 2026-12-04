@@ -348,7 +348,13 @@ Layers, each testable on its own:
    plain scene description: a per-level setup call (textures, outlines,
    sprites with stable ids), a reused per-frame numeric transform array
    (id, x, y, angle), calls to show or hide a sprite, and calls to start an
-   effect (a burst of particles) at a point. The play screen turns the
+   effect (a burst of particles) at a point. Ink read from a photo looks as
+   the kid drew it: each entity shows the light-evened photo's own pixels
+   inside its cells, so the marker's texture and shading stay, and pixels
+   paler than about half-way to white are drawn see-through so paper
+   showing through a scribble never hides what moves behind it. Cells the
+   kid painted are drawn flat in the key color's ink, as is a hand-made
+   level. Color reading and roles don't change. The play screen turns the
    simulation's events into sounds (synthesized with Web Audio, so there
    are no sound files), hidden sprites, the goal counter and the win
    message.

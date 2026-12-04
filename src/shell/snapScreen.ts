@@ -244,7 +244,10 @@ export function mountSnapScreen(root: HTMLElement): void {
         return map;
       },
       onDone: () => {
-        showEdit(createEditSession(check.page, check.map), check);
+        showEdit(
+          createEditSession({ page: check.page, evenPage: check.light, map: check.map }),
+          check,
+        );
       },
       onBack: backToCorners,
     });
@@ -273,7 +276,8 @@ export function mountSnapScreen(root: HTMLElement): void {
     const back = (): void => {
       showEdit(session, check);
     };
-    playLevel(root, map, back, entityEdits).catch((error: unknown) => {
+    const look = { evenPage: session.evenPage, read: session.read };
+    playLevel(root, map, back, entityEdits, look).catch((error: unknown) => {
       // Back was tapped before the game failed to start: stay where we are.
       if (shown === view) showOops(root, error, back);
       else console.error(error);
