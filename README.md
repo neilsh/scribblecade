@@ -16,8 +16,9 @@ The first game mode is a platformer. In it, each marker color has a job:
 
 It works on plain white paper and on printed sheets with a black frame, and
 uses the same five marker colors as Pixicade-style activity sheets.
+Scribblecade is not affiliated with Pixicade.
 
-| Fix any misread colors                                        | Then play                                         |
+| Fix any wrong colors                                          | Then play                                         |
 | ------------------------------------------------------------- | ------------------------------------------------- |
 | ![The edit screen with a kid's drawing](docs/images/edit.png) | ![Playing the same drawing](docs/images/play.png) |
 
@@ -63,6 +64,8 @@ at your option.
 Third-party content keeps its own license. The agent skills vendored in
 `.claude/skills/` are Matt Pocock's, under the MIT license in
 [`.claude/skills/MATTPOCOCK-SKILLS-LICENSE`](.claude/skills/MATTPOCOCK-SKILLS-LICENSE).
+The build writes the licenses of bundled dependencies to
+`third-party-licenses.md`, next to `index.html` on the live site.
 
 ### Contribution
 
