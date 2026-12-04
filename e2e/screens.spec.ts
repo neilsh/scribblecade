@@ -8,6 +8,8 @@ import { expect, type Page, test } from "@playwright/test";
  */
 
 const PHOTO = fileURLToPath(new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url));
+/** A spot on the red boat, as a share of the page across and down. */
+const BOAT = { x: 0.203, y: 0.612 };
 /** The photo's size in pixels. */
 const PHOTO_SIZE = { width: 2048, height: 1542 };
 
@@ -110,8 +112,14 @@ async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   await expectFits(page, { picture: "canvas.photo" });
   if (hasTouch) await done.tap();
   else await done.click();
-  // Reading the page takes a few seconds on a slow machine.
-  await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
+  // Reading the page takes a few seconds on a slow machine; then the check
+  // step shows what was read, and fits too.
+  const looksGood = page.getByRole("button", { name: "Looks good!" });
+  await expect(looksGood).toBeVisible({ timeout: 30_000 });
+  await expectFits(page, { picture: ".check-board" });
+  if (hasTouch) await looksGood.tap();
+  else await looksGood.click();
+  await expect(page.locator(".edit-board")).toBeVisible();
 }
 
 test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
@@ -140,6 +148,31 @@ test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
   await expect(page.getByText("that's not a page shape")).toBeVisible();
 });
 
+test("the check step teaches a color, and Undo takes it back", async ({ page, hasTouch }) => {
+  await page.goto("./");
+  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeEnabled({ timeout: 30_000 });
+  await done.click();
+  const board = page.locator(".check-board");
+  await expect(board).toBeVisible({ timeout: 30_000 });
+  const box = await board.boundingBox();
+  if (!box) throw new Error("The board has no box");
+  // A spot on the red boat: call it purple.
+  const at = { x: box.x + box.width * BOAT.x, y: box.y + box.height * BOAT.y };
+  if (hasTouch) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+  await expect(page.locator(".tap-ring")).toBeVisible();
+  await expectFits(page, { picture: ".check-board" });
+  await page.getByRole("button", { name: "It's purple" }).click();
+  await expect(page.getByText("Better?")).toBeVisible({ timeout: 30_000 });
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(page.getByText("Are the colors right?")).toBeVisible({ timeout: 30_000 });
+  await expect(undo).toBeDisabled();
+});
+
 test("the start screen fits", async ({ page }) => {
   await page.goto("./");
   await expect(page.getByRole("heading", { name: "Scribblecade" })).toBeVisible();
@@ -162,8 +195,8 @@ test("the corners and edit steps fit, with paint and undo", async ({ page, hasTo
   await page.mouse.up();
   await expect(undo).toBeEnabled();
 
-  // With painting to lose, Fix corners asks first; its buttons fit too.
-  await page.getByRole("button", { name: "Fix corners" }).click();
+  // With painting to lose, Fix colors asks first; its buttons fit too.
+  await page.getByRole("button", { name: "Fix colors" }).click();
   await expect(page.getByRole("button", { name: "Keep painting" })).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
   await page.getByRole("button", { name: "Keep painting" }).click();

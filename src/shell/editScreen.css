@@ -345,3 +345,23 @@
   outline: 4px solid #ffd23f;
   outline-offset: 2px;
 }
+
+/* The check step: where the kid tapped, until they pick its color. */
+.check .check-board {
+  cursor: pointer;
+}
+
+.check .tap-ring {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border: 4px solid #ffd23f;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #222;
+  pointer-events: none;
+}
+
+.check .tap-ring[hidden] {
+  display: none;
+}
