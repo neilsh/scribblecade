@@ -13,6 +13,9 @@ import {
 import { boundsOf, type Entity, entityAt, findEntities } from "../level/entities";
 import type { EntityProps } from "../level/edits";
 import { toLevelFile } from "../level/level-file";
+import { addToShelf, type ShelfSticker } from "../level/repeat-stickers";
+import { type StampSize, stampCells } from "../level/stamp";
+import { collectStickers, type Sticker } from "../level/stickers";
 import {
   EMPTY_CELL,
   KEY_COLORS,
@@ -73,6 +76,20 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   "red-at-start": "Red is touching your hero. Erase it or move your hero!",
   ok: "Fix any wrong colors, then play!",
 };
+/** The hint with the Stickers tool, when nothing is wrong. */
+const STICKER_HINT = "Pick a sticker, then tap the page.";
+/** The hint with the Stickers tool when there are none yet. */
+const NO_STICKERS_HINT = "No stickers yet. Big drawn things become stickers!";
+/** Stickers shown on the shelf at once, so the row fits. */
+const SHELF_SHOWN = 4;
+/**
+ * The shelf for now: stickers from every page fixed since the app opened,
+ * until stickers are kept on the device (#53).
+ */
+let shelf: ShelfSticker[] = [];
+/** Names each edit session, so a page's stickers replace its own. */
+const sessionNames = new WeakMap<EditSession, string>();
+
 /** The hint with the Pick tool, when nothing is wrong. */
 const PICK_HINT = "Tap a thing to change it.";
 /** The hint when a thing is picked, when nothing is wrong. */
@@ -106,7 +123,7 @@ export function createEditSession({ page, evenPage, map }: ReadPage): EditSessio
   return { page, evenPage, read: map, edits: new Map(), entityEdits: new Map(), undo: [] };
 }
 
-type Tool = KeyColor | "eraser" | "pick";
+type Tool = KeyColor | "eraser" | "pick" | "stickers";
 type BrushSize = keyof typeof BRUSH_RADIUS;
 
 /**
@@ -124,6 +141,7 @@ export function showEditScreen(
   },
 ): void {
   const { page, read, edits, entityEdits, undo } = session;
+  fillShelf(session);
   const hasHero = (): boolean => findEntities(applyEdits(read, edits), "green").length > 0;
   let tool: Tool = hasHero() ? (session.brush?.tool ?? "eraser") : "green";
   let size: BrushSize = session.brush?.size ?? "thick";
@@ -142,7 +160,17 @@ export function showEditScreen(
     const problems = checkLevel(applyEdits(read, edits));
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
-      kind !== "ok" || tool !== "pick" ? HINTS[kind] : picked ? PICKED_HINT : PICK_HINT;
+      kind !== "ok"
+        ? HINTS[kind]
+        : tool === "stickers"
+          ? shelf.length > 0
+            ? STICKER_HINT
+            : NO_STICKERS_HINT
+          : tool !== "pick"
+            ? HINTS[kind]
+            : picked
+              ? PICKED_HINT
+              : PICK_HINT;
     const red = problems.find((problem) => problem.kind === "red-at-start");
     redCells = red?.kind === "red-at-start" ? red.cells : [];
     showMarks();
@@ -210,7 +238,7 @@ export function showEditScreen(
     };
   };
   const paintTo = (event: PointerEvent): void => {
-    if (!painter || tool === "pick") return;
+    if (!painter || tool === "pick" || tool === "stickers") return;
     const { point, radius } = toCells(event);
     const value = tool === "eraser" ? EMPTY_CELL : keyColorCode(tool);
     if (paintStroke(read, edits, painter.last, point, radius, value, painter.step, setPixel)) {
@@ -225,15 +253,24 @@ export function showEditScreen(
       fingerDown(event);
       return;
     }
+    if (tool === "stickers") {
+      stampDown(event);
+      return;
+    }
     board.setPointerCapture(event.pointerId);
     painter = { id: event.pointerId, last: toCells(event).point, step: new Map() };
     paintTo(event);
   });
   board.addEventListener("pointermove", (event) => {
-    if (event.pointerId === painter?.id) paintTo(event);
+    if (event.pointerId === stamper) moveStamp(event);
+    else if (event.pointerId === painter?.id) paintTo(event);
     else fingerMove(event);
   });
   const endStroke = (event: PointerEvent): void => {
+    if (event.pointerId === stamper) {
+      endStamp(event);
+      return;
+    }
     if (event.pointerId !== painter?.id) {
       fingerUp(event);
       return;
@@ -248,6 +285,108 @@ export function showEditScreen(
   board.addEventListener("contextmenu", (event) => {
     event.preventDefault();
   });
+
+  // The Stickers tool: pick a sticker on the shelf, then tap or drag on the
+  // page; a see-through preview follows the finger, and letting go stamps.
+  const previewCanvas = el("canvas", { className: "edit-preview" });
+  previewCanvas.width = read.width;
+  previewCanvas.height = read.height;
+  previewCanvas.hidden = true;
+  board.append(previewCanvas);
+  let chosen: ShelfSticker | undefined;
+  let stampSize: StampSize = "drawn";
+  let flip = false;
+  /** The finger placing a sticker. */
+  let stamper: number | undefined;
+  const stampAt = (event: PointerEvent): number[] => {
+    if (!chosen) return [];
+    const { point } = toCells(event);
+    return stampCells(chosen, read.width, read.height, {
+      x: point.x,
+      y: point.y,
+      size: stampSize,
+      flip,
+    });
+  };
+  const showPreview = (cells: readonly number[]): void => {
+    previewCanvas.hidden = cells.length === 0;
+    const context = previewCanvas.getContext("2d");
+    if (!context || !chosen) return;
+    const preview = context.createImageData(read.width, read.height);
+    const code = keyColorCode(chosen.color);
+    for (const index of cells) writeInk(preview.data, index, code);
+    context.putImageData(preview, 0, 0);
+  };
+  const stampDown = (event: PointerEvent): void => {
+    if (!chosen || stamper !== undefined) return;
+    board.setPointerCapture(event.pointerId);
+    stamper = event.pointerId;
+    showPreview(stampAt(event));
+  };
+  const moveStamp = (event: PointerEvent): void => {
+    showPreview(stampAt(event));
+  };
+  const endStamp = (event: PointerEvent): void => {
+    stamper = undefined;
+    showPreview([]);
+    if (event.type === "pointercancel" || !chosen) return;
+    const step: UndoStep = new Map();
+    if (paintCells(read, edits, stampAt(event), keyColorCode(chosen.color), step, setPixel)) {
+      addUndo(step);
+      redraw();
+      showHint();
+    }
+  };
+
+  const stickerRow = el("div", { className: "tools stickers" });
+  /** Shows the shelf and the stamp's size and flip in place of the tools. */
+  const showStickers = (): void => {
+    const open = tool === "stickers";
+    stickerRow.hidden = !open;
+    toolsRow.hidden = open || picked !== undefined;
+    buttons.hidden = open || picked !== undefined;
+    if (!open) return;
+    const shown = shelfOrder(shelf).slice(0, SHELF_SHOWN);
+    if (chosen && !shown.includes(chosen)) chosen = undefined;
+    chosen ??= shown[0];
+    stickerRow.replaceChildren();
+    shown.forEach((sticker, n) => {
+      const thumb = toolButton(`Sticker ${String(n + 1)}`, "", () => {
+        chosen = sticker;
+        showStickers();
+      });
+      thumb.classList.add("thumb");
+      thumb.append(stickerPicture(sticker));
+      thumb.setAttribute("aria-pressed", String(sticker === chosen));
+      stickerRow.append(thumb);
+    });
+    for (const [s, label, text] of [
+      ["small", "Small", "S"],
+      ["drawn", "As drawn", "M"],
+      ["big", "Big", "L"],
+    ] as const) {
+      const sizeButton = toolButton(label, text, () => {
+        stampSize = s;
+        showStickers();
+      });
+      sizeButton.setAttribute("aria-pressed", String(s === stampSize));
+      stickerRow.append(sizeButton);
+    }
+    const flipButton = toolButton("Flip", "Flip", () => {
+      flip = !flip;
+      showStickers();
+    });
+    flipButton.setAttribute("aria-pressed", String(flip));
+    stickerRow.append(
+      flipButton,
+      undoButton,
+      toolButton("Done", "Done", () => {
+        tool = "pick";
+        showChoices();
+        showHint();
+      }),
+    );
+  };
 
   // The Pick tool: tap a thing, then change all of it at once.
   // What can be done to a picked thing takes the tools' place while it is
@@ -474,7 +613,7 @@ export function showEditScreen(
           showPicked();
         }),
       );
-    } else {
+    } else if (tool !== "stickers") {
       toolsRow.append(undoButton);
     }
     showHint();
@@ -491,6 +630,9 @@ export function showEditScreen(
     }
     for (const [t, b] of toolButtons) b.setAttribute("aria-pressed", String(t === tool));
     for (const [s, b] of sizeButtons) b.setAttribute("aria-pressed", String(s === size));
+    if (tool !== "stickers" && !toolsRow.contains(undoButton) && !picked)
+      toolsRow.append(undoButton);
+    showStickers();
   };
   for (const color of KEY_COLORS) {
     const swatch = toolButton(COLOR_NAMES[color], "", () => {
@@ -506,6 +648,14 @@ export function showEditScreen(
     toolButton("Eraser", "Eraser", () => {
       tool = "eraser";
       showChoices();
+    }),
+  );
+  toolButtons.set(
+    "stickers",
+    toolButton("Stickers", "Stickers", () => {
+      tool = "stickers";
+      showChoices();
+      showHint();
     }),
   );
   toolButtons.set(
@@ -591,6 +741,7 @@ export function showEditScreen(
       el("div", { className: "edit-stage" }, [board]),
       toolsRow,
       pickedRow,
+      stickerRow,
       buttons,
     ]),
   );
@@ -701,4 +852,39 @@ function playButton(onClick: () => void): HTMLButtonElement {
   const b = button("Play!", onClick);
   b.classList.add("go");
   return b;
+}
+
+/** Puts the stickers of the page being fixed on the shelf. */
+function fillShelf(session: EditSession): void {
+  let name = sessionNames.get(session);
+  if (name === undefined) {
+    name = `page-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
+    sessionNames.set(session, name);
+  }
+  const savedAt = Date.now();
+  for (const sticker of collectStickers(applyEdits(session.read, session.edits))) {
+    shelf = addToShelf(shelf, { ...sticker, level: name, savedAt, starred: false });
+  }
+}
+
+/** The shelf as shown: starred first, then newest first. */
+function shelfOrder(stickers: readonly ShelfSticker[]): ShelfSticker[] {
+  // oxlint-disable-next-line unicorn/no-array-sort -- sorts a fresh copy; the app lib lacks toSorted
+  return [...stickers].sort(
+    (a, b) => Number(b.starred) - Number(a.starred) || b.savedAt - a.savedAt,
+  );
+}
+
+/** A sticker drawn one pixel per cell, for its shelf button. */
+function stickerPicture(sticker: Sticker): HTMLCanvasElement {
+  const { width, height } = sticker.box;
+  const canvas = el("canvas", { className: "thumb-picture" });
+  canvas.width = width;
+  canvas.height = height;
+  const pixels = new ImageData(width, height);
+  sticker.cells.forEach((value, index) => {
+    writeInk(pixels.data, index, value);
+  });
+  canvas.getContext("2d")?.putImageData(pixels, 0, 0);
+  return canvas;
 }

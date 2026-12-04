@@ -295,3 +295,28 @@ test("a picked thing grows with its size handle, and with a pinch", async ({ pag
   await touch("touchEnd", 0);
   expect(await sizeNow()).toBeGreaterThan(before);
 });
+
+test("a sticker stamps from the open shelf, and Undo takes it back", async ({ page }) => {
+  await openPhoto(page, false);
+  await page.getByRole("button", { name: "Stickers" }).click();
+  const first = page.getByRole("button", { name: "Sticker 1" });
+  await expect(first).toBeVisible();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expectFits(page, { picture: ".edit-board" });
+
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeDisabled();
+  await page.getByRole("button", { name: "Big" }).click();
+  await page.getByRole("button", { name: "Flip" }).click();
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  await page.mouse.click(board.x + board.width * 0.5, board.y + board.height * 0.3);
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(undo).toBeDisabled();
+
+  // Done goes back to the tools, with Play.
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: "Play!" })).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+});
