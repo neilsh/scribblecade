@@ -99,7 +99,8 @@ function distanceToSegment2(x: number, y: number, a: CellPoint, b: CellPoint): n
 /**
  * What the kid set for one entity in the editor. Each game mode reads the
  * properties it knows: in the platformer, `staysPut` makes a pushable hang
- * where it was drawn until something touches it.
+ * where it was drawn until something touches it, or (false) fall at the
+ * start; missing, the level-wide rule decides.
  */
 export interface EntityProps {
   readonly staysPut?: boolean;
@@ -126,7 +127,7 @@ export function propsOf(
 
 /**
  * Sets the properties of the entity made of `cells`, anchored to its first
- * cell. Properties all at their defaults leave no anchor.
+ * cell. Properties all unset leave no anchor.
  */
 export function setPropsOf(
   entityEdits: EntityEdits,
@@ -135,7 +136,7 @@ export function setPropsOf(
 ): void {
   for (const cell of cells) entityEdits.delete(cell);
   const anchor = cells[0];
-  if (anchor !== undefined && props.staysPut === true) entityEdits.set(anchor, props);
+  if (anchor !== undefined && props.staysPut !== undefined) entityEdits.set(anchor, props);
 }
 
 /**

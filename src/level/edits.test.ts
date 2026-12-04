@@ -128,14 +128,15 @@ describe("paintCells", () => {
 });
 
 describe("entity properties", () => {
-  it("anchors Stays put to the first cell and clears it back to the default", () => {
+  it("anchors Stays put or Falls to the first cell, and clears it back to the level's rule", () => {
     const entityEdits: EntityEdits = new Map();
     setPropsOf(entityEdits, [4, 5, 6], { staysPut: true });
     expect([...entityEdits.keys()]).toEqual([4]);
     expect(propsOf(entityEdits, [3, 4, 5]).staysPut).toBe(true);
-    setPropsOf(entityEdits, [5, 6], { staysPut: false });
-    expect(entityEdits.size).toBe(1);
+    // Falls is kept too, since a level's rule can make purple stay put.
     setPropsOf(entityEdits, [4, 5, 6], { staysPut: false });
+    expect([...entityEdits.entries()]).toEqual([[4, { staysPut: false }]]);
+    setPropsOf(entityEdits, [4, 5, 6], {});
     expect(entityEdits.size).toBe(0);
     expect(propsOf(entityEdits, [4, 5, 6])).toEqual({});
   });

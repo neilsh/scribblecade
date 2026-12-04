@@ -14,10 +14,10 @@ function fixed(actions: Actions): ActionInput & { disposed: boolean } {
 
 describe("combineInputs", () => {
   it("holds an action when any input holds it", () => {
-    const keys = fixed({ left: false, right: true, jump: false });
-    const touch = fixed({ left: false, right: false, jump: true });
+    const keys = fixed({ left: false, right: true, jump: false, down: false });
+    const touch = fixed({ left: false, right: false, jump: true, down: true });
     const both = combineInputs([keys, touch]);
-    expect(both.next()).toEqual({ left: false, right: true, jump: true });
+    expect(both.next()).toEqual({ left: false, right: true, jump: true, down: true });
     both.dispose();
     expect([keys.disposed, touch.disposed]).toEqual([true, true]);
   });

@@ -12,6 +12,7 @@ import type { Collider, RigidBody } from "@dimforge/rapier2d-deterministic-compa
 import { TRANSFORM_STRIDE } from "../scene/scene";
 import type { Actions } from "./actions";
 import type { Box, PlatformerLevel, Pushable } from "./compile";
+import { JUMP_RULES, type Rules } from "./rules";
 import {
   COYOTE_SECONDS,
   DOUBLE_JUMP_HEIGHT,
@@ -55,6 +56,11 @@ export type PlatformerEvent =
       readonly x: number;
       readonly y: number;
     }
+  /**
+   * A hero piece touched red ink and went back to its start, under the
+   * "sends back" rule; (x, y) is where its middle was.
+   */
+  | { readonly type: "sentBack"; readonly piece: number; readonly x: number; readonly y: number }
   /** A hero piece touched red ink and is gone; (x, y) is where its middle was. */
   | { readonly type: "destroyed"; readonly piece: number; readonly x: number; readonly y: number }
   /** A pushable fell off the bottom and is gone until the level restarts. */
@@ -149,6 +155,11 @@ const LIP_PROBE = 0.0005 * PAGE_LONG_EDGE;
 const WAKING_SPEED = 0.02 * PAGE_LONG_EDGE;
 /** A swing is sprung for at least this load, for a level with no hero piece. */
 const MIN_SWING_LOAD = 1;
+/**
+ * How quickly a pushed thing slows down when seen from above, per second:
+ * with no gravity, nothing else stops it.
+ */
+const TOP_DOWN_DAMPING = 8;
 /** Within this many radians of lying down, a domino counts as fallen. */
 const TIPPED = 0.2;
 /** A contact counts as a sideways push when its normal is at most about 45° off level. */
@@ -224,10 +235,14 @@ export interface Feel {
 
 export const DEFAULT_FEEL: Feel = { jump: 1, speed: 1 };
 
-/** Builds the physics world for a compiled level. */
+/**
+ * Builds the physics world for a compiled level, played by `rules`
+ * (purple's rule is already in the level; see `compilePlatformer`).
+ */
 export async function createPlatformerSimulation(
   level: PlatformerLevel,
   feel: Feel = DEFAULT_FEEL,
+  rules: Rules = JUMP_RULES,
 ): Promise<PlatformerSimulation> {
   await loadPhysics();
   // Height goes as speed squared under the same gravity.
@@ -236,12 +251,14 @@ export async function createPlatformerSimulation(
 
   // y points down, like the level map and the screen. The world's gravity
   // pulls pushables; heroes are kinematic and apply their own.
-  const world = new World({ x: 0, y: GRAVITY });
+  // Steering, the page is seen from above, so nothing falls.
+  const topDown = rules.controls === "steer";
+  const world = new World({ x: 0, y: topDown ? 0 : GRAVITY });
   world.timestep = DT;
 
   for (const box of level.terrain) addStaticBox(world, box);
   for (const box of level.hooks) addStaticBox(world, box).setCollisionGroups(HOOK_GROUPS);
-  addPageEdgeWalls(world, level);
+  addPageEdgeWalls(world, level, rules.bottomEdge === "wall");
   // Goals and hazards are sensors: heroes pass into them, and a query after
   // each step finds what they touch.
   const touchables = new Map<number, Touchable>();
@@ -259,7 +276,7 @@ export async function createPlatformerSimulation(
 
   // Swings are sprung for the heaviest hero piece, so standing on one shows.
   const heroMass = Math.max(0, ...level.heroStarts.map((box) => box.width * box.height));
-  const pushables = level.pushables.map((shape) => createPushable(world, shape, heroMass));
+  const pushables = level.pushables.map((shape) => createPushable(world, shape, heroMass, topDown));
   /** Pushable index by collider handle, to find what a hero touches or stands on. */
   const pushableColliders = new Map<number, number>();
   pushables.forEach((pushable, index) => {
@@ -277,7 +294,7 @@ export async function createPlatformerSimulation(
   controller.setApplyImpulsesToDynamicBodies(false);
 
   const heroes = level.heroStarts.map((box) => createHero(world, box));
-  if (heroes.length > 0) {
+  if (heroes.length > 0 && !topDown) {
     const smallest = Math.min(...heroes.map((hero) => hero.halfHeight * 2));
     controller.enableAutostep(smallest * STEP_UP_FRACTION, CONTACT_GAP, false);
     controller.enableSnapToGround(smallest * STEP_UP_FRACTION);
@@ -362,7 +379,7 @@ export async function createPlatformerSimulation(
       controller.computeColliderMovement(hero.collider, { x: 0, y: wanted.y }, MOVE_FILTER);
       moved = controller.computedMovement();
     }
-    touchPushables(direction);
+    touchPushables(direction, 0);
     const grounded = controller.computedGrounded();
     hero.grounded = grounded;
 
@@ -401,6 +418,25 @@ export async function createPlatformerSimulation(
   };
 
   /**
+   * Moves a hero piece seen from above: the arrows steer it in four
+   * directions at running speed, with jump as up.
+   */
+  const steerHero = (hero: HeroPiece, actions: Actions): void => {
+    let dx = Number(actions.right) - Number(actions.left);
+    let dy = Number(actions.down) - Number(actions.jump);
+    if (dx !== 0 && dy !== 0) {
+      dx *= Math.SQRT1_2;
+      dy *= Math.SQRT1_2;
+    }
+    const step = RUN_SPEED * speedScale * PAGE_LONG_EDGE * DT;
+    controller.computeColliderMovement(hero.collider, { x: dx * step, y: dy * step }, MOVE_FILTER);
+    const moved = controller.computedMovement();
+    touchPushables(dx, dy);
+    const at = hero.body.translation();
+    hero.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
+  };
+
+  /**
    * Whether a falling hero piece will touch down within the jump buffer's
    * time, so a press now should be a full jump on landing, not a double jump.
    */
@@ -424,16 +460,25 @@ export async function createPlatformerSimulation(
 
   /**
    * Wakes every pushable the hero just touched, and gets every one it walked
-   * into sideways in `direction` (-1, 0 or 1) moving that way at its pushing
-   * speed. The hero then follows it.
+   * into moving the same way at its pushing speed. (`direction`, `down`) is
+   * where the hero is heading: each -1, 0 or 1, or `SQRT1_2` in size on a
+   * diagonal. Only a hero seen from above heads up or down. The hero then
+   * follows it.
    */
-  const touchPushables = (direction: number): void => {
+  const touchPushables = (direction: number, down: number): void => {
     for (let i = 0; i < controller.numComputedCollisions(); i++) {
       const collision = controller.computedCollision(i);
       const pushable = pushableOf(collision?.collider ?? undefined);
       if (!collision || !pushable) continue;
       wake(pushable);
-      if (direction === 0 || collision.normal2.x * direction < SIDEWAYS) continue;
+      if (down !== 0 && collision.normal2.y * Math.sign(down) >= SIDEWAYS) {
+        const velocity = pushable.body.linvel();
+        const speed = Math.sign(down) * pushable.pushSpeed * speedScale;
+        if (Math.abs(velocity.y) < Math.abs(speed) || velocity.y * down < 0) {
+          pushable.body.setLinvel({ x: velocity.x, y: speed }, true);
+        }
+      }
+      if (direction === 0 || collision.normal2.x * Math.sign(direction) < SIDEWAYS) continue;
       const velocity = pushable.body.linvel();
       const speed = direction * pushable.pushSpeed * speedScale;
       if (Math.abs(velocity.x) < Math.abs(speed) || velocity.x * direction < 0) {
@@ -619,7 +664,11 @@ export async function createPlatformerSimulation(
         goalsLeft--;
         events.push({ type: "collected", goal, left: goalsLeft });
       }
-      if (touched.red) {
+      if (touched.red && rules.red === "sendsBack") {
+        const { x, y } = hero.body.translation();
+        putBack(hero);
+        events.push({ type: "sentBack", piece, x, y });
+      } else if (touched.red) {
         hero.alive = false;
         hero.collider.setEnabled(false);
         const { x, y } = hero.body.translation();
@@ -654,7 +703,9 @@ export async function createPlatformerSimulation(
       const jumpPressed = actions.jump && !jumpWasHeld;
       jumpWasHeld = actions.jump;
       heroes.forEach((hero, piece) => {
-        if (hero.alive) moveHero(hero, piece, actions, jumpPressed);
+        if (!hero.alive) return;
+        if (topDown) steerHero(hero, actions);
+        else moveHero(hero, piece, actions, jumpPressed);
       });
       moving.clear();
       for (const pushable of pushables) {
@@ -769,11 +820,11 @@ function addStaticBox(world: World, box: Box): Collider {
 }
 
 /**
- * The left, right and top page edges are walls. The side walls reach well
- * below the page so a falling hero can't slip around them before it
- * respawns.
+ * The left, right and top page edges are walls, and the bottom one too
+ * with `bottomWall`. The side walls reach well below the page so a falling
+ * hero can't slip around them before it respawns.
  */
-function addPageEdgeWalls(world: World, level: PlatformerLevel): void {
+function addPageEdgeWalls(world: World, level: PlatformerLevel, bottomWall: boolean): void {
   const { pageWidth, pageHeight } = level;
   const sideHeight = pageHeight + 2 * EDGE_WALL + RESPAWN_DEPTH * PAGE_LONG_EDGE;
   addStaticBox(world, { x: -EDGE_WALL, y: -EDGE_WALL, width: EDGE_WALL, height: sideHeight });
@@ -784,23 +835,38 @@ function addPageEdgeWalls(world: World, level: PlatformerLevel): void {
     width: pageWidth + 2 * EDGE_WALL,
     height: EDGE_WALL,
   });
+  if (bottomWall) {
+    addStaticBox(world, {
+      x: -EDGE_WALL,
+      y: pageHeight,
+      width: pageWidth + 2 * EDGE_WALL,
+      height: EDGE_WALL,
+    });
+  }
 }
 
 /**
  * A pushable is one dynamic body made of its cell rectangles, centered on its
  * bounds. Most can't rotate: a box that tips lets a hero ride up over it
  * (docs/adr/0007). One hanging on a hook swings around it, and a tall, thin
- * one can topple like a domino.
+ * one can topple like a domino, unless the page is seen from above
+ * (`topDown`), where pushed things slide to a stop.
  */
-function createPushable(world: World, shape: Pushable, heroMass: number): PushableBody {
+function createPushable(
+  world: World,
+  shape: Pushable,
+  heroMass: number,
+  topDown: boolean,
+): PushableBody {
   const { bounds, pivot } = shape;
   const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-  const turns = pivot !== undefined || bounds.height >= TOPPLE_RATIO * bounds.width;
+  const turns = pivot !== undefined || (!topDown && bounds.height >= TOPPLE_RATIO * bounds.width);
   // One that stays put, or hangs on a hook, is fixed until touched (see `wake`).
   const staysPut = shape.staysPut || pivot !== undefined;
   const desc = (staysPut ? RigidBodyDesc.fixed() : RigidBodyDesc.dynamic())
     .setCcdEnabled(true)
     .setAngularDamping(TURN_DAMPING)
+    .setLinearDamping(topDown ? TOP_DOWN_DAMPING : 0)
     // A swing hangs as drawn: a spring on its hinge, not gravity, holds it there.
     .setGravityScale(pivot ? 0 : 1)
     .setTranslation(start.x, start.y);

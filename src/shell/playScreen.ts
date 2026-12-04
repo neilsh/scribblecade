@@ -14,6 +14,7 @@ import {
   type Feel,
   type PlatformerEvent,
 } from "../platformer/simulation";
+import { JUMP_RULES, type Rules } from "../platformer/rules";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
 import { photoLook } from "../scene/look";
@@ -39,7 +40,8 @@ interface PlayPhoto {
  * a "You win!" message, a Restart button, and on touch screens left, right
  * and jump buttons beside the page. With `onBack`, a Back button stops the
  * game and calls it. With `photo`, the ink looks as the kid drew it;
- * without, it is drawn flat in each key color.
+ * without, it is drawn flat in each key color. `rules` are the level's rule
+ * toggles; seen from above ("steer"), the buttons steer in four directions.
  */
 export async function playLevel(
   root: HTMLElement,
@@ -48,6 +50,7 @@ export async function playLevel(
   entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
   photo?: PlayPhoto,
   tweak?: { readonly feel: Feel; readonly onChange: (feel: Feel) => void },
+  rules: Rules = JUMP_RULES,
 ) {
   document.body.classList.add("playing");
   let feel = tweak?.feel ?? DEFAULT_FEEL;
@@ -57,7 +60,12 @@ export async function playLevel(
   const counter = el("div", "goal-counter");
   counter.setAttribute("aria-label", "Goals left");
   // Says which keys play, for a keyboard; CSS hides it on touch screens.
-  const keyHint = el("p", "key-hint", "\u2190 \u2192 move   \u2191 or Space jump");
+  const steer = rules.controls === "steer";
+  const keyHint = el(
+    "p",
+    "key-hint",
+    steer ? "\u2190 \u2191 \u2192 \u2193 move" : "\u2190 \u2192 move   \u2191 or Space jump",
+  );
   const win = el("div", "win");
   win.hidden = true;
   const layout = el("div", "play-layout");
@@ -78,8 +86,8 @@ export async function playLevel(
   if (onBack) cornerButtons.append(button("Back", "corner-button", goBack));
   root.append(cornerButtons);
 
-  const level = compilePlatformer(map, entityEdits);
-  const simulation = await createPlatformerSimulation(level, feel);
+  const level = compilePlatformer(map, entityEdits, rules.purple);
+  const simulation = await createPlatformerSimulation(level, feel, rules);
   if (isStopped()) {
     simulation.free();
     return;
@@ -105,7 +113,12 @@ export async function playLevel(
   const input = combineInputs([
     createKeyboardInput(window),
     // The buttons do nothing while "You win!" covers them.
-    mountTouchControls(leftPad, rightPad, () => win.hidden === true && tweaks.hidden === true),
+    mountTouchControls(
+      leftPad,
+      rightPad,
+      () => win.hidden === true && tweaks.hidden === true,
+      steer,
+    ),
   ]);
   const sounds = createSounds(window);
   const showGoalsLeft = (): void => {
@@ -194,6 +207,9 @@ export async function playLevel(
       }
       case "destroyed":
         renderer.setVisible(event.piece, false);
+        renderer.effect("destroyed", event.x, event.y, "green");
+        break;
+      case "sentBack":
         renderer.effect("destroyed", event.x, event.y, "green");
         break;
       case "landed":
