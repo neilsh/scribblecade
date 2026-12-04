@@ -236,6 +236,10 @@ test("the corners and edit steps fit, with paint and undo", async ({ page, hasTo
 });
 
 test("the play screen fits, with the right controls", async ({ page, hasTouch, viewport }) => {
+  // CI's browser draws the game without a GPU, so at desktop size each
+  // frame is slow: this test took 16 to 28 s there on passing runs, close
+  // to the 30 s limit, and timed out on the slower ones.
+  test.slow();
   await openPhoto(page, hasTouch);
   await page.getByRole("button", { name: "Play!" }).click();
   await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
