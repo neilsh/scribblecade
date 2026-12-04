@@ -47,11 +47,26 @@ export interface SceneSprite {
  */
 export const TRANSFORM_STRIDE = 4;
 
+/**
+ * A short burst of particles that says something happened, for juice:
+ *
+ * - `collect`: a sparkle where a goal was picked up.
+ * - `destroyed`: a puff where a hero piece vanished.
+ * - `land`: a little dust at a hero piece's feet.
+ * - `win`: confetti raining down over the whole page.
+ */
+export type Effect = "collect" | "destroyed" | "land" | "win";
+
 /** Draws a scene. Implementations live in `src/renderer/`. */
 export interface Renderer {
   /** Places each sprite listed in `transforms` and draws a frame. */
   render(transforms: Float32Array): void;
   /** Shows or hides a sprite, such as a collected goal. */
   setVisible(id: number, visible: boolean): void;
+  /**
+   * Starts an effect at (x, y) in world units, in the colors of `color`'s
+   * ink. It plays out over the next frames by itself.
+   */
+  effect(effect: Effect, x: number, y: number, color: KeyColor): void;
   destroy(): void;
 }

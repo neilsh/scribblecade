@@ -339,7 +339,8 @@ Layers, each testable on its own:
 4. **Presentation.** Renderer, input-to-actions, audio. The renderer gets a
    plain scene description: a per-level setup call (textures, outlines,
    sprites with stable ids), a reused per-frame numeric transform array
-   (id, x, y, angle), and calls to show or hide a sprite. The play screen turns the
+   (id, x, y, angle), calls to show or hide a sprite, and calls to start an
+   effect (a burst of particles) at a point. The play screen turns the
    simulation's events into sounds (synthesized with Web Audio, so there
    are no sound files), hidden sprites, the goal counter and the win
    message.
@@ -440,6 +441,11 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   "You win!" shows, which has its own Play again and Back.
 - The same sound plays at most once in 0.15 s, and the last goal plays only
   the win sound.
+- Juice: a sparkle where a goal is collected, a puff where a hero piece is
+  destroyed, a little dust when one lands from a fall or jump, and on a win
+  confetti over the page before "You win!" pops in. Effects come from a
+  fixed pool of particles in the renderer, driven by the simulation's
+  events.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 
