@@ -16,11 +16,17 @@ export function readLevelMap(page: RgbaImage, colorKey: ColorKey = DEFAULT_COLOR
 /** The flattened page and the level map read from it. */
 export interface ReadPage {
   readonly page: RgbaImage;
+  /**
+   * The page with its light evened out (see `normalizeLight`): what the
+   * colors were read from, and how the ink looks in the game.
+   */
+  readonly evenPage: RgbaImage;
   readonly map: LevelMap;
 }
 
 /** Flattens the page inside `corners` and reads it into a level map. */
 export function readPage(photo: RgbaImage, corners: Corners): ReadPage {
   const page = flattenPage(photo, corners);
-  return { page, map: readLevelMap(page) };
+  const evenPage = normalizeLight(page);
+  return { page, evenPage, map: cleanUp(readColors(evenPage)) };
 }

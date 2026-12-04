@@ -39,8 +39,9 @@ export class VisionClient {
       if (!waiter) return;
       this.pending.delete(response.id);
       clearTimeout(waiter.timer);
-      if (response.ok) waiter.resolve({ page: response.page, map: response.map });
-      else waiter.reject(new Error(response.error));
+      if (response.ok) {
+        waiter.resolve({ page: response.page, evenPage: response.evenPage, map: response.map });
+      } else waiter.reject(new Error(response.error));
     });
     this.worker.addEventListener("error", (event) => {
       this.abandonWorker(new Error(event.message || "Vision worker failed"));

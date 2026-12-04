@@ -20,10 +20,10 @@ declare const self: DedicatedWorkerGlobalScope;
 self.addEventListener("message", (event: MessageEvent<ReadPageRequest>) => {
   const { id, photo, corners } = event.data;
   try {
-    const { page, map } = readPage(photo, corners);
-    const response: ReadPageResponse = { id, ok: true, page, map };
-    // The page is big, so move it instead of copying; the map is small.
-    self.postMessage(response, [page.data.buffer]);
+    const { page, evenPage, map } = readPage(photo, corners);
+    const response: ReadPageResponse = { id, ok: true, page, evenPage, map };
+    // The pages are big, so move them instead of copying; the map is small.
+    self.postMessage(response, [page.data.buffer, evenPage.data.buffer]);
   } catch (error) {
     const response: ReadPageResponse = { id, ok: false, error: String(error) };
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin

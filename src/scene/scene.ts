@@ -1,4 +1,5 @@
 import type { KeyColor } from "../level/level-map";
+import type { RgbaImage } from "../vision/image";
 
 /**
  * The plain scene description a renderer draws (docs/adr/0002). Everything is
@@ -12,6 +13,13 @@ export interface SceneSetup {
   readonly rects: readonly SceneRect[];
   /** Things that move, placed every frame by a transform array. */
   readonly sprites: readonly SceneSprite[];
+  /**
+   * How the ink looks, spread over the whole page (see `photoLook`). Each
+   * rectangle and sprite shows the part of it inside its own rectangles, at
+   * the place it was drawn. Without it, ink is drawn flat in its key
+   * color's ink, as for a hand-made level.
+   */
+  readonly look?: RgbaImage;
 }
 
 /** A rectangle, from its top-left corner. */
@@ -29,7 +37,8 @@ interface SceneRect extends Rect {
 
 /**
  * Something that can move or vanish, made of rectangles of one color. Ids
- * are small integers.
+ * are small integers. Its rectangles at its starting position cover where
+ * it was drawn on the page.
  */
 export interface SceneSprite {
   readonly id: number;

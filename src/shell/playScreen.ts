@@ -11,7 +11,9 @@ import { goalSpriteId, platformerScene, pushableSpriteId } from "../platformer/s
 import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
+import { photoLook } from "../scene/look";
 import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
+import type { RgbaImage } from "../vision/image";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
 import { mountTouchControls, watchForTouch } from "./touchControls";
@@ -19,17 +21,27 @@ import { mountTouchControls, watchForTouch } from "./touchControls";
 /** Most simulation steps to run for one animation frame. */
 const MAX_STEPS_PER_FRAME = 5;
 
+/** The photo a level map was read from, so its ink keeps the marker's shades. */
+interface PlayPhoto {
+  /** The flattened page with its light evened out (see `normalizeLight`). */
+  readonly evenPage: RgbaImage;
+  /** The level map read from it, before the kid's edits. */
+  readonly read: LevelMap;
+}
+
 /**
  * Plays a level map in the platformer, filling `root`, with a goal counter,
  * a "You win!" message, a Restart button, and on touch screens left, right
  * and jump buttons beside the page. With `onBack`, a Back button stops the
- * game and calls it.
+ * game and calls it. With `photo`, the ink looks as the kid drew it;
+ * without, it is drawn flat in each key color.
  */
 export async function playLevel(
   root: HTMLElement,
   map: LevelMap,
   onBack?: () => void,
   entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
+  photo?: PlayPhoto,
 ) {
   document.body.classList.add("playing");
   const stage = el("div", "stage");
@@ -67,7 +79,11 @@ export async function playLevel(
   }
   let renderer: Renderer;
   try {
-    renderer = await createPixiRenderer(stage, platformerScene(level));
+    const scene = platformerScene(level);
+    renderer = await createPixiRenderer(
+      stage,
+      photo ? { ...scene, look: photoLook(photo.evenPage, photo.read, map) } : scene,
+    );
   } catch (error) {
     simulation.free();
     throw error;
