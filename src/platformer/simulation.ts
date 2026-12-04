@@ -2,6 +2,7 @@ import {
   ColliderDesc,
   JointData,
   QueryFilterFlags,
+  RevoluteImpulseJoint,
   RigidBodyDesc,
   RigidBodyType,
   World,
@@ -24,6 +25,8 @@ import {
   RUN_SPEED,
   STEP_UP_FRACTION,
   STEPS_PER_SECOND,
+  SWING_SETTLE_SECONDS,
+  SWING_TILT,
   TOPPLE_RATIO,
   TURN_DAMPING,
 } from "./tuning";
@@ -128,6 +131,8 @@ const LIP_CLEARANCE = 0.00025 * PAGE_LONG_EDGE;
 const LIP_PROBE = 0.0005 * PAGE_LONG_EDGE;
 /** A pushable moving faster than this wakes one that stays put by touching it. */
 const WAKING_SPEED = 0.02 * PAGE_LONG_EDGE;
+/** A swing is sprung for at least this load, for a level with no hero piece. */
+const MIN_SWING_LOAD = 1;
 /** Within this many radians of lying down, a domino counts as fallen. */
 const TIPPED = 0.2;
 /** A contact counts as a sideways push when its normal is at most about 45° off level. */
@@ -157,6 +162,8 @@ interface HeroPiece {
   /** Where the hero starts. */
   readonly start: Position;
   readonly halfHeight: number;
+  /** Its weight on a swing: its box's area, as ink weighs (density 1). */
+  readonly mass: number;
   /** False once it touched red ink, until the level restarts. */
   alive: boolean;
   /** Vertical speed, positive downwards. */
@@ -181,6 +188,8 @@ interface PushableBody {
    * because it hangs on a hook.
    */
   readonly staysPut: boolean;
+  /** Hangs on a hook, so a hero piece's weight tilts it. */
+  readonly swings: boolean;
   /** Tall and thin: a sideways push tips it over. */
   readonly topples: boolean;
   /** True while it stays put and nothing has touched it yet. */
@@ -218,7 +227,9 @@ export async function createPlatformerSimulation(
   let goalsLeft = collected.length;
   let won = false;
 
-  const pushables = level.pushables.map((shape) => createPushable(world, shape));
+  // Swings are sprung for the heaviest hero piece, so standing on one shows.
+  const heroMass = Math.max(0, ...level.heroStarts.map((box) => box.width * box.height));
+  const pushables = level.pushables.map((shape) => createPushable(world, shape, heroMass));
   /** Pushable index by collider handle, to find what a hero touches or stands on. */
   const pushableColliders = new Map<number, number>();
   pushables.forEach((pushable, index) => {
@@ -290,9 +301,18 @@ export async function createPlatformerSimulation(
     const support = hero.grounded ? pushableUnder(hero) : undefined;
     if (support) {
       wake(support);
-      const velocity = support.body.linvel();
+      // Ride the point under its feet, which on a swing or a tipping domino
+      // moves differently from the thing's middle.
+      const at = hero.body.translation();
+      const feet = { x: at.x, y: at.y + hero.halfHeight };
+      const velocity = support.body.velocityAtPoint(feet);
       wanted.x += velocity.x * DT;
       if (velocity.y > 0) wanted.y += velocity.y * DT;
+      // A hero piece is kinematic, so it weighs nothing to the physics; on a
+      // swing, press down with its weight where it stands.
+      if (support.swings) {
+        support.body.applyImpulseAtPoint({ x: 0, y: hero.mass * GRAVITY * DT }, feet, true);
+      }
     }
     controller.computeColliderMovement(hero.collider, wanted, MOVE_FILTER);
     let moved = controller.computedMovement();
@@ -308,6 +328,18 @@ export async function createPlatformerSimulation(
     const grounded = controller.computedGrounded();
     hero.grounded = grounded;
 
+    if (grounded && !wasGrounded && hero.fallSpeed > 0) {
+      // Landing on a swing knocks it with the hero piece's momentum.
+      const landedOn = pushableUnder(hero);
+      if (landedOn?.swings) {
+        const at = hero.body.translation();
+        landedOn.body.applyImpulseAtPoint(
+          { x: 0, y: hero.mass * hero.fallSpeed },
+          { x: at.x + moved.x, y: at.y + moved.y + hero.halfHeight },
+          true,
+        );
+      }
+    }
     if (grounded) {
       hero.coyoteTicks = COYOTE_TICKS;
       hero.fallSpeed = Math.min(hero.fallSpeed, 0);
@@ -694,7 +726,7 @@ function addPageEdgeWalls(world: World, level: PlatformerLevel): void {
  * (docs/adr/0007). One hanging on a hook swings around it, and a tall, thin
  * one can topple like a domino.
  */
-function createPushable(world: World, shape: Pushable): PushableBody {
+function createPushable(world: World, shape: Pushable, heroMass: number): PushableBody {
   const { bounds, pivot } = shape;
   const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   const turns = pivot !== undefined || bounds.height >= TOPPLE_RATIO * bounds.width;
@@ -703,17 +735,10 @@ function createPushable(world: World, shape: Pushable): PushableBody {
   const desc = (staysPut ? RigidBodyDesc.fixed() : RigidBodyDesc.dynamic())
     .setCcdEnabled(true)
     .setAngularDamping(TURN_DAMPING)
+    // A swing hangs as drawn: a spring on its hinge, not gravity, holds it there.
+    .setGravityScale(pivot ? 0 : 1)
     .setTranslation(start.x, start.y);
   const body = world.createRigidBody(turns ? desc : desc.lockRotations());
-  if (pivot) {
-    const hook = world.createRigidBody(RigidBodyDesc.fixed().setTranslation(pivot.x, pivot.y));
-    world.createImpulseJoint(
-      JointData.revolute({ x: 0, y: 0 }, { x: pivot.x - start.x, y: pivot.y - start.y }),
-      hook,
-      body,
-      true,
-    );
-  }
   for (const box of shape.boxes) {
     world.createCollider(
       ColliderDesc.cuboid(box.width / 2, box.height / 2)
@@ -723,6 +748,7 @@ function createPushable(world: World, shape: Pushable): PushableBody {
       body,
     );
   }
+  if (pivot) hangOnHook(world, body, pivot, start, bounds, heroMass);
   const area = shape.boxes.reduce((sum, box) => sum + box.width * box.height, 0);
   const pageArea = area / PAGE_LONG_EDGE ** 2;
   return {
@@ -732,9 +758,42 @@ function createPushable(world: World, shape: Pushable): PushableBody {
     pushSpeed: RUN_SPEED * PAGE_LONG_EDGE * (PUSH_EASY_AREA / (PUSH_EASY_AREA + pageArea)),
     staysPut,
     waiting: staysPut,
+    swings: pivot !== undefined,
     topples: turns && pivot === undefined,
     inPlay: true,
   };
+}
+
+/**
+ * Hangs `body` on a hinge at `pivot`, with a spring that pulls it back to
+ * the angle it was drawn at. The spring is as stiff as tilts it by
+ * `SWING_TILT` radians under a hero piece of `heroMass` at its far end, and
+ * damped so it settles in about `SWING_SETTLE_SECONDS`.
+ */
+function hangOnHook(
+  world: World,
+  body: RigidBody,
+  pivot: Position,
+  start: Position,
+  bounds: Box,
+  heroMass: number,
+): void {
+  const hook = world.createRigidBody(RigidBodyDesc.fixed().setTranslation(pivot.x, pivot.y));
+  const joint = world.createImpulseJoint(
+    JointData.revolute({ x: 0, y: 0 }, { x: pivot.x - start.x, y: pivot.y - start.y }),
+    hook,
+    body,
+    true,
+  );
+  if (!(joint instanceof RevoluteImpulseJoint)) throw new TypeError("Expected a hinge.");
+  const reach = Math.max(
+    Math.hypot(bounds.x - pivot.x, bounds.y - pivot.y),
+    Math.hypot(bounds.x + bounds.width - pivot.x, bounds.y - pivot.y),
+    Math.hypot(bounds.x - pivot.x, bounds.y + bounds.height - pivot.y),
+    Math.hypot(bounds.x + bounds.width - pivot.x, bounds.y + bounds.height - pivot.y),
+  );
+  const stiffness = (Math.max(heroMass, MIN_SWING_LOAD) * GRAVITY * reach) / SWING_TILT;
+  joint.configureMotorPosition(0, stiffness, stiffness * SWING_SETTLE_SECONDS * 0.05);
 }
 
 function createHero(world: World, box: Box): HeroPiece {
@@ -764,6 +823,7 @@ function createHero(world: World, box: Box): HeroPiece {
     collider,
     start,
     halfHeight: box.height / 2,
+    mass: box.width * box.height,
     alive: true,
     fallSpeed: 0,
     grounded: false,

@@ -712,17 +712,29 @@ describe("platformer pushables", () => {
     expect(level.pushables[0]?.pivot).toBeDefined();
     expect(level.hooks).toHaveLength(1);
     const sim = await simulate(level);
-    const start = sim.pushablePosition(0);
-    runUntil(sim, IDLE, 120);
-    let most = 0;
-    for (let i = 0; i < 120; i++) {
+    const heroYs: number[] = [];
+    const angles: number[] = [];
+    for (let i = 0; i < 240; i++) {
       sim.step(IDLE);
-      most = Math.max(most, Math.abs(sim.pushableAngle(0)));
+      heroYs.push(sim.heroPosition(0).y);
+      angles.push(sim.pushableAngle(0));
     }
-    // It swung, but still hangs: it didn't fall away from its hook.
-    expect(most).toBeGreaterThan(0.2);
-    expect(Math.abs(sim.pushablePosition(0).y - start.y)).toBeLessThan(2);
+    // The hero's weight dips the arm's end a little (clockwise, as y points
+    // down), and it settles there without swinging wildly.
+    const settled = angles.at(-1) ?? 0;
+    expect(settled).toBeGreaterThan(0.01);
+    expect(Math.max(...angles.map(Math.abs))).toBeLessThan(0.3);
+    // The hero stands steadily on the arm, riding its smooth dip down: no
+    // bouncing or jitter from one step to the next.
+    const steps = heroYs.slice(60).map((y, i) => y - (heroYs[59 + i] ?? y));
+    expect(Math.min(...steps)).toBeGreaterThan(-0.005);
+    expect(Math.max(...steps)).toBeLessThan(0.02);
     expect(sim.pushableInPlay(0)).toBe(true);
+
+    // Walking off, the swing springs back to how it was drawn.
+    runUntil(sim, RIGHT, 60);
+    runUntil(sim, IDLE, 240);
+    expect(Math.abs(sim.pushableAngle(0))).toBeLessThan(0.01);
   });
 
   it("makes no hook of black detail on solid purple, like a car's window", () => {

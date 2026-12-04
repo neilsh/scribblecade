@@ -54,3 +54,10 @@ export const PUSHABLE_FRICTION = 0.5;
 export const TOPPLE_RATIO = 2;
 /** How quickly a swinging or toppling pushable's turning dies down, per second. */
 export const TURN_DAMPING = 1.5;
+/**
+ * How far, in radians, a swing tilts with a hero piece standing at its far
+ * end: about 20°, enough to see.
+ */
+export const SWING_TILT = 0.35;
+/** About how long a swing takes to settle after a push, in seconds. */
+export const SWING_SETTLE_SECONDS = 1;
