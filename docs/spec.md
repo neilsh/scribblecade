@@ -406,9 +406,20 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   Upgrade to traced outlines only if play feels bad.
 - Corners: auto-guess plus drag. Colors: fixed anchors plus tap-to-teach plus
   a paint brush. Clever detection comes later, measured on holdout photos.
-- Until the check step arrives, tapping the fourth corner goes straight to
-  the edit step. Back from play returns to the edit step with the edits
-  kept; Fix corners there reads the page again and drops them. With no
+- The corners step guesses the page (in the vision worker) and shows four
+  big handles to drag, by finger or mouse. The guess is the printed frame
+  when at least three of its sides show, each side a straight line fitted
+  to where rays in from the photo's edge first cross thin dark lines, with
+  a side that runs off the photo taken as the photo's edge; else the
+  paper's edges the same way; else the handles start a little inside the
+  photo's corners and the hint asks the kid to drag them. Each corner is
+  fitted from the halves of its two sides nearest it, since lenses bow
+  straight lines a little. On the eight fixture photos the guess is within
+  about 0.5% of the long edge of corners read by eye.
+- Until the check step arrives, Done on the corners goes straight to the
+  edit step. Back from play returns to the edit step with the edits kept;
+  Fix corners there goes back to the corners where they were, and reading
+  the page again drops the edits. With no
   green on the page, the edit step asks the kid to paint a green hero, and
   Play waits until there is one. With no blue, it says there is no goal to
   win yet, but Play still works.

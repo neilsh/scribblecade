@@ -10,22 +10,33 @@ import { playLevel, showOops } from "./playScreen";
 import "./snapScreen.css";
 import { VisionClient } from "./visionClient";
 
-/** Taps that enclose less than this share of the photo are probably a mistake. */
+/** Corners that enclose less than this share of the photo are probably a mistake. */
 const MIN_PAGE_SHARE = 0.05;
+/** A touch this close to a handle, in CSS pixels, grabs it. */
+const GRAB_REACH = 48;
+/** A handle's radius, in CSS pixels. */
+const HANDLE_RADIUS = 18;
+/** Where the handles start when no page is found: this share in from the photo's corners. */
+const START_INSET = 0.08;
+/** What the corners step asks once the handles are on the photo. */
+const DRAG_HINT = "Drag the dots to your page's corners, then tap Done.";
 
 /**
- * The snap, corners and edit steps: take or pick a photo, tap the four page
- * corners, fix any misread colors, then play the drawing.
+ * The snap, corners and edit steps: take or pick a photo, drag the four
+ * page corners into place, fix any misread colors, then play the drawing.
  */
 export function mountSnapScreen(root: HTMLElement): void {
   const vision = new VisionClient();
   let photo: RgbaImage | undefined;
+  // The corners the photo was last read with, to start from on the way back.
+  let lastCorners: Corners | undefined;
   // Bumped on every screen change, so late results from an old screen are dropped.
   let view = 0;
 
   function showPick(): void {
     const shown = ++view;
     photo = undefined;
+    lastCorners = undefined;
     const message = el("p", { className: "note" });
     const open = async (file: File) => {
       message.textContent = "Opening…";
@@ -59,72 +70,137 @@ export function mountSnapScreen(root: HTMLElement): void {
     );
   }
 
-  function showCorners(current: RgbaImage, hintText = "Tap the 4 corners of your page."): void {
+  /**
+   * The corners step: four big handles on the photo that the kid drags to
+   * the page's corners. They start where the page was found (`start`, or
+   * found now), else a little inside the photo's own corners.
+   */
+  function showCorners(current: RgbaImage, start?: Corners, hintText = DRAG_HINT): void {
     const shown = ++view;
-    const taps: Point[] = [];
     const canvas = el("canvas", { className: "photo" });
     canvas.width = current.width;
     canvas.height = current.height;
     canvas.style.setProperty("--ratio", String(current.width / current.height));
     const ctx = canvas.getContext("2d");
     const pixels = new ImageData(current.data, current.width, current.height);
-    const hint = el("p", { className: "hint" }, hintText);
-    // Set from the 4th tap until the flattened page arrives; taps are frozen meanwhile.
-    let busy = false;
-    const undo = button("Undo", () => {
-      if (busy) return;
-      taps.pop();
-      draw();
-    });
-
-    function draw(): void {
-      if (ctx) {
-        ctx.putImageData(pixels, 0, 0);
-        drawTaps(ctx, taps, Math.max(current.width, current.height));
-      }
-      undo.disabled = busy || taps.length === 0;
-    }
-
-    // The padded frame around the photo also takes taps, so a corner right at
-    // the photo's edge is easy to hit with a finger.
-    const frame = el("div", { className: "photo-frame" }, [canvas]);
-    frame.addEventListener("pointerdown", (event) => {
-      if (busy || taps.length >= 4 || !event.isPrimary || event.button !== 0) return;
-      const box = canvas.getBoundingClientRect();
-      // Content box only: skip the canvas border.
-      const x = event.clientX - box.left - canvas.clientLeft;
-      const y = event.clientY - box.top - canvas.clientTop;
-      taps.push({
-        x: clamp((x * canvas.width) / canvas.clientWidth, 0, canvas.width),
-        y: clamp((y * canvas.height) / canvas.clientHeight, 0, canvas.height),
-      });
-      draw();
-      if (taps.length < 4) return;
-      const corners = orderCorners(taps);
-      if (!corners || cornersArea(corners) < MIN_PAGE_SHARE * current.width * current.height) {
-        hint.textContent = "Hmm, that's not a page shape. Tap the 4 corners again.";
-        taps.length = 0;
-        draw();
+    const hint = el("p", { className: "hint" }, start ? hintText : "Finding your page…");
+    let corners: Point[] | undefined = start ? [...start] : undefined;
+    // Set while the page is being found or read; the handles are frozen meanwhile.
+    let busy = !start;
+    let drag: { index: number; pointer: number; offset: Point } | undefined;
+    const done = button("Done", () => {
+      if (busy || !corners) return;
+      const ordered = orderCorners(corners);
+      if (!ordered || cornersArea(ordered) < MIN_PAGE_SHARE * current.width * current.height) {
+        hint.textContent = "Hmm, that's not a page shape. Drag the corners to your page.";
         return;
       }
       hint.textContent = "Reading your drawing…";
       busy = true;
       draw();
-      void read(corners);
+      void read(ordered);
     });
+    done.classList.add("go");
 
-    async function read(corners: Corners): Promise<void> {
+    function draw(): void {
+      if (ctx) {
+        ctx.putImageData(pixels, 0, 0);
+        if (corners) drawHandles(ctx, corners, cssScale(), drag?.index);
+      }
+      done.disabled = busy;
+    }
+
+    /** Photo pixels per CSS pixel, as the photo is shown now. */
+    function cssScale(): number {
+      return canvas.clientWidth > 0 ? canvas.width / canvas.clientWidth : 1;
+    }
+
+    /** Where a pointer is, in photo pixels. */
+    function photoPoint(event: PointerEvent): Point {
+      const box = canvas.getBoundingClientRect();
+      // Content box only: skip the canvas border.
+      const scale = cssScale();
+      return {
+        x: (event.clientX - box.left - canvas.clientLeft) * scale,
+        y: (event.clientY - box.top - canvas.clientTop) * scale,
+      };
+    }
+
+    // The padded frame around the photo also takes touches, so a handle
+    // right at the photo's edge is easy to grab with a finger.
+    const frame = el("div", { className: "photo-frame" }, [canvas]);
+    frame.addEventListener("pointerdown", (event) => {
+      if (busy || !corners || drag || !event.isPrimary || event.button !== 0) return;
+      const at = photoPoint(event);
+      const reach = GRAB_REACH * cssScale();
+      let index = -1;
+      let nearest = reach;
+      for (const [i, corner] of corners.entries()) {
+        const distance = Math.hypot(corner.x - at.x, corner.y - at.y);
+        if (distance <= nearest) {
+          nearest = distance;
+          index = i;
+        }
+      }
+      const grabbed = corners[index];
+      if (!grabbed) return;
+      event.preventDefault();
+      frame.setPointerCapture(event.pointerId);
+      drag = {
+        index,
+        pointer: event.pointerId,
+        offset: { x: grabbed.x - at.x, y: grabbed.y - at.y },
+      };
+      draw();
+    });
+    frame.addEventListener("pointermove", (event) => {
+      if (!drag || !corners || event.pointerId !== drag.pointer) return;
+      const at = photoPoint(event);
+      corners[drag.index] = {
+        x: clamp(at.x + drag.offset.x, 0, current.width),
+        y: clamp(at.y + drag.offset.y, 0, current.height),
+      };
+      draw();
+    });
+    const letGo = (event: PointerEvent): void => {
+      if (drag?.pointer !== event.pointerId) return;
+      drag = undefined;
+      draw();
+    };
+    frame.addEventListener("pointerup", letGo);
+    frame.addEventListener("pointercancel", letGo);
+
+    async function read(ordered: Corners): Promise<void> {
       let result: { page: RgbaImage; map: LevelMap };
       try {
-        result = await vision.readPage(current, corners);
+        result = await vision.readPage(current, ordered);
       } catch (error) {
         console.error(error);
-        if (shown === view)
-          showCorners(current, "Oops, that didn't work. Tap the 4 corners again.");
+        if (shown === view) showCorners(current, ordered, "Oops, that didn't work. Try again.");
         return;
       }
       if (shown !== view) return;
+      lastCorners = ordered;
       showEdit(createEditSession(result.page, result.map));
+    }
+
+    async function find(): Promise<void> {
+      let found: Corners | null = null;
+      try {
+        found = await vision.findCorners(current);
+      } catch (error) {
+        console.error(error);
+      }
+      if (shown !== view) return;
+      // A frame running off the photo can put a corner outside it, where a
+      // finger can't reach it: keep the handles on the photo, as a drag does.
+      corners = (found ?? insetCorners(current)).map(({ x, y }) => ({
+        x: clamp(x, 0, current.width),
+        y: clamp(y, 0, current.height),
+      }));
+      hint.textContent = found ? DRAG_HINT : "Drag the corners to your page's corners.";
+      busy = false;
+      draw();
     }
 
     root.replaceChildren(
@@ -132,14 +208,20 @@ export function mountSnapScreen(root: HTMLElement): void {
         hint,
         el("div", { className: "photo-stage" }, [frame]),
         el("div", { className: "buttons" }, [
-          undo,
           button("New photo", () => {
             showPick();
           }),
+          done,
         ]),
       ]),
     );
     draw();
+    if (!start) void find();
+    // Handles are drawn at a fixed size on screen, so redraw them when the
+    // photo's shown size changes, such as when a tablet is turned.
+    new ResizeObserver(() => {
+      if (shown === view) draw();
+    }).observe(canvas);
   }
 
   function showEdit(session: EditSession): void {
@@ -171,7 +253,7 @@ export function mountSnapScreen(root: HTMLElement): void {
 
   /** The corners again, to fix them or pick a new photo. */
   function backToCorners(): void {
-    if (photo) showCorners(photo);
+    if (photo) showCorners(photo, lastCorners);
     else showPick();
   }
 
@@ -182,19 +264,46 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function drawTaps(ctx: CanvasRenderingContext2D, taps: readonly Point[], longEdge: number): void {
-  const radius = longEdge * 0.014;
-  const ordered = taps.length === 4 ? orderCorners(taps) : null;
-  if (ordered) drawOutline(ctx, ordered, radius / 3);
-  for (const tap of taps) {
+/**
+ * Draws the page's outline and a big handle on each corner, `radius` CSS
+ * pixels across at `scale` photo pixels per CSS pixel; the `active` one is
+ * being dragged.
+ */
+function drawHandles(
+  ctx: CanvasRenderingContext2D,
+  corners: readonly Point[],
+  scale: number,
+  active?: number,
+): void {
+  const radius = HANDLE_RADIUS * scale;
+  const [tl, tr, br, bl] = corners;
+  if (tl && tr && br && bl) drawOutline(ctx, [tl, tr, br, bl], 4 * scale);
+  for (const [i, corner] of corners.entries()) {
     ctx.beginPath();
-    ctx.arc(tap.x, tap.y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255, 200, 0, 0.6)";
+    ctx.arc(corner.x, corner.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = i === active ? "rgba(255, 200, 0, 0.9)" : "rgba(255, 200, 0, 0.5)";
     ctx.fill();
-    ctx.lineWidth = radius / 3;
+    ctx.lineWidth = 3 * scale;
     ctx.strokeStyle = "#000";
     ctx.stroke();
+    // A dot in the middle shows exactly where the corner goes.
+    ctx.beginPath();
+    ctx.arc(corner.x, corner.y, 2 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = "#000";
+    ctx.fill();
   }
+}
+
+/** Corners a little inside the photo's own, for when no page was found. */
+function insetCorners({ width, height }: RgbaImage): Corners {
+  const dx = width * START_INSET;
+  const dy = height * START_INSET;
+  return [
+    { x: dx, y: dy },
+    { x: width - dx, y: dy },
+    { x: width - dx, y: height - dy },
+    { x: dx, y: height - dy },
+  ];
 }
 
 function drawOutline(ctx: CanvasRenderingContext2D, corners: Corners, width: number): void {

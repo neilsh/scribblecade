@@ -148,3 +148,7 @@
     min-width: 160px;
   }
 }
+
+.snap .big-button.go {
+  background: #7ed98a;
+}
