@@ -181,6 +181,11 @@ export function showEditScreen(
   actions: {
     readonly onPlay: (map: LevelMap, entityEdits: ReadonlyMap<number, EntityProps>) => void;
     readonly onBack: () => void;
+    /**
+     * What the back button says when it just leaves, for a level with no
+     * photo to read again; without it, it says "Fix colors" and asks first.
+     */
+    readonly backLabel?: string;
     /** Called after each change the kid makes, to save it. */
     readonly onChange?: () => void;
   },
@@ -684,7 +689,8 @@ export function showEditScreen(
             dressSticker(
               cutSticker(applyEdits(read, edits), current),
               read.width,
-              page,
+              // A level with no photo leaves out back's "Fix colors": its page is blank paper.
+              actions.backLabel === undefined ? page : undefined,
               entityEdits,
               session.rules,
             ),
@@ -871,7 +877,13 @@ export function showEditScreen(
       showHint();
     });
     game.setAttribute("aria-label", `Game: ${name}`);
-    buttons.replaceChildren(button("Fix colors", askFirst), game, playButton(play));
+    buttons.replaceChildren(
+      actions.backLabel === undefined
+        ? button("Fix colors", askFirst)
+        : button(actions.backLabel, actions.onBack),
+      game,
+      playButton(play),
+    );
     showRules();
     if (devSave)
       buttons.append(

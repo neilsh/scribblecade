@@ -1,3 +1,4 @@
+import type { Background } from "../level/backgrounds";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import { type LevelStore, memoryLevelStore, newestFirst, type SavedLevel } from "./saved-level";
 
@@ -6,6 +7,8 @@ const LEVELS = "levels";
 /** One record, `SHELF_KEY`, holding the whole shelf, so it saves in one go. */
 const STICKERS = "stickers";
 const SHELF_KEY = "shelf";
+/** The backgrounds (Worlds), one record beside the shelf in the same store. */
+const BACKGROUNDS_KEY = "backgrounds";
 
 function done<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -71,6 +74,15 @@ export async function openLevelStore(): Promise<LevelStore> {
     },
     putShelf: async (shelf) => {
       await done(stickers("readwrite").put([...shelf], SHELF_KEY));
+    },
+    getBackgrounds: async () => {
+      const backgrounds: unknown = await done(stickers("readonly").get(BACKGROUNDS_KEY));
+      // Only this app writes the record, always as a list of backgrounds.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+      return Array.isArray(backgrounds) ? (backgrounds as Background[]) : [];
+    },
+    putBackgrounds: async (backgrounds) => {
+      await done(stickers("readwrite").put([...backgrounds], BACKGROUNDS_KEY));
     },
   };
 }

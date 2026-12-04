@@ -435,7 +435,10 @@ originals), the corners, teach taps,
 color key, read level map, edits and per-entity properties, the kid's jump
 and speed tweak, the **game mode** (`platformer` or `slingshot`; the
 platformer when missing), and the platformer's **rule toggles** (Jump when
-missing). The entity list
+missing). A level started from a **Background** (see Worlds) has no photo
+and no corners, and records the background's id; its page and evened page
+are white paper with its ink drawn flat, and its map keeps its own copy of
+the black. The entity list
 is not stored: it is found again from the map, which is not reread.
 Golden test levels use a separate, smaller version 0 file.
 
@@ -450,7 +453,10 @@ level, losing its painting, which the hint says) and Export, plus Export
 all and Import. An export file is JSON (`scribblecade-levels`, version 1)
 with the saved levels and their pictures as data URLs. Importing never
 overwrites: a level whose id is already kept comes in under a new id, and
-levels that don't read are skipped and counted. Sharing is deferred; see
+levels that don't read are skipped and counted. Export all also carries the
+shelf and the backgrounds (each background's black as runs of empty and
+black cells), and Import merges them in without copies. A level with no
+photo has no Corners button. Sharing is deferred; see
 [ADR 0005](adr/0005-levels-stay-on-the-device.md).
 
 ## Architecture
@@ -719,6 +725,41 @@ sticker collected or kept from a photo also keeps its box cropped from the
 flattened page, about 128 px on the long side (a JPEG data URL), and the
 shelf shows that picture; one without (from before) shows its cells.
 Export and import keep both.
+
+## Worlds
+
+Each saved level's black is kept whole as a **Background**, to start new
+levels from (issue 57). Kids see these as **Worlds**; code and glossary say
+Background, because "world" already means the physics world (Neil,
+2026-12-04). Stickers never hold black, so this is where a drawing's
+terrain gets reused.
+
+- **Collected on every save**, beside the stickers: all black cells of the
+  read map with the edits applied, at the level's page size. A level with
+  under 1,000 black cells keeps none (the platformer fixtures have about
+  2,300 and 3,000). Its thumbnail is drawn from those cells.
+- **One per level**: saving again replaces it. Black that matches another
+  level's background is the same background, and adds nothing: that one
+  stays (taking this level's star if it had one), so a new photo of the same
+  drawing, or a level started from a world and saved with its black
+  unchanged, makes no copy. Two maps match when their black, shrunk to a
+  32 × 32 grid (a grid cell counts with any black in it), overlaps by 0.7
+  or more, shared over either. On the platformer fixtures' goldens, each
+  drawing's flash and no-flash overlap by 0.89 and 0.90, the two drawings by
+  at most 0.04. (A 64 grid gave only 0.76; counting a grid cell as black
+  only when a quarter of it is, as stickers do, gave 0.67: black is mostly
+  thin lines.)
+- **Stored** in IndexedDB beside the shelf (the `stickers` store, record
+  `backgrounds`), one shared set per device, with the shelf's star, hide
+  and cap rules: starred first, then newest; beyond 100 unstarred the
+  oldest are hidden, not deleted.
+- **Only starts a new level.** The start screen shows **Worlds** once there
+  is one. That screen shows each world as a picture, with ☆/★ and Hide
+  (a second tap, "Sure?", hides it) under it. Tapping one opens the editor
+  on white paper with only that black, as an ordinary edit session, saved
+  with no photo (see Level format). There is no check step for it: its
+  editor's Back button leaves to the start screen instead of Fix colors.
+  Hiding a world never breaks a level made from it.
 
 ## Fixtures and tests
 
