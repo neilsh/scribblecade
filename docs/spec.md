@@ -22,7 +22,7 @@ play it.
   and works offline after one visit: the build writes a service worker,
   `sw.js` (`src/offline/`), that caches every built file under a name for
   that build and answers from the cache first; a new build's cache replaces
-  the old one. The dev server never registers it. `e2e/offline.spec.ts`
+  the old one once every tab of the old build is closed. The dev server never registers it. `e2e/offline.spec.ts`
   checks the built site opens and plays with the network off.
 - **Paper:** plain white paper and printed sheets with a thin black frame
   both work. Use the frame when present, else the paper edge. Corners are

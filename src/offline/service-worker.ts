@@ -6,7 +6,9 @@
  * It keeps every listed file in a cache named for this build. Each request
  * for one is answered from the cache first; a page load (navigation) with no
  * network gets the cached index page. A new build's cache replaces the old
- * one once the new worker takes over.
+ * one once the new worker takes over, which waits until every open tab of
+ * the old build is closed: an open tab may still load its build's files
+ * (like the vision worker), so the old cache must outlive it.
  */
 export function serviceWorkerSource(files: readonly string[], version: string): string {
   return `// Built by Scribblecade's offline plugin (src/offline/service-worker.ts).
@@ -15,7 +17,11 @@ const FILES = ${JSON.stringify(["./", ...files])};
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()),
+    // "reload" skips the browser's HTTP cache, so a just-deployed build never
+    // caches the previous build's index page.
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: "reload" })))),
   );
 });
 
@@ -29,8 +35,7 @@ self.addEventListener("activate", (event) => {
             .filter((name) => name.startsWith("scribblecade-") && name !== CACHE)
             .map((name) => caches.delete(name)),
         ),
-      )
-      .then(() => self.clients.claim()),
+      ),
   );
 });
 
