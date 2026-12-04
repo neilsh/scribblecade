@@ -1,4 +1,5 @@
-import type { Sticker } from "./stickers";
+import type { LevelMap } from "./level-map";
+import { collectStickers, type Sticker } from "./stickers";
 import { EMPTY_CELL } from "./level-map";
 
 /** Stickers are compared shrunk to this many cells across and down. */
@@ -15,6 +16,28 @@ export interface ShelfSticker extends Sticker {
   readonly level: string;
   readonly savedAt: number;
   readonly starred: boolean;
+  /** Hidden by the kid, or by the cap on unstarred stickers; kept, not shown. */
+  readonly hidden?: boolean;
+}
+
+/** Unstarred stickers shown at most; older ones beyond this are hidden. */
+const MAX_UNSTARRED = 100;
+
+/**
+ * Hides the oldest unstarred stickers beyond `max` shown ones. Starred
+ * stickers always stay; nothing is deleted.
+ */
+export function capShelf(
+  shelf: readonly ShelfSticker[],
+  max: number = MAX_UNSTARRED,
+): ShelfSticker[] {
+  const shown = shelf.filter((sticker) => !sticker.starred && sticker.hidden !== true);
+  if (shown.length <= max) return [...shelf];
+  const oldest = new Set(
+    // oxlint-disable-next-line unicorn/no-array-sort -- sorts a fresh copy; the app lib lacks toSorted
+    [...shown].sort((a, b) => a.savedAt - b.savedAt).slice(0, shown.length - max),
+  );
+  return shelf.map((sticker) => (oldest.has(sticker) ? { ...sticker, hidden: true } : sticker));
 }
 
 /**
@@ -91,4 +114,22 @@ function shrink({ box, cells }: Sticker): Uint8Array {
     }
   }
   return out;
+}
+
+/**
+ * The shelf with a level's stickers added (repeats replaced, a star kept)
+ * and capped. Stickers come from the map as read, so what the kid stamps
+ * or paints isn't collected again.
+ */
+export function keepLevelStickers(
+  shelf: readonly ShelfSticker[],
+  read: LevelMap,
+  level: string,
+  savedAt: number,
+): ShelfSticker[] {
+  let next = [...shelf];
+  for (const sticker of collectStickers(read)) {
+    next = addToShelf(next, { ...sticker, level, savedAt, starred: false });
+  }
+  return capShelf(next);
 }

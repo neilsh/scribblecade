@@ -50,6 +50,27 @@ describe("exporting and importing levels", () => {
     expect(a?.page.type).toBe("image/jpeg");
   });
 
+  it("brings the shelf back, stars and hidden ones included", async () => {
+    const green = 3;
+    const sticker = (savedAt: number, starred: boolean, hidden?: boolean) => ({
+      color: "green" as const,
+      box: { x: 1, y: 2, width: 2, height: 1 },
+      cells: new Uint8Array([green, 0]),
+      size: 0.1,
+      level: "a",
+      savedAt,
+      starred,
+      ...(hidden ? { hidden } : {}),
+    });
+    const shelf = [sticker(1, true), sticker(2, false, true)];
+    const back = importLevels(await exportLevels([level("a", 1)], shelf)).stickers;
+    expect(back).toEqual(shelf);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test made this file just above
+    const file = JSON.parse(await exportLevels([], shelf)) as { stickers: unknown[] };
+    file.stickers.push({ ...shelf[0], color: "black" }, { ...shelf[0], cells: [9, 9] });
+    expect(importLevels(JSON.stringify(file)).stickers).toHaveLength(2);
+  });
+
   it("rejects a file that isn't an export, and skips broken levels", async () => {
     expect(() => importLevels("{}")).toThrow("Not a levels file");
     expect(() => importLevels("nonsense")).toThrow(SyntaxError);

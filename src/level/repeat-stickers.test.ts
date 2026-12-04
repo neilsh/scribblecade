@@ -5,7 +5,7 @@ import { findPageCorners } from "../vision/find-page";
 import { flattenPage } from "../vision/flatten";
 import { readLevelMap } from "../vision/read-level";
 import { keyColorCode } from "./level-map";
-import { addToShelf, isRepeat, sameShape, type ShelfSticker } from "./repeat-stickers";
+import { addToShelf, capShelf, isRepeat, sameShape, type ShelfSticker } from "./repeat-stickers";
 import { collectStickers, type Sticker } from "./stickers";
 
 function stickersOf(name: string): Sticker[] {
@@ -132,5 +132,19 @@ describe("spotting repeat stickers", () => {
     const shelf = addToShelf([old, solid("level-1", 100, 100, 30, 60)], fresh);
     expect(shelf).toHaveLength(2);
     expect(shelf.at(-1)).toEqual({ ...fresh, starred: true });
+  });
+});
+
+describe("capping the shelf", () => {
+  it("hides the oldest unstarred stickers first, and never a starred one", () => {
+    const shelf = [
+      solid("a", 0, 0, 4, 4, { savedAt: 1, starred: true }),
+      solid("b", 0, 0, 4, 4, { savedAt: 2 }),
+      solid("c", 0, 0, 4, 4, { savedAt: 3 }),
+      solid("d", 0, 0, 4, 4, { savedAt: 4 }),
+    ];
+    const capped = capShelf(shelf, 2);
+    expect(capped.map((s) => s.hidden === true)).toEqual([false, true, false, false]);
+    expect(capShelf(capped, 2)).toEqual(capped);
   });
 });

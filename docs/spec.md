@@ -592,10 +592,12 @@ as drawn, big one and a half times, where "as drawn" keeps its longer side
 the same share of the page's long edge); and Flip. The kid taps or drags on
 the page; a see-through preview follows the finger, and letting go paints
 the sticker's inked cells as edits in one Undo step, never erasing what is
-under its empty cells. From then on it is drawn ink like any other. Until
-stickers are kept on the device (issue 53), the shelf holds the stickers of
-every page read since the app opened, collected once when the page is first
-fixed, so stamps never come back as copies. The shelf is not a brush:
+under its empty cells. From then on it is drawn ink like any other. The
+shelf is kept on the device (IndexedDB store `stickers`, one record), and a
+level's stickers are collected once, when it is first saved, so a reopened
+level's stamps never come back as copies. Beyond 100 unstarred stickers the
+oldest are hidden, not deleted. Export all carries the shelf, and Import
+merges it in. The shelf is not a brush:
 Done, or leaving the editor, goes back to the tool used before it.
 
 ## Fixtures and tests

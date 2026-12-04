@@ -6,7 +6,8 @@ import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
 import type { PageColors } from "../vision/read-level";
 import { button, el } from "./dom";
 import { type CheckSession, showCheckScreen } from "./checkScreen";
-import { createEditSession, type EditSession, showEditScreen } from "./editScreen";
+import { createEditSession, type EditSession, setShelf, showEditScreen } from "./editScreen";
+import { addToShelf, capShelf, keepLevelStickers } from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
 import { DEFAULT_FEEL, type Feel } from "../platformer/simulation";
@@ -29,6 +30,8 @@ interface LevelSource {
   readonly id: string;
   readonly photo: RgbaImage;
   readonly corners: Corners;
+  /** Whether this level's stickers went on the shelf yet. */
+  stickersKept?: boolean;
   /** The pictures encoded, once per level. */
   pictures?: Promise<Pick<SavedLevel, "photo" | "page" | "evenPage">> | undefined;
 }
@@ -61,6 +64,12 @@ export function mountSnapScreen(root: HTMLElement): void {
   let view = 0;
   const store = openLevelStore();
   const sources = new WeakMap<EditSession, LevelSource>();
+  // The shelf as kept on the device, for the editor's My objects.
+  void (async () => {
+    setShelf(await (await store).getShelf());
+  })().catch((error: unknown) => {
+    console.error("Couldn't load stickers:", error);
+  });
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   /** A change waiting to be saved. */
   let pending: { session: EditSession; check: CheckSession } | undefined;
@@ -107,7 +116,19 @@ export function mountSnapScreen(root: HTMLElement): void {
         entityEdits: [...session.entityEdits],
         ...(session.feel ? { feel: session.feel } : {}),
       };
-      await (await store).put(level);
+      const levelStore = await store;
+      await levelStore.put(level);
+      if (!source.stickersKept) {
+        source.stickersKept = true;
+        const shelf = keepLevelStickers(
+          await levelStore.getShelf(),
+          session.read,
+          source.id,
+          level.savedAt,
+        );
+        await levelStore.putShelf(shelf);
+        setShelf(shelf);
+      }
     } catch (error) {
       source.pictures = undefined;
       console.error("Couldn't save the level:", error);
@@ -154,6 +175,8 @@ export function mountSnapScreen(root: HTMLElement): void {
       photo: shownPhoto,
       corners: level.corners,
       pictures: Promise.resolve({ photo: level.photo, page: level.page, evenPage: level.evenPage }),
+      // Its stickers went on the shelf when it was first saved.
+      stickersKept: true,
     });
     const map = applyEdits(session.read, session.edits);
     if (toPlay && findEntities(map, "green").length > 0)
@@ -207,7 +230,9 @@ export function mountSnapScreen(root: HTMLElement): void {
       },
       onExport: (chosen) => {
         void (async () => {
-          const text = await exportLevels(chosen);
+          // Export all brings the shelf along; one level goes alone.
+          const shelf = chosen.length === levels.length ? await (await store).getShelf() : [];
+          const text = await exportLevels(chosen, shelf);
           download(
             text,
             chosen.length === 1 ? "scribblecade-level.json" : "scribblecade-levels.json",
@@ -236,6 +261,13 @@ export function mountSnapScreen(root: HTMLElement): void {
           const kept = new Set(await levelStore.ids());
           const fresh = withFreshIds(incoming, kept, () => crypto.randomUUID());
           await Promise.all(fresh.map((level) => levelStore.put(level)));
+          if (read.stickers.length > 0) {
+            let shelf = await levelStore.getShelf();
+            for (const sticker of read.stickers) shelf = addToShelf(shelf, sticker);
+            shelf = capShelf(shelf);
+            await levelStore.putShelf(shelf);
+            setShelf(shelf);
+          }
           const shownAgain = await showGallery();
           const added = `Added ${String(fresh.length)} level${fresh.length === 1 ? "" : "s"}.`;
           shownAgain?.say(skipped > 0 ? `${added} ${String(skipped)} couldn't be read.` : added);
