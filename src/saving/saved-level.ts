@@ -1,4 +1,5 @@
 import type { EntityProps } from "../level/edits";
+import type { Feel } from "../platformer/simulation";
 import type { KeyColor, LevelMap } from "../level/level-map";
 import type { Corners } from "../vision/flatten";
 import type { ColorKey } from "../vision/read-colors";
@@ -37,6 +38,8 @@ export interface SavedLevel {
   /** The kid's fixes and per-thing settings, as `[cell, value]` pairs. */
   readonly edits: readonly (readonly [number, number])[];
   readonly entityEdits: readonly (readonly [number, EntityProps])[];
+  /** The kid's jump and speed tweak; the tuned feel when missing. */
+  readonly feel?: Feel;
 }
 
 /** Where saved levels are kept. */

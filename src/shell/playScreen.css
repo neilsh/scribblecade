@@ -156,8 +156,13 @@ body.playing #app .corner-button {
 
 /* Narrow upright phones: smaller words, so the buttons clear the goal counter. */
 @media (max-width: 360px) {
+  body.playing #app .corner-buttons {
+    gap: 8px;
+  }
+
   body.playing #app .corner-button {
-    padding: 8px 12px;
+    min-width: 52px;
+    padding: 8px 10px;
     font-size: 1rem;
   }
 }

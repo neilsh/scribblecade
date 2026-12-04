@@ -212,6 +212,22 @@ test("the play screen fits, with the right controls", async ({ page, hasTouch, v
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   await expectFits(page, { picture: ".stage canvas", anySize: true });
 
+  // The jump and speed tweak steps up with each tap, in its own panel.
+  await page.getByRole("button", { name: "Jump and speed" }).click();
+  const jump = page.getByRole("button", { name: /^Jump:/ });
+  await expect(jump).toHaveAccessibleName("Jump: middle");
+  await jump.click();
+  await expect(jump).toHaveAccessibleName("Jump: high");
+  await expect(page.getByRole("button", { name: "Speed: middle" })).toBeVisible();
+  // The panel covers the game on purpose, like "You win!": its buttons
+  // just need to be on screen.
+  for (const name of ["Jump: high", "Speed: middle", "Done"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one button at a time reads clearer
+    await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole("button", { name: "Done" }).click();
+  await expectFits(page, { picture: ".stage canvas", anySize: true });
+
   // Touch screens get the arrow buttons; keyboards get a hint at the keys
   // when there is room for it.
   await expect(page.locator(".pad-button")).toHaveCount(3);

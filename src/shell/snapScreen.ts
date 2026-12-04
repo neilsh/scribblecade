@@ -9,6 +9,7 @@ import { type CheckSession, showCheckScreen } from "./checkScreen";
 import { createEditSession, type EditSession, showEditScreen } from "./editScreen";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
+import { DEFAULT_FEEL, type Feel } from "../platformer/simulation";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
 import { VisionClient } from "./visionClient";
@@ -100,6 +101,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         map: session.read,
         edits: [...session.edits],
         entityEdits: [...session.entityEdits],
+        ...(session.feel ? { feel: session.feel } : {}),
       };
       await (await store).put(level);
     } catch (error) {
@@ -142,6 +144,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     const session = createEditSession({ page, evenPage, map: level.map });
     for (const [index, value] of level.edits) session.edits.set(index, value);
     for (const [index, props] of level.entityEdits) session.entityEdits.set(index, props);
+    if (level.feel) session.feel = validFeel(level.feel);
     sources.set(session, {
       id: level.id,
       photo: shownPhoto,
@@ -451,7 +454,14 @@ export function mountSnapScreen(root: HTMLElement): void {
       showEdit(session, check);
     };
     const look = { evenPage: session.evenPage, read: session.read };
-    playLevel(root, map, back, entityEdits, look).catch((error: unknown) => {
+    const tweak = {
+      feel: session.feel ?? DEFAULT_FEEL,
+      onChange: (feel: Feel) => {
+        session.feel = feel;
+        saveSoon(session, check);
+      },
+    };
+    playLevel(root, map, back, entityEdits, look, tweak).catch((error: unknown) => {
       // Back was tapped before the game failed to start: stay where we are.
       if (shown === view) showOops(root, error, back);
       else console.error(error);
@@ -539,4 +549,13 @@ function fileButton(
     onFile(input);
   });
   return el("label", { className: "big-button" }, [label, input]);
+}
+
+/** A saved tweak, or the tuned feel if it isn't one this version knows. */
+function validFeel(feel: Feel): Feel {
+  return isStep(feel.jump) && isStep(feel.speed) ? feel : DEFAULT_FEEL;
+}
+
+function isStep(value: unknown): value is 0 | 1 | 2 {
+  return value === 0 || value === 1 || value === 2;
 }

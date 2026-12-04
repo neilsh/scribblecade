@@ -8,7 +8,12 @@ import { createFixedStepper } from "../loop/fixed-step";
 import { compilePlatformer } from "../platformer/compile";
 import type { PlatformerLevel } from "../platformer/compile";
 import { goalSpriteId, platformerScene, pushableSpriteId } from "../platformer/scene";
-import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
+import {
+  createPlatformerSimulation,
+  DEFAULT_FEEL,
+  type Feel,
+  type PlatformerEvent,
+} from "../platformer/simulation";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
 import { photoLook } from "../scene/look";
@@ -42,8 +47,10 @@ export async function playLevel(
   onBack?: () => void,
   entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
   photo?: PlayPhoto,
+  tweak?: { readonly feel: Feel; readonly onChange: (feel: Feel) => void },
 ) {
   document.body.classList.add("playing");
+  let feel = tweak?.feel ?? DEFAULT_FEEL;
   const stage = el("div", "stage");
   const leftPad = el("div", "pad left-pad");
   const rightPad = el("div", "pad right-pad");
@@ -72,7 +79,7 @@ export async function playLevel(
   root.append(cornerButtons);
 
   const level = compilePlatformer(map, entityEdits);
-  const simulation = await createPlatformerSimulation(level);
+  const simulation = await createPlatformerSimulation(level, feel);
   if (isStopped()) {
     simulation.free();
     return;
@@ -98,7 +105,7 @@ export async function playLevel(
   const input = combineInputs([
     createKeyboardInput(window),
     // The buttons do nothing while "You win!" covers them.
-    mountTouchControls(leftPad, rightPad, () => win.hidden === true),
+    mountTouchControls(leftPad, rightPad, () => win.hidden === true && tweaks.hidden === true),
   ]);
   const sounds = createSounds(window);
   const showGoalsLeft = (): void => {
@@ -116,7 +123,50 @@ export async function playLevel(
   };
   // Starts the level over at any time, say when a box the way up needs fell
   // off the page (docs/spec.md, open question 5).
-  cornerButtons.append(button("Restart", "corner-button", playAgain));
+  // An arrow, not a word, so Back, Restart and ⚙ clear the goal counter on
+  // narrow phones.
+  const restart = button("↻", "corner-button", playAgain);
+  restart.setAttribute("aria-label", "Restart");
+  cornerButtons.append(restart);
+  // The kid's tweak, in a panel over the game so the corner stays roomy:
+  // each tap steps jump or speed up, wrapping round.
+  const tweaks = el("div", "win tweaks");
+  tweaks.hidden = true;
+  if (tweak) {
+    const steps = ["low", "middle", "high"] as const;
+    const rows = (["jump", "speed"] as const).map((kind) => {
+      const label = kind === "jump" ? "Jump" : "Speed";
+      const tweakButton = button("", "big-button", () => {
+        const step = feel[kind] === 2 ? 0 : feel[kind] === 1 ? 2 : 1;
+        feel =
+          kind === "jump" ? { jump: step, speed: feel.speed } : { jump: feel.jump, speed: step };
+        simulation.setFeel(feel);
+        tweak.onChange(feel);
+        show();
+      });
+      const show = (): void => {
+        tweakButton.textContent = `${label} ${"●".repeat(feel[kind] + 1)}${"○".repeat(2 - feel[kind])}`;
+        tweakButton.setAttribute("aria-label", `${label}: ${steps[feel[kind]]}`);
+      };
+      show();
+      return tweakButton;
+    });
+    const close = (): void => {
+      tweaks.hidden = true;
+      cornerButtons.hidden = false;
+      // Space is jump, and Enter would press a button that kept the focus.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    };
+    tweaks.append(...rows, button("Done", "big-button", close));
+    cornerButtons.append(
+      button("⚙", "corner-button", () => {
+        tweaks.hidden = false;
+        cornerButtons.hidden = true;
+      }),
+    );
+    cornerButtons.lastElementChild?.setAttribute("aria-label", "Jump and speed");
+    root.append(tweaks);
+  }
   win.append(
     el("p", "win-title", "You win!"),
     button("Play again", "big-button", playAgain),
@@ -185,7 +235,8 @@ export async function playLevel(
   let last = performance.now();
   const frame = (now: number): void => {
     try {
-      const steps = stepper.advance((now - last) / 1000);
+      // The game waits while the tweak panel is open.
+      const steps = tweaks.hidden ? stepper.advance((now - last) / 1000) : 0;
       last = now;
       for (let i = 0; i < steps; i++) {
         simulation.step(input.next());
