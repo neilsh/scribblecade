@@ -80,3 +80,30 @@ describe("checkLevel", () => {
     expect(sorted(harmless)).toEqual(sorted(redAtHeroStarts(map)));
   });
 });
+
+/** A 512-cell-wide map with a hero, a goal, and a black dot `size` cells square. */
+function dotted(size: number): LevelMap {
+  const rows = Array.from({ length: 40 }, () => Array.from({ length: 512 }, () => "."));
+  const block = (x: number, y: number, n: number, c: string): void => {
+    for (let dy = 0; dy < n; dy++) {
+      const row = rows[y + dy];
+      if (row) for (let dx = 0; dx < n; dx++) row[x + dx] = c;
+    }
+  };
+  block(0, 0, 10, "g");
+  block(100, 0, 10, "b");
+  block(300, 20, size, "k");
+  return levelMapFromRows(rows.map((row) => row.join("")));
+}
+
+describe("specks", () => {
+  it("finds a 4 by 4 dot as a speck, to erase in one tap", () => {
+    const problems = checkLevel(dotted(4));
+    expect(problems.map((p) => p.kind)).toEqual(["specks"]);
+    expect(problems[0]?.kind === "specks" ? problems[0].cells.length : 0).toBe(16);
+  });
+
+  it("keeps a 5 by 5 dot, which is drawn on purpose", () => {
+    expect(checkLevel(dotted(5))).toEqual([]);
+  });
+});
