@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import jpeg from "jpeg-js";
 import { describe, expect, it } from "vitest";
+import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
+import { fromLevelFile, toLevelFile } from "../level/level-file";
 import { noActions } from "../platformer/actions";
 import { compilePlatformer } from "../platformer/compile";
 import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
@@ -144,4 +146,100 @@ describe("the fire-boat lamp", () => {
       expect(level.hooks.length).toBeGreaterThan(0);
     });
   }
+});
+
+/**
+ * Golden levels: each platformer fixture's read, with the fixes a careful
+ * person would make in the editor, saved in `fixtures/goldens/`. Run with
+ * `UPDATE_GOLDENS=1` to write a missing golden from today's read, then fix
+ * it by eye in the editor (`?dev-save`) and save it over.
+ */
+const MIN_AGREEMENT: Readonly<Record<KeyColor, number>> = {
+  black: 0.9,
+  green: 0.9,
+  blue: 0.9,
+  red: 0.9,
+  purple: 0.9,
+};
+
+/** Cells of `color` in both maps over cells of it in either (1 when neither has any). */
+function agreement(read: LevelMap, golden: LevelMap, color: KeyColor): number {
+  const code = keyColorCode(color);
+  let both = 0;
+  let either = 0;
+  read.cells.forEach((value, index) => {
+    const a = value === code;
+    const b = golden.cells[index] === code;
+    if (a && b) both++;
+    if (a || b) either++;
+  });
+  return either === 0 ? 1 : both / either;
+}
+
+describe("reads against the golden levels", () => {
+  for (const name of Object.keys(FIXTURE_CORNERS)) {
+    it(`reads ${name} close to its golden`, { timeout: 20_000 }, () => {
+      const read = readFixture(name);
+      const url = new URL(`../../fixtures/goldens/${name}.level.json`, import.meta.url);
+      if (!existsSync(url) && process.env["UPDATE_GOLDENS"]) {
+        writeFileSync(
+          url,
+          `${JSON.stringify(toLevelFile({ map: read, edits: new Map() }), null, 2)}\n`,
+        );
+      }
+      const golden = fromLevelFile(JSON.parse(readFileSync(url, "utf8")));
+      const fixed = applyEdits(golden.map, golden.edits);
+      expect([read.width, read.height]).toEqual([fixed.width, fixed.height]);
+      const report = Object.fromEntries(
+        KEY_COLORS.map((color) => [
+          color,
+          {
+            agreement: Number(agreement(read, fixed, color).toFixed(3)),
+            entities: findEntities(read, color).length,
+            golden: findEntities(fixed, color).length,
+          },
+        ]),
+      );
+      for (const color of KEY_COLORS) {
+        expect({ color, agreed: (report[color]?.agreement ?? 0) >= MIN_AGREEMENT[color] }).toEqual({
+          color,
+          agreed: true,
+        });
+        expect({ color, entities: report[color]?.entities }).toEqual({
+          color,
+          entities: report[color]?.golden,
+        });
+      }
+    });
+  }
+});
+
+describe("a golden level played with scripted input", () => {
+  it("wins platformer-triangles-noflash", { timeout: 20_000 }, async () => {
+    const url = new URL(
+      "../../fixtures/goldens/platformer-triangles-noflash.level.json",
+      import.meta.url,
+    );
+    const golden = fromLevelFile(JSON.parse(readFileSync(url, "utf8")));
+    const sim = await createPlatformerSimulation(
+      compilePlatformer(applyEdits(golden.map, golden.edits)),
+    );
+    try {
+      // Found by a beam search over 12-step held inputs: up the triangles
+      // to the raindrop. If the physics changes, search again.
+      const plan = "L L RJ R R - J L J R J L L".split(" ");
+      for (const move of plan) {
+        for (let i = 0; i < 12 && !sim.won; i++) {
+          sim.step({
+            left: move.includes("L"),
+            right: move.includes("R"),
+            jump: move.includes("J"),
+          });
+        }
+      }
+      expect(sim.won).toBe(true);
+    } finally {
+      sim.free();
+    }
+  });
 });

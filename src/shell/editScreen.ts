@@ -12,6 +12,7 @@ import {
 } from "../level/edits";
 import { boundsOf, type Entity, entityAt, findEntities } from "../level/entities";
 import type { EntityProps } from "../level/edits";
+import { toLevelFile } from "../level/level-file";
 import {
   EMPTY_CELL,
   KEY_COLORS,
@@ -560,6 +561,12 @@ export function showEditScreen(
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
     buttons.replaceChildren(button("Fix colors", askFirst), playButton(play));
+    if (devSave)
+      buttons.append(
+        button("Save", () => {
+          saveLevel(read, edits);
+        }),
+      );
   };
   const askFirst = (): void => {
     if (edits.size === 0) {
@@ -669,6 +676,22 @@ export function toolButton(label: string, text: string, onClick: () => void): HT
   b.setAttribute("aria-label", label);
   b.addEventListener("click", onClick);
   return b;
+}
+
+/**
+ * In development with `?dev-save` in the address, a Save button downloads
+ * the level as a level file, for golden tests (fixtures/goldens/).
+ */
+const devSave = import.meta.env.DEV && new URLSearchParams(location.search).has("dev-save");
+
+function saveLevel(map: LevelMap, edits: Edits): void {
+  const text = `${JSON.stringify(toLevelFile({ map, edits }), null, 2)}\n`;
+  const link = el("a", {
+    href: URL.createObjectURL(new Blob([text], { type: "application/json" })),
+    download: "level.level.json",
+  });
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 function playButton(onClick: () => void): HTMLButtonElement {
