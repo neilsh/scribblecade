@@ -409,7 +409,8 @@ export function showEditScreen(
   };
   /** Changes every cell of the picked thing to `value`, as one Undo step. */
   const repaintPicked = (value: number): void => {
-    if (!picked) return;
+    // Not while a resize is under way: it would undo this change.
+    if (!picked || resize) return;
     const step: UndoStep = new Map();
     if (!paintCells(read, edits, picked.cells, value, step, setPixel)) return;
     addUndo(step);
@@ -452,6 +453,7 @@ export function showEditScreen(
           ["Stays put", true],
         ] as const) {
           const choice = toolButton(label, label, () => {
+            if (resize) return;
             setPropsOf(entityEdits, current.cells, { staysPut: stays });
             showPicked();
           });
@@ -462,6 +464,7 @@ export function showEditScreen(
       pickedRow.append(
         undoButton,
         toolButton("Done", "Done", () => {
+          if (resize) return;
           picked = undefined;
           showPicked();
         }),
