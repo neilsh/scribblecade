@@ -298,8 +298,8 @@ test("a picked thing grows with its size handle, and with a pinch", async ({ pag
 
 test("a sticker stamps from the open shelf, and Undo takes it back", async ({ page }) => {
   await openPhoto(page, false);
-  await page.getByRole("button", { name: "Stickers" }).click();
-  const first = page.getByRole("button", { name: "Sticker 1" });
+  await page.getByRole("button", { name: "My objects" }).click();
+  const first = page.getByRole("button", { name: "Object 1" });
   await expect(first).toBeVisible();
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expectFits(page, { picture: ".edit-board" });
