@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Turn kids' paper drawings into playable browser games",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,12 +28,12 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "husky": "^9.1.7",
     "jpeg-js": "^0.4.4",
     "knip": "^6.51.0",
-    "lint-staged": "^16.4.0",
+    "lint-staged": "^17.6.3",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
@@ -46,6 +46,6 @@
     "*.{ts,tsx,js,mjs,cjs}": "oxlint --deny-warnings --report-unused-disable-directives"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=26.0.0"
   }
 }

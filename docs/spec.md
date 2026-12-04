@@ -25,7 +25,7 @@ play it.
   black, green, blue, red, purple. The color key is customizable.
 - **First game mode:** platformer. Later: maze, slingshot (physics
   launcher), pinball.
-- **License:** MIT, public repo.
+- **License:** MIT OR Apache-2.0 (dual), public repo.
 
 ## Color rules
 
@@ -380,7 +380,12 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - Each merged green figure is one simple capsule hero.
   Heroes use Rapier's kinematic character controller
   ([ADR 0007](adr/0007-kinematic-hero-controller.md)) with a capsule
-  collider sized to the clamped box and drawn as that box. A box collider
+  collider sized to the clamped box. It looks like its drawn green cells,
+  kept in place around that box. Only the box touches things: a drawing
+  bigger than the box (the fixture stick figures are about twice as tall)
+  can overlap ledges, pass into red ink without harm, touch a goal without
+  collecting it, or stick out past the page's edge; a drawing smaller than
+  the minimum box leaves a gap where red can still hit it. A box collider
   got stuck on the small steps between cell rectangles. The rounded bottom
   lets a hero sink a little at ledge edges. On drawn slopes a hero walks
   slower: at 45° it covers about half the sideways distance.

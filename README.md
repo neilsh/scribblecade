@@ -16,6 +16,11 @@ The first game mode is a platformer. In it, each marker color has a job:
 
 It works on plain white paper and on printed sheets with a black frame, and
 uses the same five marker colors as Pixicade-style activity sheets.
+Scribblecade is not affiliated with Pixicade.
+
+| Fix any wrong colors                                          | Then play                                         |
+| ------------------------------------------------------------- | ------------------------------------------------- |
+| ![The edit screen with a kid's drawing](docs/images/edit.png) | ![Playing the same drawing](docs/images/play.png) |
 
 ## Play it
 
@@ -25,12 +30,17 @@ once CI passes.
 
 ## Status
 
-Early setup. See [docs/spec.md](docs/spec.md) for the plan and the GitHub
-issues for what is being built next.
+Early and changing fast. The platformer plays from a photo; the other game
+modes are planned. See [docs/spec.md](docs/spec.md) for the plan and the
+GitHub issues for what is being built next.
+
+To report a bug or suggest an idea, open an issue. See
+[CONTRIBUTING.md](CONTRIBUTING.md) before sending a pull request, and
+[SECURITY.md](SECURITY.md) to report a security problem.
 
 ## Development
 
-Requires Node 22.12 or newer.
+Requires Node 26 or newer.
 
 ```sh
 npm install
@@ -42,4 +52,24 @@ scripts/check-site.sh <url>  # check a build served under a subpath loads its as
 
 ## License
 
-[MIT](LICENSE)
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
+  <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or
+  <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+Third-party content keeps its own license. The agent skills vendored in
+`.claude/skills/` are Matt Pocock's, under the MIT license in
+[`.claude/skills/MATTPOCOCK-SKILLS-LICENSE`](.claude/skills/MATTPOCOCK-SKILLS-LICENSE).
+The build writes the licenses of bundled dependencies to
+`third-party-licenses.md`, next to `index.html` on the live site.
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.

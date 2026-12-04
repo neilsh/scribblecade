@@ -608,8 +608,8 @@ function createHero(world: World, box: Box): HeroPiece {
   );
   // A capsule, not a box: Rapier's character controller (0.21) gets stuck
   // on the small steps between cell rectangles with a box, but climbs them
-  // with a capsule. The hero still looks like a rectangle. A hero wider than
-  // it is tall gets a capsule lying on its side, so it is as wide as it looks.
+  // with a capsule. A hero box wider than it is tall gets a capsule lying
+  // on its side, so it is as wide as its box.
   const radius = Math.min(box.width, box.height) / 2;
   const lying = box.width > box.height;
   const halfSegment = Math.max(box.width, box.height) / 2 - radius;

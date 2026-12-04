@@ -271,7 +271,7 @@ describe("platformer simulation", () => {
     expect(fresh.sim.heroPosition(0).x + HERO_HALF_WIDTH).toBeLessThanOrEqual(2.001);
   });
 
-  it("keeps a wide hero as wide as it looks", async () => {
+  it("keeps a wide hero as wide as its box", async () => {
     // Drawn 4 cells wide and 1 tall: a 0.96 x 0.5 box.
     const wide = ["", "", "..gggg", "k".repeat(32)].map(pad);
     const { sim } = await play(wide, [[120, LEFT]]);

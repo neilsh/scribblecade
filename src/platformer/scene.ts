@@ -1,12 +1,12 @@
 import type { SceneSetup, SceneSprite } from "../scene/scene";
 import type { KeyColor } from "../level/level-map";
-import type { InkShape, PlatformerLevel } from "./compile";
+import type { Box, PlatformerLevel } from "./compile";
 
 /**
  * What the platformer looks like: terrain and red ink drawn once; then the
  * moving things, whose ids match the simulation's transforms: one sprite per
- * hero piece (its index), then one per pushable (see `pushableSpriteId`);
- * then one sprite per goal (see `goalSpriteId`).
+ * hero piece (its index), drawn as the kid drew it, then one per pushable
+ * (see `pushableSpriteId`), then one per goal (see `goalSpriteId`).
  */
 export function platformerScene(level: PlatformerLevel): SceneSetup {
   return {
@@ -18,18 +18,25 @@ export function platformerScene(level: PlatformerLevel): SceneSetup {
       ...level.harmlessRed.map((box) => ({ ...box, color: "red" as const })),
     ],
     sprites: [
-      ...level.heroStarts.map((box, id) => ({
-        id,
-        x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-        rects: [{ x: -box.width / 2, y: -box.height / 2, width: box.width, height: box.height }],
-        color: "green" as const,
-      })),
+      // Placed by its collision box's center, as the simulation reports it;
+      // the drawing keeps its place around that box.
+      ...level.heroStarts.map((box, id) => {
+        const look = level.heroLooks[id];
+        if (!look) throw new Error(`Hero piece ${String(id)} has no drawing.`);
+        return inkSprite(id, look.boxes, "green", center(box));
+      }),
       ...level.pushables.map((pushable, index) =>
         // Placed by its center, as the simulation reports it.
-        inkSprite(pushableSpriteId(level, index), pushable, "purple", 0.5),
+        inkSprite(
+          pushableSpriteId(level, index),
+          pushable.boxes,
+          "purple",
+          center(pushable.bounds),
+        ),
       ),
-      ...level.goals.map((goal, index) => inkSprite(goalSpriteId(level, index), goal, "blue", 0)),
+      ...level.goals.map((goal, index) =>
+        inkSprite(goalSpriteId(level, index), goal.boxes, "blue", goal.bounds),
+      ),
     ],
   };
 }
@@ -44,19 +51,27 @@ export function goalSpriteId(level: PlatformerLevel, goal: number): number {
   return level.heroStarts.length + level.pushables.length + goal;
 }
 
-/**
- * A sprite for an entity's ink, placed at the point `anchor` of the way
- * across and down its bounds: 0 is the top-left corner, 0.5 the center.
- */
-function inkSprite(id: number, shape: InkShape, color: KeyColor, anchor: number): SceneSprite {
-  const { bounds } = shape;
-  const x = bounds.x + bounds.width * anchor;
-  const y = bounds.y + bounds.height * anchor;
+/** A sprite made of ink boxes, placed at `at`. */
+function inkSprite(
+  id: number,
+  boxes: readonly Box[],
+  color: KeyColor,
+  at: { readonly x: number; readonly y: number },
+): SceneSprite {
   return {
     id,
-    x,
-    y,
-    rects: shape.boxes.map((box) => ({ ...box, x: box.x - x, y: box.y - y })),
+    x: at.x,
+    y: at.y,
+    rects: boxes.map((box) => ({
+      x: box.x - at.x,
+      y: box.y - at.y,
+      width: box.width,
+      height: box.height,
+    })),
     color,
   };
+}
+
+function center(box: Box): { x: number; y: number } {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }

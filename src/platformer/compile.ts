@@ -29,6 +29,8 @@ export interface PlatformerLevel {
   readonly terrain: readonly Box[];
   /** Where each hero piece's collision box starts, one per green entity. */
   readonly heroStarts: readonly Box[];
+  /** What each hero piece looks like: its drawn green cells, in the same order. */
+  readonly heroLooks: readonly InkShape[];
   /** One goal per blue entity. */
   readonly goals: readonly InkShape[];
   /** One pushable per purple entity. */
@@ -49,13 +51,14 @@ export interface PlatformerLevel {
  */
 const START_CLEARANCE = 2;
 
-/** One entity's shape: a goal to collect, or a pushable. */
+/** One entity's shape: a hero piece's drawing, a goal to collect, or a pushable. */
 export interface InkShape {
   /** The smallest box holding all of it. */
   readonly bounds: Box;
   /**
    * Its cells, merged into rectangles. Touching any of a goal's collects
-   * it; a pushable is solid wherever they are.
+   * it; a pushable is solid wherever they are; a hero piece's are only
+   * drawn, since its collision box is clamped (see `heroBox`).
    */
   readonly boxes: readonly Box[];
 }
@@ -77,18 +80,21 @@ export function compilePlatformer(map: LevelMap): PlatformerLevel {
     width: rect.width * cellSize,
     height: rect.height * cellSize,
   });
-  const heroStarts = findHeroStarts(map);
-  const { deadly, harmless } = splitRed(map, heroStarts);
   const shapes = (color: KeyColor): InkShape[] =>
     findEntities(map, color).map((entity) => ({
       bounds: toBox(entity.bounds),
       boxes: mergeCellRects(onlyCells(map, entity.cells), color).map(toBox),
     }));
+  const heroLooks = shapes("green");
+  // Built from the looks, so each hero piece's box and drawing stay paired.
+  const heroStarts = heroLooks.map((look) => heroBox(look.bounds));
+  const { deadly, harmless } = splitRed(map, heroStarts);
   return {
     pageWidth: map.width * cellSize,
     pageHeight: map.height * cellSize,
     terrain: mergeCellRects(map, "black").map(toBox),
     heroStarts,
+    heroLooks,
     goals: shapes("blue"),
     pushables: shapes("purple"),
     hazards: mergeCellRects(onlyCells(map, deadly), "red").map(toBox),

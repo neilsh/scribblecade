@@ -8,6 +8,9 @@ playwright-report/
 .env*
 !.env.example
 
+# Personal Claude Code settings.
+.claude/settings.local.json
+
 # Full-resolution original photos stay on your machine, never in git.
 # See docs/spec.md, "Fixtures".
 fixtures/originals/
