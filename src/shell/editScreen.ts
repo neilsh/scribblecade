@@ -217,9 +217,10 @@ export function showEditScreen(
             : picked
               ? PICKED_HINT
               : PICK_HINT;
-    // The top problem with a one-tap fix gets marked, and its fix offered.
-    const top = problems[0];
-    fixable = top?.kind === "red-at-start" || top?.kind === "specks" ? top : undefined;
+    // The first problem with a one-tap fix gets marked, and its fix offered.
+    fixable = problems.find(
+      (problem) => problem.kind === "red-at-start" || problem.kind === "specks",
+    );
     redCells = fixable?.cells ?? [];
     fixButton.textContent = fixable?.kind === "specks" ? "Clean up" : "Erase red";
     fixButton.hidden = !fixable;

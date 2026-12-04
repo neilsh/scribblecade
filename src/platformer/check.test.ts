@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type LevelMap, levelMapFromRows } from "../level/level-map";
+import { EMPTY_CELL, keyColorCode, type LevelMap, levelMapFromRows } from "../level/level-map";
 import { checkLevel } from "./check";
 import { compilePlatformer, redAtHeroStarts } from "./compile";
 
@@ -93,6 +93,7 @@ function dotted(size: number): LevelMap {
   block(0, 0, 10, "g");
   block(100, 0, 10, "b");
   block(300, 20, size, "k");
+  block(400, 0, 10, "k");
   return levelMapFromRows(rows.map((row) => row.join("")));
 }
 
@@ -101,6 +102,19 @@ describe("specks", () => {
     const problems = checkLevel(dotted(4));
     expect(problems.map((p) => p.kind)).toEqual(["specks"]);
     expect(problems[0]?.kind === "specks" ? problems[0].cells.length : 0).toBe(16);
+  });
+
+  it("keeps the only goal, however small", () => {
+    const map = dotted(5);
+    const cells = map.cells.slice();
+    for (let i = 0; i < cells.length; i++)
+      if (cells[i] === keyColorCode("blue")) cells[i] = EMPTY_CELL;
+    cells[700] = keyColorCode("blue");
+    expect(checkLevel({ ...map, cells }).map((p) => p.kind)).toEqual([]);
+  });
+
+  it("finds no specks on a small hand-made map", () => {
+    expect(checkLevel(levelMapFromRows(["g..b..k..k", "kkkkkkkkkk"]))).toEqual([]);
   });
 
   it("keeps a 5 by 5 dot, which is drawn on purpose", () => {

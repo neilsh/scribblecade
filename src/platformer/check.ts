@@ -14,7 +14,9 @@ import { redAtHeroStarts } from "./compile";
  * - `no-goal`: no blue, so the level can't be won. It still plays.
  * - `specks`: tiny dots of ink, likely smudges the camera read; `cells`
  *   are their cells. A green speck would be a hero piece, a blue one a goal
- *   too small to see. The editor offers to erase them in one tap.
+ *   too small to see. The only thing of a color is never a speck, so the
+ *   fix can't erase the level's one hero or goal. The editor offers to
+ *   erase them in one tap.
  *
  * `red-at-start` and `specks` have a one-tap fix: erase `cells`.
  */
@@ -38,11 +40,12 @@ const SPECK_LONG_EDGE = 512;
 export function findSpecks(map: LevelMap): number[] {
   const scale = Math.max(map.width, map.height) / SPECK_LONG_EDGE;
   const limit = SPECK_CELLS * scale * scale;
-  return KEY_COLORS.flatMap((color) =>
-    findEntities(map, color)
-      .filter((entity) => entity.cells.length < limit)
-      .flatMap((entity) => entity.cells),
-  );
+  return KEY_COLORS.flatMap((color) => {
+    const entities = findEntities(map, color);
+    // The only thing of its color is kept: it may be the level's one goal.
+    if (entities.length < 2) return [];
+    return entities.filter((entity) => entity.cells.length < limit).flatMap((e) => e.cells);
+  });
 }
 
 /** Every problem `map` has, in the order above. */

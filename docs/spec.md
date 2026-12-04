@@ -646,8 +646,8 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   problems, red at a hero's start (maze flash) and specks, tiny dots of
   any color left after clean-up (maze and slingshot photos; none in the
   platformer ones). A speck is a thing under 24 cells on a 512-cell map
-  (scaled by area for smaller maps). The edit step marks the top problem
-  that has a fix and shows Erase red or Clean up, which erases the marked
+  (scaled by area for smaller maps); the only thing of its color is never one. The edit step marks the first problem
+  that has a fix, even under a hint about another one, and shows Erase red or Clean up, which erases the marked
   cells as one Undo step. Nothing is fixed without the tap, and saved
   levels are not rechecked by themselves. No fixture had an unreachable
   goal or a gap in a wall, so those fixes wait for a drawing that needs them.
