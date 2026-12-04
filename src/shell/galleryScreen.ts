@@ -5,13 +5,14 @@ import { fillInk } from "./editScreen";
 
 /**
  * The gallery: every saved level as a big picture, last saved first. Tapping
- * one opens it.
+ * one opens it. Returns a way to tell the kid how opening went.
  */
 export function showGalleryScreen(
   root: HTMLElement,
   levels: readonly SavedLevel[],
   actions: { readonly onOpen: (level: SavedLevel) => void; readonly onBack: () => void },
-): void {
+): { readonly say: (text: string) => void } {
+  const hint = el("p", { className: "hint" }, "Pick a level to play!");
   const grid = el("div", { className: "gallery" });
   levels.forEach((level, n) => {
     const card = el("button", { type: "button", className: "level-card" });
@@ -24,11 +25,16 @@ export function showGalleryScreen(
   });
   root.replaceChildren(
     el("div", { className: "snap gallery-screen" }, [
-      el("p", { className: "hint" }, "Pick a level to play!"),
+      hint,
       grid,
       el("div", { className: "buttons" }, [button("Back", actions.onBack)]),
     ]),
   );
+  return {
+    say: (text) => {
+      hint.textContent = text;
+    },
+  };
 }
 
 /** A level's evened page with its fixed ink on top, one pixel per cell. */

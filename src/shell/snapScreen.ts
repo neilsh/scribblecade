@@ -156,17 +156,21 @@ export function mountSnapScreen(root: HTMLElement): void {
 
   /** The saved levels; tapping one plays it. */
   async function showGallery(): Promise<void> {
-    const shown = ++view;
+    const before = view;
     const levels = await (await store).list();
-    if (shown !== view) return;
+    // The kid moved on while the levels loaded.
+    if (before !== view) return;
+    view++;
     let opening = false;
-    showGalleryScreen(root, levels, {
+    const gallery = showGalleryScreen(root, levels, {
       onOpen: (level) => {
         if (opening) return;
         opening = true;
+        gallery.say("Opening…");
         reopen(level, true).catch((error: unknown) => {
           console.error(error);
           opening = false;
+          gallery.say("Can't open that one. Try another!");
         });
       },
       onBack: showPick,
@@ -211,13 +215,18 @@ export function mountSnapScreen(root: HTMLElement): void {
       ]),
     );
     // Saved levels, once there are any.
+    let opening = false;
     const offerLevels = async (): Promise<void> => {
       const levels = await (await store).list();
       if (levels.length === 0 || shown !== view) return;
       startButtons.append(
         button("My levels", () => {
+          if (opening) return;
+          opening = true;
+          message.textContent = "Opening…";
           showGallery().catch((error: unknown) => {
             console.error(error);
+            opening = false;
             if (shown === view) message.textContent = "Can't open your levels. Snap a new photo!";
           });
         }),
