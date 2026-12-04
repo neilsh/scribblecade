@@ -323,6 +323,9 @@ Side-on with gravity. These are the first rules; tune them on the
 | A thrown shot stops or leaves | Its turn ends once it is gone, has nearly stopped for half a second, or after 8 seconds; the next shot comes. |
 | Out of shots, targets left    | "Try again": the level starts over.                                                                           |
 
+A drawing with no green is over at once ("Try again"); one with no blue is
+free play, never lost.
+
 Aiming: the kid drags back from the waiting shot, like pulling a sling, and
 lets go; it flies the other way, faster the farther it was pulled, up to a
 pull of a fifth of the page's long edge. A full pull throws about one and a

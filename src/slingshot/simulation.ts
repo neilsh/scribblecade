@@ -162,7 +162,8 @@ export async function createSlingshotSimulation(
     flying = false;
     turnTicks = 0;
     slowTicks = 0;
-    lastWait = -1;
+    // With nothing to throw, it is over at once.
+    lastWait = level.shots.length === 0 ? 0 : -1;
     targetsLeft = level.targets.length;
     won = false;
     lost = false;
@@ -327,7 +328,8 @@ export async function createSlingshotSimulation(
         if (!shot.inPlay || slowTicks >= SETTLE_TICKS || turnTicks >= TURN_TICKS) endTurn();
       } else if (lastWait >= 0) {
         lastWait -= 1;
-        if (lastWait < 0) {
+        // With no targets drawn, it is only for fun: nothing to lose.
+        if (lastWait < 0 && targetsLeft > 0) {
           lost = true;
           events.push({ type: "outOfShots" });
         }

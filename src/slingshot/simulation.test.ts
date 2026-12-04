@@ -169,7 +169,23 @@ describe("the slingshot", () => {
     // Thrown up and back over the left edge.
     const events = run(sim, 3, { x: MAX_PULL * 0.5, y: MAX_PULL * 0.8 });
     expect(sim.inPlay(0)).toBe(false);
-    expect(events.at(-1)?.type).toBe("outOfShots");
+    expect(events.map((event) => event.type)).toEqual(["thrown"]);
+    expect(sim.shotsLeft).toBe(0);
     sim.free();
+  });
+
+  it("is over at once with nothing to throw, and never lost with nothing to hit", async () => {
+    const noShots = await createSlingshotSimulation(
+      compileSlingshot(levelMapFromRows(page({ 12: "............bb.................." }))),
+    );
+    expect(run(noShots, 0.1).map((event) => event.type)).toEqual(["outOfShots"]);
+    expect(noShots.lost).toBe(true);
+    noShots.free();
+    const noTargets = await createSlingshotSimulation(
+      compileSlingshot(levelMapFromRows(page({ 12: "..gg............................" }))),
+    );
+    expect(run(noTargets, 4, STRAIGHT).map((event) => event.type)).toEqual(["thrown"]);
+    expect(noTargets.lost).toBe(false);
+    noTargets.free();
   });
 });
