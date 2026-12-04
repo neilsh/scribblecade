@@ -527,7 +527,6 @@ test("a World starts a new level with only its black, saved with no photo", asyn
   await expect(page.locator(".edit-board")).toBeVisible();
   // Only black: no colors to fix, and no hero until the kid draws one.
   await expect(page.getByRole("button", { name: "Fix colors" })).toHaveCount(0);
-  await expectFits(page, { picture: ".edit-board" });
   const board = await page.locator(".edit-board").boundingBox();
   if (!board) throw new Error("The board has no box");
   await page.getByRole("button", { name: "Green" }).click();
@@ -537,6 +536,8 @@ test("a World starts a new level with only its black, saved with no photo", asyn
     steps: 4,
   });
   await page.mouse.up();
+  // Checked with a hero drawn, as the other edit steps are: the hint is then short.
+  await expectFits(page, { picture: ".edit-board" });
   await page.getByRole("button", { name: "Play!" }).click();
   await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
   await waitForSavedLevels(page, 2);
