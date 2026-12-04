@@ -56,8 +56,10 @@ describe("the level store", () => {
         { version: 99, id: "x" },
         { ...level("no-photo", 2), photo: "x" },
         { ...level("no-edits", 3), edits: undefined },
+        { ...level("photo-no-corners", 4), corners: undefined },
+        { ...level("from-world", 5), photo: undefined, corners: undefined },
         level("ok", 1),
       ]).map((l) => l.id),
-    ).toEqual(["ok"]);
+    ).toEqual(["from-world", "ok"]);
   });
 });

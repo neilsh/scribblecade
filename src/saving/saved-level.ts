@@ -1,5 +1,6 @@
 import type { GameMode } from "../level/game-mode";
 import type { EntityProps } from "../level/edits";
+import type { Background } from "../level/backgrounds";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import type { Rules } from "../platformer/rules";
 import type { Feel } from "../platformer/simulation";
@@ -28,12 +29,18 @@ export interface SavedLevel {
   readonly id: string;
   /** When it was last saved, in milliseconds since 1970. */
   readonly savedAt: number;
-  /** The photo, downscaled. */
-  readonly photo: Blob;
-  /** The page flattened from the photo, and with its light evened out. */
+  /** The photo, downscaled; missing for a level started from a background. */
+  readonly photo?: Blob;
+  /**
+   * The page flattened from the photo, and with its light evened out; plain
+   * white paper for a level started from a background.
+   */
   readonly page: Blob;
   readonly evenPage: Blob;
-  readonly corners: Corners;
+  /** The page's corners on the photo; missing with the photo. */
+  readonly corners?: Corners;
+  /** The id of the background it was started from, if any. Its map keeps its own copy of the black. */
+  readonly background?: string;
   readonly teachTaps: readonly SavedTeachTap[];
   readonly colorKey: ColorKey;
   /** The read level map, before the kid's fixes. */
@@ -61,6 +68,9 @@ export interface LevelStore {
   /** The kid's stickers, hidden ones too (see `ShelfSticker`). */
   getShelf(): Promise<ShelfSticker[]>;
   putShelf(shelf: readonly ShelfSticker[]): Promise<void>;
+  /** The kid's backgrounds (Worlds), hidden ones too. */
+  getBackgrounds(): Promise<Background[]>;
+  putBackgrounds(backgrounds: readonly Background[]): Promise<void>;
 }
 
 /** Whether a stored record is a level this version can open. */
@@ -71,10 +81,13 @@ function isSavedLevel(record: unknown): record is SavedLevel {
     fields.version === SAVED_LEVEL_VERSION &&
     typeof fields.id === "string" &&
     typeof fields.savedAt === "number" &&
-    [fields.photo, fields.page, fields.evenPage].every((file) => file instanceof Blob) &&
+    [fields.page, fields.evenPage].every((file) => file instanceof Blob) &&
+    (fields.photo === undefined
+      ? fields.corners === undefined
+      : fields.photo instanceof Blob && Array.isArray(fields.corners)) &&
     typeof fields.map === "object" &&
     fields.map !== null &&
-    [fields.corners, fields.teachTaps, fields.edits, fields.entityEdits].every(Array.isArray)
+    [fields.teachTaps, fields.edits, fields.entityEdits].every(Array.isArray)
   );
 }
 
@@ -88,6 +101,7 @@ export function newestFirst(records: readonly unknown[]): SavedLevel[] {
 export function memoryLevelStore(): LevelStore {
   const levels = new Map<string, SavedLevel>();
   let shelf: ShelfSticker[] = [];
+  let backgrounds: Background[] = [];
   return {
     put: (level) => {
       levels.set(level.id, structuredClone(level));
@@ -106,6 +120,11 @@ export function memoryLevelStore(): LevelStore {
     getShelf: () => Promise.resolve(structuredClone(shelf)),
     putShelf: (next) => {
       shelf = structuredClone([...next]);
+      return Promise.resolve();
+    },
+    getBackgrounds: () => Promise.resolve(structuredClone(backgrounds)),
+    putBackgrounds: (next) => {
+      backgrounds = structuredClone([...next]);
       return Promise.resolve();
     },
   };
