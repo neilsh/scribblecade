@@ -39,10 +39,10 @@ self.addEventListener("message", (event: MessageEvent<VisionRequest>) => {
       self.postMessage(response);
       return;
     }
-    const { page, map } = readPage(request.photo, request.corners);
-    const response: VisionResponse = { id, ok: true, kind: "read", page, map };
-    // The page is big, so move it instead of copying; the map is small.
-    self.postMessage(response, [page.data.buffer]);
+    const { page, evenPage, map } = readPage(request.photo, request.corners);
+    const response: VisionResponse = { id, ok: true, kind: "read", page, evenPage, map };
+    // The pages are big, so move them instead of copying; the map is small.
+    self.postMessage(response, [page.data.buffer, evenPage.data.buffer]);
   } catch (error) {
     const response: VisionResponse = { id, ok: false, error: String(error) };
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin

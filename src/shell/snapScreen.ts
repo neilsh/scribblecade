@@ -2,6 +2,7 @@ import type { EntityProps } from "../level/edits";
 import type { LevelMap } from "../level/level-map";
 import { cornersArea, type Corners, orderCorners } from "../vision/flatten";
 import type { Point, RgbaImage } from "../vision/image";
+import type { ReadPage } from "../vision/read-level";
 import { button, el } from "./dom";
 import { createEditSession, type EditSession, showEditScreen } from "./editScreen";
 import { loadPhoto } from "./loadPhoto";
@@ -171,7 +172,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     frame.addEventListener("pointercancel", letGo);
 
     async function read(ordered: Corners): Promise<void> {
-      let result: { page: RgbaImage; map: LevelMap };
+      let result: ReadPage;
       try {
         result = await vision.readPage(current, ordered);
       } catch (error) {
@@ -181,7 +182,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       }
       if (shown !== view) return;
       lastCorners = ordered;
-      showEdit(createEditSession(result.page, result.map));
+      showEdit(createEditSession(result));
     }
 
     async function find(): Promise<void> {
@@ -244,7 +245,8 @@ export function mountSnapScreen(root: HTMLElement): void {
     const back = (): void => {
       showEdit(session);
     };
-    playLevel(root, map, back, entityEdits).catch((error: unknown) => {
+    const look = { evenPage: session.evenPage, read: session.read };
+    playLevel(root, map, back, entityEdits, look).catch((error: unknown) => {
       // Back was tapped before the game failed to start: stay where we are.
       if (shown === view) showOops(root, error, back);
       else console.error(error);

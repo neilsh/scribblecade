@@ -22,6 +22,7 @@ import {
 import { checkLevel, type LevelProblem } from "../platformer/check";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
+import type { ReadPage } from "../vision/read-level";
 import { button, el } from "./dom";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./editScreen.css";
@@ -87,6 +88,8 @@ const COLOR_NAMES: Readonly<Record<KeyColor, string>> = {
 /** A page being fixed: what was read, and the kid's edits to it. */
 export interface EditSession {
   readonly page: RgbaImage;
+  /** The page with its light evened out, for how the ink looks in the game. */
+  readonly evenPage: RgbaImage;
   readonly read: LevelMap;
   readonly edits: Edits;
   /** Properties the kid set per entity, such as a box that stays put. */
@@ -97,8 +100,9 @@ export interface EditSession {
   brush?: { tool: Tool; size: BrushSize };
 }
 
-export function createEditSession(page: RgbaImage, read: LevelMap): EditSession {
-  return { page, read, edits: new Map(), entityEdits: new Map(), undo: [] };
+/** Starts fixing a page just read, with no edits yet. */
+export function createEditSession({ page, evenPage, map }: ReadPage): EditSession {
+  return { page, evenPage, read: map, edits: new Map(), entityEdits: new Map(), undo: [] };
 }
 
 type Tool = KeyColor | "eraser" | "pick";

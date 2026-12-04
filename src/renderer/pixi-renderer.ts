@@ -1,4 +1,5 @@
-import { Application, Container, Graphics } from "pixi.js";
+import { Application, BufferImageSource, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { cutLook, type LookPiece } from "../scene/look";
 import { INK_COLORS as INK } from "../scene/palette";
 import type { Renderer, SceneSetup } from "../scene/scene";
 import { TRANSFORM_STRIDE } from "../scene/scene";
@@ -37,17 +38,37 @@ export async function createPixiRenderer(host: HTMLElement, scene: SceneSetup): 
   const page = new Container();
   app.stage.addChild(page);
 
-  const still = new Graphics().rect(0, 0, scene.width, scene.height).fill(PAPER);
-  for (const rect of scene.rects) {
-    still.rect(rect.x, rect.y, rect.width, rect.height).fill(INK[rect.color]);
+  page.addChild(new Graphics().rect(0, 0, scene.width, scene.height).fill(PAPER));
+  const { look } = scene;
+  if (look) {
+    const still = cutLook(look, scene.width, scene.height, scene.rects, { x: 0, y: 0 });
+    if (still) page.addChild(pieceSprite(still));
+  } else {
+    const still = new Graphics();
+    for (const rect of scene.rects) {
+      still.rect(rect.x, rect.y, rect.width, rect.height).fill(INK[rect.color]);
+    }
+    page.addChild(still);
   }
-  page.addChild(still);
 
-  const sprites: Graphics[] = [];
+  const sprites: Container[] = [];
   for (const sprite of scene.sprites) {
-    const shape = new Graphics();
-    for (const rect of sprite.rects) shape.rect(rect.x, rect.y, rect.width, rect.height);
-    shape.fill(INK[sprite.color]).position.set(sprite.x, sprite.y);
+    const shape = new Container();
+    if (look) {
+      // Cut from where it was drawn, which is where it starts.
+      const drawn = sprite.rects.map((rect) => ({
+        ...rect,
+        x: rect.x + sprite.x,
+        y: rect.y + sprite.y,
+      }));
+      const piece = cutLook(look, scene.width, scene.height, drawn, sprite);
+      if (piece) shape.addChild(pieceSprite(piece));
+    } else {
+      const flat = new Graphics();
+      for (const rect of sprite.rects) flat.rect(rect.x, rect.y, rect.width, rect.height);
+      shape.addChild(flat.fill(INK[sprite.color]));
+    }
+    shape.position.set(sprite.x, sprite.y);
     sprites[sprite.id] = shape;
     page.addChild(shape);
   }
@@ -108,7 +129,31 @@ export async function createPixiRenderer(host: HTMLElement, scene: SceneSetup): 
     },
     destroy() {
       resized.disconnect();
-      app.destroy(true, { children: true });
+      app.destroy(true, { children: true, texture: true, textureSource: true });
     },
   };
+}
+
+/** A piece of the drawing's look, as a sprite placed in world units. */
+function pieceSprite(piece: LookPiece): Sprite {
+  // Blending needs premultiplied pixels. Done here, not on upload, since
+  // WebGPU uploads buffers as they are. The piece's pixels are its own.
+  const { data } = piece.image;
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = (data[i + 3] ?? 0) / 255;
+    data[i] = (data[i] ?? 0) * alpha;
+    data[i + 1] = (data[i + 1] ?? 0) * alpha;
+    data[i + 2] = (data[i + 2] ?? 0) * alpha;
+  }
+  const source = new BufferImageSource({
+    resource: data,
+    width: piece.image.width,
+    height: piece.image.height,
+    format: "rgba8unorm",
+    alphaMode: "premultiplied-alpha",
+  });
+  const sprite = new Sprite(new Texture({ source }));
+  sprite.position.set(piece.x, piece.y);
+  sprite.setSize(piece.width, piece.height);
+  return sprite;
 }

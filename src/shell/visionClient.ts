@@ -67,7 +67,7 @@ export class VisionClient {
       ...readPage(photo, corners),
     }));
     if (answer.kind !== "read") throw new Error("The worker answered the wrong question.");
-    return { page: answer.page, map: answer.map };
+    return { page: answer.page, evenPage: answer.evenPage, map: answer.map };
   }
 
   /** Gives `task` to the worker, or does it here with `here` if the worker is gone. */
