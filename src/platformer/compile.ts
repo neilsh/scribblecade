@@ -1,8 +1,8 @@
 import { mergeCellRects } from "../level/cell-rects";
 import type { CellRect } from "../level/cell-rects";
 import { type EntityProps, propsOf } from "../level/edits";
-import { findEntities } from "../level/entities";
-import type { KeyColor, LevelMap } from "../level/level-map";
+import { type Entity, findEntities } from "../level/entities";
+import { EMPTY_CELL, type KeyColor, keyColorCode, type LevelMap } from "../level/level-map";
 import {
   HERO_MAX_HEIGHT,
   HERO_MAX_WIDTH,
@@ -26,8 +26,13 @@ export interface Box {
 export interface PlatformerLevel {
   readonly pageWidth: number;
   readonly pageHeight: number;
-  /** Black cells, merged into rectangles. */
+  /** Black cells, merged into rectangles, but for hooks. */
   readonly terrain: readonly Box[];
+  /**
+   * Black that a purple thing hangs on (see `Pushable.pivot`), merged into
+   * rectangles: terrain for heroes, but purple things pass through it.
+   */
+  readonly hooks: readonly Box[];
   /** Where each hero piece's collision box starts, one per green entity. */
   readonly heroStarts: readonly Box[];
   /** What each hero piece looks like: its drawn green cells, in the same order. */
@@ -71,6 +76,11 @@ export interface Pushable extends InkShape {
    * at the start (set per object in the editor).
    */
   readonly staysPut: boolean;
+  /**
+   * Where it hangs from black ink it wraps around, such as a ring on a hook:
+   * it swings around this point. Undefined when it hangs on nothing.
+   */
+  readonly pivot: { readonly x: number; readonly y: number } | undefined;
 }
 
 /**
@@ -105,21 +115,84 @@ export function compilePlatformer(
   // Built from the looks, so each hero piece's box and drawing stay paired.
   const heroStarts = heroLooks.map((look) => heroBox(look.bounds));
   const { deadly, harmless } = splitRed(map, heroStarts);
+  const purple = findEntities(map, "purple");
+  const hooks = purple.map((entity) => findHook(map, entity));
+  const hookCells = hooks.flatMap((hook) => hook?.cells ?? []);
+  const hookSet = new Set(hookCells);
+  const blackCells: number[] = [];
+  map.cells.forEach((value, index) => {
+    if (value === keyColorCode("black") && !hookSet.has(index)) blackCells.push(index);
+  });
   return {
     pageWidth: map.width * cellSize,
     pageHeight: map.height * cellSize,
-    terrain: mergeCellRects(map, "black").map(toBox),
+    terrain: mergeCellRects(onlyCells(map, blackCells), "black").map(toBox),
+    hooks: mergeCellRects(onlyCells(map, hookCells), "black").map(toBox),
     heroStarts,
     heroLooks,
     goals: shapes("blue"),
-    pushables: findEntities(map, "purple").map((entity) => ({
-      bounds: toBox(entity.bounds),
-      boxes: mergeCellRects(onlyCells(map, entity.cells), "purple").map(toBox),
-      staysPut: propsOf(entityEdits, entity.cells).staysPut === true,
-    })),
+    pushables: purple.map((entity, index) => {
+      const hook = hooks[index];
+      return {
+        bounds: toBox(entity.bounds),
+        boxes: mergeCellRects(onlyCells(map, entity.cells), "purple").map(toBox),
+        staysPut: propsOf(entityEdits, entity.cells).staysPut === true,
+        pivot: hook && { x: hook.center.x * cellSize, y: hook.center.y * cellSize },
+      };
+    }),
     hazards: mergeCellRects(onlyCells(map, deadly), "red").map(toBox),
     harmlessRed: mergeCellRects(onlyCells(map, harmless), "red").map(toBox),
   };
+}
+
+/**
+ * The black piece a purple entity hangs on, if any: the topmost piece of
+ * black ink (cells side by side) inside the entity's bounds with the
+ * entity's own ink to both sides of its middle, and straight below it past
+ * an empty gap: a hook through a ring, with the ring's hole under it. Black
+ * detail drawn on solid purple, like a car's window, has purple right
+ * under it, so it is no hook.
+ * Its center is where the entity swings from.
+ */
+function findHook(
+  map: LevelMap,
+  entity: Entity,
+): { readonly cells: readonly number[]; readonly center: { x: number; y: number } } | undefined {
+  const { bounds } = entity;
+  const own = new Set(entity.cells);
+  const inside = (b: CellRect): boolean =>
+    b.x > bounds.x &&
+    b.y >= bounds.y &&
+    b.x + b.width < bounds.x + bounds.width &&
+    b.y + b.height < bounds.y + bounds.height;
+  const hits = (x: number, y: number, dx: number, dy: number, gap = false): boolean => {
+    let empty = false;
+    for (
+      ;
+      x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.width && y < bounds.y + bounds.height;
+      x += dx, y += dy
+    ) {
+      const index = y * map.width + x;
+      if (own.has(index)) return !gap || empty;
+      if (map.cells[index] === EMPTY_CELL) empty = true;
+    }
+    return false;
+  };
+  let best: { cells: readonly number[]; center: { x: number; y: number }; top: number } | undefined;
+  for (const piece of findEntities(map, "black", 0)) {
+    const b = piece.bounds;
+    if (!inside(b)) continue;
+    const cx = b.x + Math.floor(b.width / 2);
+    const cy = b.y + Math.floor(b.height / 2);
+    const wrapped = hits(cx, cy, 0, 1, true) && hits(cx, cy, -1, 0) && hits(cx, cy, 1, 0);
+    if (!wrapped || (best && best.top <= b.y)) continue;
+    best = {
+      cells: piece.cells,
+      center: { x: b.x + b.width / 2, y: b.y + b.height / 2 },
+      top: b.y,
+    };
+  }
+  return best && { cells: best.cells, center: best.center };
 }
 
 /**

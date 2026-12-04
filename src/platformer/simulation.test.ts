@@ -646,8 +646,8 @@ describe("platformer pushables", () => {
     expect(rose).toBeLessThan(0.01);
   });
 
-  it("doesn't let the hero ride up a tall, narrow box that could tip", async () => {
-    // A box that could rotate tips over here and the hero rides up on it.
+  it("tips a tall, thin box over like a domino", async () => {
+    // 7 cells tall and 2 wide: past TOPPLE_RATIO, so it can turn.
     const tall = [
       "",
       "",
@@ -661,9 +661,95 @@ describe("platformer pushables", () => {
       "..gg..pp",
       "k".repeat(32),
     ];
-    const { rose, box } = await pushRight(tall, 90);
+    const { sim, box, rose } = await pushRight(tall, 90);
     expect(box).toBeGreaterThan(1);
+    // It fell over to the right and lies about flat, without rolling on.
+    expect(sim.pushableAngle(0)).toBeGreaterThan(1.2);
+    expect(sim.pushableAngle(0)).toBeLessThan(2.2);
+    // The hero may step up onto the fallen domino (2 cells, 1 unit, thick),
+    // but isn't launched over it.
+    expect(rose).toBeLessThan(1.2);
+  });
+
+  it("keeps a box shorter than twice its width upright", async () => {
+    const squat = [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "......ppp",
+      "......ppp",
+      "..gg..ppp",
+      "..gg..ppp",
+      "..gg..ppp",
+      "k".repeat(32),
+    ];
+    const { sim, box, rose } = await pushRight(squat, 90);
+    expect(box).toBeGreaterThan(1);
+    expect(sim.pushableAngle(0)).toBe(0);
     expect(rose).toBeLessThan(0.01);
+  });
+
+  it("swings a ring hung on a hook when the hero lands on it", async () => {
+    // A purple ring around a black hook, with a long arm below it reaching
+    // right: hanging still until the hero drops onto the arm's end.
+    const rows = Array.from({ length: 32 }, (_row, y) =>
+      Array.from({ length: 32 }, (_cell, x) => {
+        if (x >= 25 && x < 28 && y >= 2 && y < 6) return "g";
+        // The ring: 5 by 4, the hook on its upper row, the hole under it.
+        if (x >= 9 && x < 14 && y >= 4 && y < 8) {
+          if (y === 5 && x > 9 && x < 13) return "k";
+          if (y === 6 && x > 9 && x < 13) return ".";
+          return "p";
+        }
+        if (x >= 11 && x < 13 && y >= 8 && y < 14) return "p";
+        if (x >= 11 && x < 29 && y >= 14 && y < 16) return "p";
+        return y >= 30 ? "k" : ".";
+      }).join(""),
+    );
+    const level = compilePlatformer(levelMapFromRows(rows));
+    expect(level.pushables[0]?.pivot).toBeDefined();
+    expect(level.hooks).toHaveLength(1);
+    const sim = await simulate(level);
+    const start = sim.pushablePosition(0);
+    runUntil(sim, IDLE, 120);
+    let most = 0;
+    for (let i = 0; i < 120; i++) {
+      sim.step(IDLE);
+      most = Math.max(most, Math.abs(sim.pushableAngle(0)));
+    }
+    // It swung, but still hangs: it didn't fall away from its hook.
+    expect(most).toBeGreaterThan(0.2);
+    expect(Math.abs(sim.pushablePosition(0).y - start.y)).toBeLessThan(2);
+    expect(sim.pushableInPlay(0)).toBe(true);
+  });
+
+  it("makes no hook of black detail on solid purple, like a car's window", () => {
+    const rows = ["", "...ppppp", "...pkkpp", "...ppppp", "...ppppp", "", "k".repeat(16)];
+    const level = compilePlatformer(levelMapFromRows(rows.map(pad)));
+    expect(level.pushables[0]?.pivot).toBeUndefined();
+    expect(level.hooks).toEqual([]);
+  });
+
+  it("leaves a ring on a hook hanging still until something touches it", async () => {
+    const rows = [
+      "",
+      "...ppppp",
+      "...pkkkp",
+      "...p...p",
+      "...ppppp",
+      ".....p",
+      ".....p",
+      "",
+      "k".repeat(16),
+    ];
+    const level = compilePlatformer(levelMapFromRows(rows.map(pad)));
+    const sim = await simulate(level);
+    const start = sim.pushablePosition(0);
+    runUntil(sim, IDLE, 60);
+    expect(sim.pushablePosition(0)).toEqual(start);
+    expect(sim.pushableAngle(0)).toBe(0);
   });
 
   it("pushes a box up a one-cell step in a drawn floor", async () => {

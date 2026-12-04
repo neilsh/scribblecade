@@ -219,6 +219,9 @@
   }
 
   .edit .tools {
+    /* Four across, so the ten tools take three rows and leave room for the
+       buttons below. */
+    grid-template-columns: repeat(4, auto);
     gap: 6px;
   }
 

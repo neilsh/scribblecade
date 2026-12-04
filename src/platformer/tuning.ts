@@ -45,3 +45,12 @@ export const RESPAWN_DEPTH = 0.1;
 export const PUSH_EASY_AREA = 0.01;
 /** How much a pushable sticks to what it rests on, 0 to 1. */
 export const PUSHABLE_FRICTION = 0.5;
+
+/**
+ * A pushable at least this many times taller than it is wide can tip over,
+ * like a domino. Squatter ones stay upright, so a hero can't roll them along
+ * or ride up over them (docs/adr/0007).
+ */
+export const TOPPLE_RATIO = 2;
+/** How quickly a swinging or toppling pushable's turning dies down, per second. */
+export const TURN_DAMPING = 1.5;

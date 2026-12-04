@@ -134,3 +134,14 @@ describe("a fixture played as a level", () => {
     );
   }
 });
+
+describe("the fire-boat lamp", () => {
+  for (const name of ["platformer-fire-boat-flash", "platformer-fire-boat-noflash"]) {
+    it(`hangs on its black shade as a hook in ${name}`, { timeout: 20_000 }, () => {
+      const level = compilePlatformer(readFixture(name));
+      // The cart has no hook; the lamp and dock (docs/spec.md walkthrough) do.
+      expect(level.pushables.map((p) => p.pivot !== undefined)).toEqual([false, true]);
+      expect(level.hooks.length).toBeGreaterThan(0);
+    });
+  }
+});

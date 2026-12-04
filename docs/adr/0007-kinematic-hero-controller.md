@@ -28,7 +28,9 @@ played them side by side on a tablet yet.
   (`setApplyImpulsesToDynamicBodies`); step 2 set their speed instead
   ([ADR 0008](0008-heroes-push-by-setting-speed.md)). In the spike, the hero rode up and
   over a small purple box that could tip while pushing it. With rotation
-  locked, it didn't. Heavy boxes barely slowed it, so step 2 needs to tune
+  locked, it didn't. Later (issue 47), purple things at least twice as
+  tall as wide may topple and ones on hooks may swing; a hero stepping up
+  onto a fallen domino is accepted. Squatter boxes stay locked. Heavy boxes barely slowed it, so step 2 needs to tune
   the character mass or the push. Not measured yet: standing on a box that
   moves, and a box shoving a hero.
 - On drawn slopes a hero's sideways speed drops roughly with the square of
