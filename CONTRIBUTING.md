@@ -17,7 +17,9 @@ pull request so we can agree on the approach.
 
 Photos in `fixtures/` must be sanitized: never commit a full-resolution
 original, a photo with EXIF or GPS data, or printed sheet text. See
-[fixtures/README.md](fixtures/README.md).
+[fixtures/README.md](fixtures/README.md). Photos and screenshots of
+drawings are licensed under CC BY 4.0, not the code license, so only add
+drawings you have the right to share that way.
 
 ## License
 

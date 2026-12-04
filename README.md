@@ -61,6 +61,11 @@ Licensed under either of
 
 at your option.
 
+The photos of kids' drawings in `fixtures/` and the screenshots in
+`docs/images/` are licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) instead. Credit
+them to Scribblecade, <https://github.com/neilsh/scribblecade>.
+
 Third-party content keeps its own license. The agent skills vendored in
 `.claude/skills/` are Matt Pocock's, under the MIT license in
 [`.claude/skills/MATTPOCOCK-SKILLS-LICENSE`](.claude/skills/MATTPOCOCK-SKILLS-LICENSE).
