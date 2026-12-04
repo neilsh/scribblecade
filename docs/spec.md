@@ -303,6 +303,49 @@ post. See open question 1.
    there is no way at all, since falling off the bottom respawns. Built in
    step 2: a Restart button on the play screen.
 
+## Slingshot rules table
+
+Neil chose slingshot as the second game mode (2026-12-04, before maze).
+Side-on with gravity. These are the first rules; tune them on the
+`slingshot-castle` fixture and with the kids.
+
+| Drawn                         | Becomes                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Black line, shape or text     | Static terrain: the ground, walls, things shots bounce off.                                                   |
+| Green figures                 | **Shots**, thrown one at a time, lowest first. Each waits where drawn, only a drawing, until its turn.        |
+| The lowest green figure       | Marks the **launcher**: each shot in turn is thrown from where it was drawn.                                  |
+| Blue shape                    | A **target**, a body that stays put until touched. Win when every target is hit.                              |
+| Purple shape                  | A **block**, a body that stays put until touched, then falls and tumbles.                                     |
+| Red ink                       | Fire: a shot that touches it is gone, and the next shot comes up.                                             |
+| Target touched by a shot      | Hit: it sparkles and is gone.                                                                                 |
+| Target knocked down           | Hit, once it has moved a quarter of its size, turned an eighth of a turn, or left the page.                   |
+| Anything off the page's edges | Gone: the page has no walls, so a shot can fly out.                                                           |
+| A thrown shot stops or leaves | Its turn ends once it is gone, has nearly stopped for half a second, or after 8 seconds; the next shot comes. |
+| Out of shots, targets left    | "Try again": the level starts over.                                                                           |
+
+A drawing with no green is over at once ("Try again"); one with no blue is
+free play, never lost.
+
+Aiming: the kid drags back from the waiting shot, like pulling a sling, and
+lets go; it flies the other way, faster the farther it was pulled, up to a
+pull of a fifth of the page's long edge. A full pull throws about one and a
+half page widths on flat ground. On a keyboard, the arrows aim and Space
+throws.
+
+"Touched" counts a moving thing coming within reach of its next two
+steps, so a fast shot that would bounce off between steps still wakes or
+hits what it reached. Shots weigh three times their ink.
+
+On the fixture: the castle's red-violet blocks read as black, so they are
+fixed terrain around the targets. Painted purple in the editor, they join
+the dome into one body, which the black creature drawn on top pins; a soft
+throw that rolls into the base still knocks out the two lower targets.
+The upper two stay out of reach.
+
+Open: purple drawn as outlines stays hollow (only its ink is solid), and
+one huge purple shape, like the fixture's dome, is one body. Red-violet
+reading as black is a color-reading issue.
+
 ## Level format
 
 Versioned JSON. Marked **unstable, no migrations** until step 3.
