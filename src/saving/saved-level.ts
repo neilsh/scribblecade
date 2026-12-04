@@ -50,8 +50,16 @@ export interface LevelStore {
 /** Whether a stored record is a level this version can open. */
 function isSavedLevel(record: unknown): record is SavedLevel {
   if (typeof record !== "object" || record === null) return false;
-  const { version, id, map } = record as Partial<Record<keyof SavedLevel, unknown>>;
-  return version === SAVED_LEVEL_VERSION && typeof id === "string" && typeof map === "object";
+  const fields = record as Partial<Record<keyof SavedLevel, unknown>>;
+  return (
+    fields.version === SAVED_LEVEL_VERSION &&
+    typeof fields.id === "string" &&
+    typeof fields.savedAt === "number" &&
+    [fields.photo, fields.page, fields.evenPage].every((file) => file instanceof Blob) &&
+    typeof fields.map === "object" &&
+    fields.map !== null &&
+    [fields.corners, fields.teachTaps, fields.edits, fields.entityEdits].every(Array.isArray)
+  );
 }
 
 /** Saved levels, last saved first, leaving out any this version can't open. */

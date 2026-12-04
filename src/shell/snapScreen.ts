@@ -54,10 +54,30 @@ export function mountSnapScreen(root: HTMLElement): void {
   const store = openLevelStore();
   const sources = new WeakMap<EditSession, LevelSource>();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A change waiting to be saved. */
+  let pending: { session: EditSession; check: CheckSession } | undefined;
+  /** The saved level the current photo goes to: one per photo, kept on the way back. */
+  let levelId: string | undefined;
+
+  /** Saves a change still waiting, now, such as when the tab is hidden. */
+  function flush(): void {
+    if (pending) void saveNow(pending.session, pending.check);
+  }
+  addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+  });
 
   /** Saves the level being fixed, now. Failing to save never stops play. */
   async function saveNow(session: EditSession, check: CheckSession): Promise<void> {
+    // Another level's waiting change goes first, so it isn't dropped.
+    if (pending && pending.session !== session) {
+      const other = pending;
+      pending = undefined;
+      void saveNow(other.session, other.check);
+    }
     clearTimeout(saveTimer);
+    pending = undefined;
     const source = sources.get(session);
     if (!source) return;
     try {
@@ -85,7 +105,9 @@ export function mountSnapScreen(root: HTMLElement): void {
     }
   }
   function saveSoon(session: EditSession, check: CheckSession): void {
+    if (pending && pending.session !== session) flush();
     clearTimeout(saveTimer);
+    pending = { session, check };
     saveTimer = setTimeout(() => {
       void saveNow(session, check);
     }, SAVE_DELAY);
@@ -93,12 +115,16 @@ export function mountSnapScreen(root: HTMLElement): void {
 
   /** Opens a saved level in the edit step, as it was left. */
   async function reopen(level: SavedLevel): Promise<void> {
+    const shown = view;
     const [shownPhoto, page, evenPage] = await Promise.all([
       decodePicture(level.photo),
       decodePicture(level.page),
       decodePicture(level.evenPage),
     ]);
+    // The kid moved on while it opened.
+    if (shown !== view) return;
     photo = shownPhoto;
+    levelId = level.id;
     lastCorners = level.corners;
     const check: CheckSession = {
       page,
@@ -136,6 +162,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       }
       if (shown !== view) return;
       photo = loaded;
+      levelId = crypto.randomUUID();
       showCorners(loaded);
     };
     const onFile = (input: HTMLInputElement) => {
@@ -157,14 +184,18 @@ export function mountSnapScreen(root: HTMLElement): void {
     );
     // The last level saved, to pick up where the kid left off, until the
     // gallery shows them all (#66).
+    let opening = false;
     const offerLast = async (): Promise<void> => {
       const [last] = await (await store).list();
       if (!last || shown !== view) return;
       startButtons.append(
         button("Keep going", () => {
+          if (opening) return;
+          opening = true;
           message.textContent = "Opening…";
           reopen(last).catch((error: unknown) => {
             console.error(error);
+            opening = false;
             if (shown === view) message.textContent = "Can't open that one. Snap a new photo!";
           });
         }),
@@ -351,7 +382,8 @@ export function mountSnapScreen(root: HTMLElement): void {
           map: check.map,
         });
         if (photo && lastCorners) {
-          sources.set(session, { id: crypto.randomUUID(), photo, corners: lastCorners });
+          levelId ??= crypto.randomUUID();
+          sources.set(session, { id: levelId, photo, corners: lastCorners });
         }
         showEdit(session, check);
         void saveNow(session, check);

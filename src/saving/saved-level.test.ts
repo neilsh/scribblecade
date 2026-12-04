@@ -50,8 +50,14 @@ describe("the level store", () => {
   });
 
   it("leaves out records it can't open", () => {
-    expect(newestFirst([null, { version: 99, id: "x" }, level("ok", 1)]).map((l) => l.id)).toEqual([
-      "ok",
-    ]);
+    expect(
+      newestFirst([
+        null,
+        { version: 99, id: "x" },
+        { ...level("no-photo", 2), photo: "x" },
+        { ...level("no-edits", 3), edits: undefined },
+        level("ok", 1),
+      ]).map((l) => l.id),
+    ).toEqual(["ok"]);
   });
 });

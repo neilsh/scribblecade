@@ -32,6 +32,10 @@ export async function openLevelStore(): Promise<LevelStore> {
     console.warn("Levels won't be kept:", error);
     return memoryLevelStore();
   }
+  // A newer version of the app opened in another tab: let it upgrade.
+  db.addEventListener("versionchange", () => {
+    db.close();
+  });
   // Old Safari has no storage manager, whatever the types say.
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- see above
   void navigator.storage?.persist().catch(() => false);

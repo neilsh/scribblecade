@@ -312,16 +312,21 @@ No automatic reprocessing. Changing a saved level's corners restarts its check
 step and warns that paint edits will be lost.
 
 Saving is automatic: a level is saved when the check step hands it to the
-editor, a moment after each change, and before play. The start screen's
+editor, a moment after each change, before play, and when the app is hidden.
+One photo is one saved level: going back to the corners or check step and
+on again saves over it. Undo history is not saved. The start screen's
 **Keep going** reopens the last level saved, until the gallery lists them
 all. Each saved level is one record (version 1, `src/saving/saved-level.ts`)
-with the photo, page and evened page as JPEG files, the corners, teach taps,
+with the photo (downscaled as loaded), page and evened page as JPEG files
+(quality 0.9, so a reopened level's pictures are close to, not exactly, the
+originals), the corners, teach taps,
 color key, read level map, edits and per-entity properties. The entity list
 is not stored: it is found again from the map, which is not reread.
 Golden test levels use a separate, smaller version 0 file.
 
 Storage: IndexedDB with persistent storage requested (in memory when the
-browser won't open it), plus file export and import. Sharing is deferred; see
+browser won't open it). Still to come: file export and import (issue 67),
+and moving a saved level's corners from Detailed mode (issue 68). Sharing is deferred; see
 [ADR 0005](adr/0005-levels-stay-on-the-device.md).
 
 ## Architecture
