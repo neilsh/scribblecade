@@ -66,6 +66,18 @@ A group of same-**Key color** **Cells** that acts as one object, after nearby
 pieces merge.
 _Avoid_: Blob, sprite, component
 
+**Sticker**:
+A big drawn thing kept to use again: one non-black **Entity** of at least
+500 **Cells**, not touching the **Page** edge and at most 40% of the page
+wide and tall, cut out of a **Level map** as a small grid of **Key colors**.
+Never black: black is always **Terrain**.
+_Avoid_: Stamp, clip art, asset
+
+**Shelf**:
+Where a kid's **Stickers** are kept, across **Levels**: they star favorites
+and hide junk there.
+_Avoid_: Library, gallery
+
 **Edit**:
 A kid's correction stored as a sparse **Cell** override or a property on an
 **Entity**, kept separate from what the vision pipeline read.
