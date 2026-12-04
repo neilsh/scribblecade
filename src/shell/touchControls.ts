@@ -7,7 +7,8 @@ const SLOP = 12;
 
 /**
  * The on-screen left, right and jump buttons: left and right in `leftPad`
- * for the left thumb, jump in `rightPad` for the right thumb. They show on
+ * for the left thumb, jump in `rightPad` for the right thumb. With `steer`
+ * (seen from above), `rightPad` holds up and down instead. They show on
  * touch screens (see `watchForTouch`). They do nothing while `isActive`
  * says no.
  */
@@ -15,12 +16,14 @@ export function mountTouchControls(
   leftPad: HTMLElement,
   rightPad: HTMLElement,
   isActive: () => boolean,
+  steer = false,
 ): ActionInput {
   // U+FE0E asks for the plain symbol, not the emoji some phones draw instead.
   const buttons: [keyof Actions, HTMLElement][] = [
     ["left", padButton("\u25C0\uFE0E")],
     ["right", padButton("\u25B6\uFE0E")],
     ["jump", padButton("\u25B2\uFE0E")],
+    ...(steer ? [["down", padButton("\u25BC\uFE0E")] as [keyof Actions, HTMLElement]] : []),
   ];
   leftPad.append(...buttons.slice(0, 2).map(([, button]) => button));
   rightPad.append(...buttons.slice(2).map(([, button]) => button));

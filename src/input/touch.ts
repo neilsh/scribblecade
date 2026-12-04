@@ -59,6 +59,7 @@ export function createTouchInput(
     next() {
       actions.left = false;
       actions.right = false;
+      actions.down = false;
       actions.jump = jumpTapped;
       jumpTapped = false;
       for (const action of fingers.values()) if (action) actions[action] = true;

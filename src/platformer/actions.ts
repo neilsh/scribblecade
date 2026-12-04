@@ -5,9 +5,12 @@
 export interface Actions {
   left: boolean;
   right: boolean;
+  /** Jump; seen from above (the "steer" rule), move up. */
   jump: boolean;
+  /** Seen from above, move down; otherwise unused. */
+  down: boolean;
 }
 
 export function noActions(): Actions {
-  return { left: false, right: false, jump: false };
+  return { left: false, right: false, jump: false, down: false };
 }

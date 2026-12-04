@@ -1,6 +1,7 @@
 import { mergeCellRects } from "../level/cell-rects";
 import type { CellRect } from "../level/cell-rects";
 import { type EntityProps, propsOf } from "../level/edits";
+import type { Rules } from "./rules";
 import { type Entity, findEntities } from "../level/entities";
 import { EMPTY_CELL, type KeyColor, keyColorCode, type LevelMap } from "../level/level-map";
 import {
@@ -93,11 +94,13 @@ export interface Pushable extends InkShape {
  * 4). The editor marks it for the kid to move or erase (see `checkLevel`).
  *
  * `entityEdits` holds what the kid set per entity in the editor, such as a
- * pushable that stays put.
+ * pushable that stays put; a pushable the kid didn't set follows
+ * the level-wide rule `purpleRule`.
  */
 export function compilePlatformer(
   map: LevelMap,
   entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
+  purpleRule: Rules["purple"] = "falls",
 ): PlatformerLevel {
   const cellSize = cellSizeOf(map);
   const toBox = (rect: CellRect): Box => ({
@@ -136,7 +139,7 @@ export function compilePlatformer(
       return {
         bounds: toBox(entity.bounds),
         boxes: mergeCellRects(onlyCells(map, entity.cells), "purple").map(toBox),
-        staysPut: propsOf(entityEdits, entity.cells).staysPut === true,
+        staysPut: propsOf(entityEdits, entity.cells).staysPut ?? purpleRule === "staysPut",
         pivot: hook && { x: hook.center.x * cellSize, y: hook.center.y * cellSize },
       };
     }),

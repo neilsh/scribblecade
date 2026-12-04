@@ -31,10 +31,12 @@ import {
 import { checkLevel, type LevelProblem } from "../platformer/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
+import { JUMP_RULES, MAZE_RULES, presetOf, type Rules, stepRule } from "../platformer/rules";
 import type { Feel } from "../platformer/simulation";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
 import type { ReadPage } from "../vision/read-level";
+import { isDetailed } from "./detailed";
 import { button, el } from "./dom";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./editScreen.css";
@@ -84,10 +86,19 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   "red-at-start": "Red is touching your hero. Erase it or move your hero!",
   ok: "Fix any wrong colors, then play!",
 };
-/** What the kid sees each game called, on the button that swaps them. */
-const GAME_NAMES: Readonly<Record<GameMode, string>> = {
-  platformer: "Jump",
-  slingshot: "Throw",
+/** What the kid sees a level's game called, on the button that swaps them. */
+function gameName(mode: GameMode | undefined, rules: Rules | undefined): string {
+  if (mode === "slingshot") return "Throw";
+  const preset = presetOf(rules ?? JUMP_RULES);
+  return preset === "maze" ? "Maze" : preset === "jump" ? "Jump" : "My rules";
+}
+
+/** What each rule toggle's button says, by value, in Detailed mode. */
+const RULE_LABELS: Readonly<Record<keyof Rules, Readonly<Record<string, string>>>> = {
+  controls: { jump: "Moves: jump", steer: "Moves: steer" },
+  bottomEdge: { respawn: "Bottom: fall off", wall: "Bottom: wall" },
+  red: { destroys: "Red: destroys", sendsBack: "Red: sends back" },
+  purple: { falls: "Purple: falls", staysPut: "Purple: stays put" },
 };
 
 /** The slingshot's hints, where they differ from the platformer's. */
@@ -140,6 +151,8 @@ export interface EditSession {
   feel?: Feel;
   /** The game it is played as; the platformer when missing. */
   mode?: GameMode;
+  /** The platformer's rule toggles; the Jump preset when missing. */
+  rules?: Rules;
   /** The tool and brush size last picked, kept when coming back from play. */
   brush?: { tool: Tool; size: BrushSize };
 }
@@ -660,7 +673,9 @@ export function showEditScreen(
         pickedRow.append(keep);
       }
       if (current.color === "purple") {
-        const staysPut = propsOf(entityEdits, current.cells).staysPut === true;
+        const staysPut =
+          propsOf(entityEdits, current.cells).staysPut ??
+          (session.rules ?? JUMP_RULES).purple === "staysPut";
         for (const [label, stays] of [
           ["Falls", false],
           ["Stays put", true],
@@ -792,21 +807,53 @@ export function showEditScreen(
   // there is painting to lose.
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
-    // Which game the drawing plays as: one button that swaps between them.
-    const game = button(GAME_NAMES[session.mode ?? "platformer"], () => {
-      session.mode = session.mode === "slingshot" ? "platformer" : "slingshot";
+    // Which game the drawing plays as: one button that steps through Jump,
+    // Maze and Throw. Jump and Maze are presets of the rule toggles.
+    const name = gameName(session.mode, session.rules);
+    const game = button(name, () => {
+      if (session.mode === "slingshot") {
+        session.mode = "platformer";
+        session.rules = JUMP_RULES;
+      } else if (name === "Maze") {
+        session.mode = "slingshot";
+      } else {
+        session.rules = MAZE_RULES;
+      }
       actions.onChange?.();
       showButtons();
       showHint();
     });
-    game.setAttribute("aria-label", `Game: ${GAME_NAMES[session.mode ?? "platformer"]}`);
+    game.setAttribute("aria-label", `Game: ${name}`);
     buttons.replaceChildren(button("Fix colors", askFirst), game, playButton(play));
+    showRules();
     if (devSave)
       buttons.append(
         button("Save", () => {
           saveLevel(read, edits);
         }),
       );
+  };
+  // In Detailed mode, a grown-up can set each rule on its own; the game
+  // button then says "My rules" unless they match a preset.
+  const rulesRow = el("div", { className: "buttons rules" });
+  const showRules = (): void => {
+    rulesRow.hidden = !isDetailed() || session.mode === "slingshot";
+    if (rulesRow.hidden) return;
+    const toggle = (name: keyof Rules): HTMLButtonElement => {
+      const rules = session.rules ?? JUMP_RULES;
+      return button(RULE_LABELS[name][rules[name]] ?? name, () => {
+        session.rules = stepRule(rules, name);
+        actions.onChange?.();
+        showButtons();
+        if (picked) showPicked();
+      });
+    };
+    rulesRow.replaceChildren(
+      toggle("controls"),
+      toggle("bottomEdge"),
+      toggle("red"),
+      toggle("purple"),
+    );
   };
   const askFirst = (): void => {
     if (edits.size === 0) {
@@ -833,6 +880,7 @@ export function showEditScreen(
       pickedRow,
       stickerRow,
       buttons,
+      rulesRow,
     ]),
   );
   showChoices();

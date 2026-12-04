@@ -1,6 +1,7 @@
 import type { GameMode } from "../level/game-mode";
 import type { EntityProps } from "../level/edits";
 import type { ShelfSticker } from "../level/repeat-stickers";
+import type { Rules } from "../platformer/rules";
 import type { Feel } from "../platformer/simulation";
 import type { KeyColor, LevelMap } from "../level/level-map";
 import type { Corners } from "../vision/flatten";
@@ -44,6 +45,8 @@ export interface SavedLevel {
   readonly feel?: Feel;
   /** The game it is played as; the platformer when missing. */
   readonly mode?: GameMode;
+  /** The platformer's rule toggles; the Jump preset when missing. */
+  readonly rules?: Rules;
 }
 
 /** Where saved levels are kept. */

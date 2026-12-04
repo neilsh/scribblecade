@@ -1,0 +1,89 @@
+/**
+ * The platformer's rule toggles (docs/spec.md, Rule toggles). Each has a
+ * level-wide value here; purple's can also be set per thing in the editor.
+ * Jump and Maze are named presets of them.
+ */
+export interface Rules {
+  /**
+   * `jump`: seen from the side, with gravity; left, right and jump.
+   * `steer`: seen from above, with no gravity; move in four directions.
+   */
+  readonly controls: "jump" | "steer";
+  /** What the bottom page edge does: lets things fall off, or is a wall. */
+  readonly bottomEdge: "respawn" | "wall";
+  /** What red ink does to a hero piece: destroys it, or sends it back to its start. */
+  readonly red: "destroys" | "sendsBack";
+  /** What purple things do at the start, unless set per thing. */
+  readonly purple: "falls" | "staysPut";
+}
+
+export const JUMP_RULES: Rules = {
+  controls: "jump",
+  bottomEdge: "respawn",
+  red: "destroys",
+  purple: "falls",
+};
+
+export const MAZE_RULES: Rules = {
+  controls: "steer",
+  bottomEdge: "wall",
+  red: "sendsBack",
+  purple: "falls",
+};
+
+/** A named set of rules, shown to the kid as a game. */
+export type Preset = "jump" | "maze";
+
+const PRESETS: Readonly<Record<Preset, Rules>> = { jump: JUMP_RULES, maze: MAZE_RULES };
+
+/** The preset `rules` match, if any. */
+export function presetOf(rules: Rules): Preset | undefined {
+  const names: readonly Preset[] = ["jump", "maze"];
+  return names.find((name) => sameRules(PRESETS[name], rules));
+}
+
+function sameRules(a: Rules, b: Rules): boolean {
+  return (
+    a.controls === b.controls &&
+    a.bottomEdge === b.bottomEdge &&
+    a.red === b.red &&
+    a.purple === b.purple
+  );
+}
+
+const CHOICES: { readonly [K in keyof Rules]: readonly Rules[K][] } = {
+  controls: ["jump", "steer"],
+  bottomEdge: ["respawn", "wall"],
+  red: ["destroys", "sendsBack"],
+  purple: ["falls", "staysPut"],
+};
+
+/** `rules` with `toggle` stepped to its next value, wrapping round. */
+export function stepRule(rules: Rules, toggle: keyof Rules): Rules {
+  if (toggle === "controls") {
+    return { ...rules, controls: rules.controls === "jump" ? "steer" : "jump" };
+  }
+  if (toggle === "bottomEdge") {
+    return { ...rules, bottomEdge: rules.bottomEdge === "respawn" ? "wall" : "respawn" };
+  }
+  if (toggle === "red") {
+    return { ...rules, red: rules.red === "destroys" ? "sendsBack" : "destroys" };
+  }
+  return { ...rules, purple: rules.purple === "falls" ? "staysPut" : "falls" };
+}
+
+/** Saved rules, with any value this version doesn't know set as in Jump. */
+export function validRules(saved: unknown): Rules {
+  const fields =
+    typeof saved === "object" && saved !== null
+      ? (saved as Partial<Record<keyof Rules, unknown>>)
+      : {};
+  const pick = <K extends keyof Rules>(toggle: K): Rules[K] =>
+    CHOICES[toggle].find((choice) => choice === fields[toggle]) ?? JUMP_RULES[toggle];
+  return {
+    controls: pick("controls"),
+    bottomEdge: pick("bottomEdge"),
+    red: pick("red"),
+    purple: pick("purple"),
+  };
+}

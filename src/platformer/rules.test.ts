@@ -1,0 +1,165 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { levelMapFromRows } from "../level/level-map";
+import type { Actions } from "./actions";
+import { noActions } from "./actions";
+import { compilePlatformer } from "./compile";
+import { JUMP_RULES, MAZE_RULES, presetOf, type Rules, stepRule, validRules } from "./rules";
+import type { PlatformerEvent, PlatformerSimulation } from "./simulation";
+import { createPlatformerSimulation } from "./simulation";
+
+const pad = (row: string): string => row.padEnd(32, ".");
+const IDLE = noActions();
+const RIGHT: Actions = { ...noActions(), right: true };
+const UP: Actions = { ...noActions(), jump: true };
+const DOWN: Actions = { ...noActions(), down: true };
+
+const simulations: PlatformerSimulation[] = [];
+afterEach(() => {
+  for (const sim of simulations.splice(0)) sim.free();
+});
+
+async function simulate(rows: readonly string[], rules: Rules): Promise<PlatformerSimulation> {
+  const level = compilePlatformer(levelMapFromRows(rows.map(pad)), new Map(), rules.purple);
+  const sim = await createPlatformerSimulation(level, undefined, rules);
+  simulations.push(sim);
+  return sim;
+}
+
+function run(sim: PlatformerSimulation, actions: Actions, ticks: number): PlatformerEvent[] {
+  const events: PlatformerEvent[] = [];
+  for (let i = 0; i < ticks; i++) {
+    sim.step(actions);
+    events.push(...sim.events);
+  }
+  return events;
+}
+
+/** A hero in the middle of an empty page. */
+const OPEN = ["", "", "", "", "", "............gg", "............gg", "", "", "", "", ""];
+
+describe("rule presets", () => {
+  it("names Jump and Maze, and nothing else", () => {
+    expect(presetOf(JUMP_RULES)).toBe("jump");
+    expect(presetOf(MAZE_RULES)).toBe("maze");
+    expect(presetOf(stepRule(JUMP_RULES, "red"))).toBeUndefined();
+  });
+
+  it("steps each toggle round and back", () => {
+    for (const toggle of ["controls", "bottomEdge", "red", "purple"] as const) {
+      const once = stepRule(JUMP_RULES, toggle);
+      expect(once[toggle]).not.toBe(JUMP_RULES[toggle]);
+      expect(stepRule(once, toggle)).toEqual(JUMP_RULES);
+    }
+  });
+
+  it("reads saved rules, keeping Jump's value for anything unknown", () => {
+    expect(validRules(MAZE_RULES)).toEqual(MAZE_RULES);
+    expect(validRules({ controls: "steer", red: "explodes" })).toEqual({
+      ...JUMP_RULES,
+      controls: "steer",
+    });
+    expect(validRules("maze")).toEqual(JUMP_RULES);
+  });
+});
+
+describe("steering, seen from above", () => {
+  it("doesn't fall, and moves up, down and sideways", async () => {
+    const sim = await simulate(OPEN, MAZE_RULES);
+    const start = sim.heroPosition(0);
+    run(sim, IDLE, 30);
+    expect(sim.heroPosition(0)).toEqual(start);
+    run(sim, UP, 10);
+    const up = sim.heroPosition(0);
+    expect(up.y).toBeLessThan(start.y - 0.5);
+    expect(up.x).toBeCloseTo(start.x);
+    run(sim, DOWN, 20);
+    expect(sim.heroPosition(0).y).toBeGreaterThan(up.y + 1);
+    const before = sim.heroPosition(0).x;
+    run(sim, RIGHT, 10);
+    expect(sim.heroPosition(0).x).toBeGreaterThan(before + 0.5);
+  });
+
+  it("is stopped by black ink", async () => {
+    const rows = ["", "", "kkkkkkkkkkkkkkkkkk", "", "............gg", "............gg", "", ""];
+    const sim = await simulate(rows, MAZE_RULES);
+    run(sim, UP, 60);
+    // Row 2's bottom edge is at y = 1.5; the hero stops under it.
+    expect(sim.heroPosition(0).y).toBeGreaterThan(1.5);
+  });
+
+  it("pushes a purple box up, and it slides to a stop", async () => {
+    const rows = [
+      "",
+      "",
+      "",
+      "",
+      "............pp",
+      "............pp",
+      "",
+      "............gg",
+      "............gg",
+      "",
+      "",
+      "",
+    ];
+    const sim = await simulate(rows, MAZE_RULES);
+    const box = sim.pushablePosition(0);
+    run(sim, UP, 40);
+    const pushed = sim.pushablePosition(0);
+    expect(pushed.y).toBeLessThan(box.y - 0.5);
+    run(sim, IDLE, 120);
+    const rested = sim.pushablePosition(0);
+    run(sim, IDLE, 10);
+    expect(sim.pushablePosition(0).y).toBeCloseTo(rested.y, 3);
+  });
+});
+
+describe("the bottom edge rule", () => {
+  const PIT = ["", "..gg", "..gg", "..gg", "", "", "", ""];
+
+  it("as a wall, holds a falling hero on the page", async () => {
+    const sim = await simulate(PIT, { ...JUMP_RULES, bottomEdge: "wall" });
+    const events = run(sim, IDLE, 120);
+    expect(events.some((e) => e.type === "respawned")).toBe(false);
+    // Eight rows of half a unit: the page is 4 units tall.
+    expect(sim.heroPosition(0).y).toBeLessThan(4);
+    expect(sim.heroPosition(0).y).toBeGreaterThan(3);
+  });
+
+  it("as a wall, stops a steering hero at the bottom", async () => {
+    const sim = await simulate(OPEN, MAZE_RULES);
+    run(sim, DOWN, 120);
+    expect(sim.heroPosition(0).y).toBeLessThan(6);
+  });
+});
+
+describe("the red rule", () => {
+  const POST = ["", "", "", "..gg....r", "..gg....r", "..gg....r", "k".repeat(32)];
+
+  it("sending back puts the hero at its start, still in play", async () => {
+    const sim = await simulate(POST, { ...JUMP_RULES, red: "sendsBack" });
+    run(sim, IDLE, 5);
+    const start = sim.heroPosition(0);
+    const events = run(sim, RIGHT, 60);
+    expect(events).toContainEqual(expect.objectContaining({ type: "sentBack", piece: 0 }));
+    expect(events.some((e) => e.type === "destroyed" || e.type === "restarted")).toBe(false);
+    expect(sim.heroAlive(0)).toBe(true);
+    expect(sim.heroPosition(0).x).toBeLessThan(start.x + 2);
+  });
+});
+
+describe("the purple rule", () => {
+  const SHELF = ["", "", "..pp", "..pp", "", "", "", "", "k".repeat(32)];
+
+  it("sets how purple starts, unless the kid set it for that thing", async () => {
+    const stays = await simulate(SHELF, { ...JUMP_RULES, purple: "staysPut" });
+    const where = stays.pushablePosition(0);
+    run(stays, IDLE, 30);
+    expect(stays.pushablePosition(0)).toEqual(where);
+
+    // The kid said this one falls: that wins over the level's rule.
+    const map = levelMapFromRows(SHELF.map(pad));
+    const level = compilePlatformer(map, new Map([[2 * 32 + 2, { staysPut: false }]]), "staysPut");
+    expect(level.pushables[0]?.staysPut).toBe(false);
+  });
+});

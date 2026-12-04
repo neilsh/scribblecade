@@ -28,13 +28,13 @@ describe("createTouchInput", () => {
   it("holds right while another finger taps jump", () => {
     const { input, send } = setUp();
     send("pointerdown", 1, 150);
-    expect(input.next()).toEqual({ left: false, right: true, jump: false });
+    expect(input.next()).toEqual({ left: false, right: true, jump: false, down: false });
     send("pointerdown", 2, 350);
-    expect(input.next()).toEqual({ left: false, right: true, jump: true });
+    expect(input.next()).toEqual({ left: false, right: true, jump: true, down: false });
     send("pointerup", 2, 350);
-    expect(input.next()).toEqual({ left: false, right: true, jump: false });
+    expect(input.next()).toEqual({ left: false, right: true, jump: false, down: false });
     send("pointerup", 1, 150);
-    expect(input.next()).toEqual({ left: false, right: false, jump: false });
+    expect(input.next()).toEqual({ left: false, right: false, jump: false, down: false });
   });
 
   it("keeps a quick jump tap for the next step", () => {
@@ -50,9 +50,9 @@ describe("createTouchInput", () => {
     send("pointerdown", 1, 50);
     expect(input.next().left).toBe(true);
     send("pointermove", 1, 150);
-    expect(input.next()).toEqual({ left: false, right: true, jump: false });
+    expect(input.next()).toEqual({ left: false, right: true, jump: false, down: false });
     send("pointermove", 1, 250);
-    expect(input.next()).toEqual({ left: false, right: false, jump: false });
+    expect(input.next()).toEqual({ left: false, right: false, jump: false, down: false });
   });
 
   it("ignores moves of fingers that aren't down", () => {

@@ -6,6 +6,7 @@ export type Cue = "collect" | "destroyed" | "win";
 const CUES: Readonly<Record<PlatformerEvent["type"], Cue | undefined>> = {
   collected: "collect",
   destroyed: "destroyed",
+  sentBack: "destroyed",
   won: "win",
   respawned: undefined,
   landed: undefined,

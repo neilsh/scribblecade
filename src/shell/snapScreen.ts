@@ -23,6 +23,7 @@ import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
 import { playSlingshot } from "./slingshotScreen";
 import { isGameMode } from "../level/game-mode";
+import { validRules } from "../platformer/rules";
 import { DEFAULT_FEEL, type Feel } from "../platformer/simulation";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
@@ -156,6 +157,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         entityEdits: [...session.entityEdits],
         ...(session.feel ? { feel: session.feel } : {}),
         ...(session.mode ? { mode: session.mode } : {}),
+        ...(session.rules ? { rules: session.rules } : {}),
       };
       const levelStore = await store;
       await levelStore.put(level);
@@ -207,6 +209,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     for (const [index, props] of level.entityEdits) session.entityEdits.set(index, props);
     if (level.feel) session.feel = validFeel(level.feel);
     if (isGameMode(level.mode)) session.mode = level.mode;
+    if (level.rules) session.rules = validRules(level.rules);
     sources.set(session, {
       id: level.id,
       photo: shownPhoto,
@@ -616,7 +619,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         saveSoon(session, check);
       },
     };
-    playLevel(root, map, back, entityEdits, look, tweak).catch(fail);
+    playLevel(root, map, back, entityEdits, look, tweak, session.rules).catch(fail);
   }
 
   /** The corners again, to fix them or pick a new photo. */

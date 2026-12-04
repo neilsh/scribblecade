@@ -102,6 +102,13 @@ A way to play a **Level** (platformer, maze, slingshot, pinball) that assigns
 a role to each **Key color**.
 _Avoid_: Game type, genre
 
+**Rule toggle**:
+One of the platformer's rules a level can change, such as whether the
+player jumps or steers, or what red ink does. A named set of them is a
+**Preset**: Jump and Maze. A preset is shown to the kid as a game, but is
+not a **Game mode**.
+_Avoid_: Setting, option
+
 **Hero piece**:
 In the platformer, one green **Entity** moved by the player's controls.
 _Avoid_: Player, avatar, character

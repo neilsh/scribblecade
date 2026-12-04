@@ -4,7 +4,7 @@ import type { ActionInput } from "./combine";
 
 type Action = keyof Actions;
 
-/** Arrow keys, WASD and Space, by physical key so any keyboard layout works. */
+/** Arrow keys, WASD and Space (up and jump are one action), by physical key so any keyboard layout works. */
 const KEY_ACTIONS: Readonly<Record<string, Action>> = {
   ArrowLeft: "left",
   KeyA: "left",
@@ -13,6 +13,8 @@ const KEY_ACTIONS: Readonly<Record<string, Action>> = {
   ArrowUp: "jump",
   KeyW: "jump",
   Space: "jump",
+  ArrowDown: "down",
+  KeyS: "down",
 };
 
 type KeyTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
@@ -51,6 +53,7 @@ export function createKeyboardInput(target: KeyTarget): ActionInput {
     next() {
       actions.left = false;
       actions.right = false;
+      actions.down = false;
       actions.jump = jumpTapped;
       jumpTapped = false;
       for (const action of held.values()) actions[action] = true;

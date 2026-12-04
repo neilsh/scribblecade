@@ -1,5 +1,6 @@
 import { applyEdits } from "../level/edits";
 import type { SavedLevel } from "../saving/saved-level";
+import { isDetailed, setDetailed } from "./detailed";
 import { button, el } from "./dom";
 import { fillInk } from "./editScreen";
 
@@ -8,9 +9,6 @@ const HOLD_MS = 1500;
 
 /** How long a tapped Delete waits for the second tap that confirms it. */
 const DISARM_MS = 4000;
-
-/** Detailed mode lasts until the app closes. */
-let detailed = false;
 
 /** What the gallery can do with levels; the grown-up ones show in Detailed mode. */
 export interface GalleryActions {
@@ -36,7 +34,7 @@ export function showGalleryScreen(
   const grid = el("div", { className: "gallery" });
   const bottom = el("div", { className: "buttons" });
   const render = (): void => {
-    hint.textContent = detailed
+    hint.textContent = isDetailed()
       ? "Detailed mode: delete, move corners, export and import."
       : levels.length > 0
         ? "Pick a level to play!"
@@ -49,7 +47,7 @@ export function showGalleryScreen(
         card.addEventListener("click", () => {
           actions.onOpen(level);
         });
-        if (!detailed) return card;
+        if (!isDetailed()) return card;
         const sure = button("Delete", () => {
           // A second tap, on a button that now says so, deletes.
           if (sure.dataset["armed"] === "yes") {
@@ -80,7 +78,7 @@ export function showGalleryScreen(
       }),
     );
     const back = button("Back", actions.onBack);
-    if (!detailed) {
+    if (!isDetailed()) {
       bottom.replaceChildren(back, grownUps());
       return;
     }
@@ -100,7 +98,7 @@ export function showGalleryScreen(
         picker.click();
       }),
       button("Done", () => {
-        detailed = false;
+        setDetailed(false);
         render();
       }),
       picker,
@@ -119,7 +117,7 @@ export function showGalleryScreen(
     let timer: ReturnType<typeof setTimeout> | undefined;
     hold.addEventListener("pointerdown", () => {
       timer = setTimeout(() => {
-        detailed = true;
+        setDetailed(true);
         render();
       }, HOLD_MS);
     });

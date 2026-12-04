@@ -77,6 +77,10 @@ it is built.
 
 #### Maze (`maze` fixture)
 
+Maze is not a mode of its own: it is the platformer played with the **Maze**
+preset of its rule toggles (see Rule toggles; Neil, 2026-12-04, issue 88).
+The notes below are what the preset was built from.
+
 - **View.** Top-down, no gravity. All four page edges are walls, so the
   platformer's "falls off the bottom" rule does not apply.
 - **Green** is the ball the kid steers: a single green dot here. Steering by
@@ -172,6 +176,35 @@ it is built.
 - Physics scales to the page: jump height and speed are constant relative to
   the page's long edge, whatever the cell count. The hero's collision box is
   clamped to a sensible range; its sprite keeps the drawn look.
+
+## Rule toggles
+
+The platformer's world rules above are the **Jump** preset of a few rule
+toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
+saved with the level (`rules`; Jump when missing). A named preset is shown
+to the kid as a game: the editor's game button steps through Jump, Maze and
+Throw (the slingshot, a separate game on its own engine). In Detailed mode
+the editor also shows each toggle as a button that steps its value; rules
+that match no preset show on the game button as "My rules".
+
+| Toggle      | Values                                        | Jump     | Maze       |
+| ----------- | --------------------------------------------- | -------- | ---------- |
+| Moves       | jump (side view, gravity) or steer (top-down) | jump     | steer      |
+| Bottom edge | fall off (respawn at start) or wall           | fall off | wall       |
+| Red         | destroys the hero piece, or sends it back     | destroys | sends back |
+| Purple      | falls at start, or stays put until touched    | falls    | falls      |
+
+- **Steer** is seen from above: nothing falls, and the hero pieces move in
+  four directions at running speed (arrow keys or WASD; on touch screens,
+  left and right on the left, up and down on the right). There is no jump.
+  Pushables slide when pushed and slow to a stop; dominoes don't topple.
+- **Sends back** puts the hero piece at its start, still in play, with the
+  same puff and sound as destroying it. The level never restarts from red.
+- **Purple** per thing: the editor's Falls and Stays put buttons on a picked
+  purple thing override the level's value for that thing.
+- Gravity is not a toggle of its own: it goes with Moves (steering has none).
+- Not built yet: red that chases the player, and per-thing overrides of the
+  other toggles.
 
 ## Platformer rules table
 
@@ -382,8 +415,9 @@ with the photo (downscaled as loaded), page and evened page as JPEG files
 (quality 0.9, so a reopened level's pictures are close to, not exactly, the
 originals), the corners, teach taps,
 color key, read level map, edits and per-entity properties, the kid's jump
-and speed tweak, and the **game mode** (`platformer` or `slingshot`; the
-platformer when missing). The entity list
+and speed tweak, the **game mode** (`platformer` or `slingshot`; the
+platformer when missing), and the platformer's **rule toggles** (Jump when
+missing). The entity list
 is not stored: it is found again from the map, which is not reread.
 Golden test levels use a separate, smaller version 0 file.
 
@@ -733,5 +767,5 @@ level with a few manual fixes at most.
 
 ### Step 4. Next
 
-Auto-fix, maze and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
+Auto-fix, maze (as rule toggles, issue 88) and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
 renderer.

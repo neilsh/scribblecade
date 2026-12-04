@@ -19,11 +19,13 @@ export function combineInputs(inputs: readonly ActionInput[]): ActionInput {
       actions.left = false;
       actions.right = false;
       actions.jump = false;
+      actions.down = false;
       for (const input of inputs) {
         const each = input.next();
         actions.left ||= each.left;
         actions.right ||= each.right;
         actions.jump ||= each.jump;
+        actions.down ||= each.down;
       }
       return actions;
     },
