@@ -1,5 +1,6 @@
 import type { EntityProps } from "../level/edits";
-import type { LevelMap } from "../level/level-map";
+import { KEY_COLORS, keyColorCode, type LevelMap } from "../level/level-map";
+import { INK_COLORS } from "../scene/palette";
 import { cornersArea, type Corners, orderCorners } from "../vision/flatten";
 import type { Point, RgbaImage } from "../vision/image";
 import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
@@ -35,6 +36,14 @@ import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../s
 import { showGalleryScreen } from "./galleryScreen";
 import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
+import {
+  type Background,
+  changeBackground,
+  keepLevelBackground,
+  mergeBackgrounds,
+  shownBackgrounds,
+} from "../level/backgrounds";
+import { showWorldsScreen } from "./worldsScreen";
 
 /** How long after the kid's last change the level is saved, in milliseconds. */
 const SAVE_DELAY = 800;
@@ -42,12 +51,16 @@ const SAVE_DELAY = 800;
 /** What a level is saved with besides its edit session. */
 interface LevelSource {
   readonly id: string;
-  readonly photo: RgbaImage;
-  readonly corners: Corners;
+  /** The photo and its corners; missing for a level started from a background. */
+  readonly shot?: { readonly photo: RgbaImage; readonly corners: Corners };
+  /** The background it was started from, if any. */
+  readonly background?: string;
   /** Whether this level's stickers went on the shelf yet. */
   stickersKept?: boolean;
   /** The pictures encoded, once per level. */
   pictures?: Promise<Pick<SavedLevel, "photo" | "page" | "evenPage">> | undefined;
+  /** The black last kept as its background, so a save that didn't change it skips that. */
+  keptBlack?: Uint8Array;
 }
 
 /** What the corners step says when a saved level's corners are moved. */
@@ -106,6 +119,20 @@ export function mountSnapScreen(root: HTMLElement): void {
     shelfQueue = run.catch(() => undefined);
     return run;
   };
+  /** The last background change in line, like `shelfQueue`. */
+  let backgroundQueue: Promise<void> = Promise.resolve();
+  /** Changes the backgrounds kept on the device, one change at a time, like `changeShelf`. */
+  const changeBackgrounds = (
+    change: (backgrounds: readonly Background[]) => Background[],
+  ): Promise<void> => {
+    const run = (async () => {
+      await backgroundQueue;
+      const levelStore = await store;
+      await levelStore.putBackgrounds(change(await levelStore.getBackgrounds()));
+    })();
+    backgroundQueue = run.catch(() => undefined);
+    return run;
+  };
   saveShelfWith((change) => {
     changeShelf(change).catch((error: unknown) => {
       console.error("Couldn't keep stickers:", error);
@@ -140,16 +167,21 @@ export function mountSnapScreen(root: HTMLElement): void {
     if (!source) return;
     try {
       source.pictures ??= Promise.all([
-        encodePicture(source.photo),
+        source.shot && encodePicture(source.shot.photo),
         encodePicture(session.page),
         encodePicture(session.evenPage),
-      ]).then(([photoFile, page, evenPage]) => ({ photo: photoFile, page, evenPage }));
+      ]).then(([photoFile, page, evenPage]) => ({
+        ...(photoFile ? { photo: photoFile } : {}),
+        page,
+        evenPage,
+      }));
       const level: SavedLevel = {
         version: SAVED_LEVEL_VERSION,
         id: source.id,
         savedAt: Date.now(),
         ...(await source.pictures),
-        corners: source.corners,
+        ...(source.shot ? { corners: source.shot.corners } : {}),
+        ...(source.background === undefined ? {} : { background: source.background }),
         teachTaps: [...check.teachTaps],
         colorKey: check.colorKey,
         map: session.read,
@@ -166,6 +198,17 @@ export function mountSnapScreen(root: HTMLElement): void {
           keepLevelStickers(shelf, session.read, source.id, level.savedAt),
         );
         source.stickersKept = true;
+      }
+      const fixed = applyEdits(session.read, session.edits);
+      const black = blackCells(fixed);
+      // Only a change to the black can change the background.
+      if (!sameCells(source.keptBlack, black)) {
+        await changeBackgrounds((backgrounds) =>
+          keepLevelBackground(backgrounds, fixed, source.id, level.savedAt, () =>
+            crypto.randomUUID(),
+          ),
+        );
+        source.keptBlack = black;
       }
     } catch (error) {
       source.pictures = undefined;
@@ -188,7 +231,7 @@ export function mountSnapScreen(root: HTMLElement): void {
   async function reopen(level: SavedLevel, toPlay = false): Promise<void> {
     const shown = view;
     const [shownPhoto, page, evenPage] = await Promise.all([
-      decodePicture(level.photo),
+      level.photo && decodePicture(level.photo),
       decodePicture(level.page),
       decodePicture(level.evenPage),
     ]);
@@ -212,11 +255,18 @@ export function mountSnapScreen(root: HTMLElement): void {
     if (level.rules) session.rules = validRules(level.rules);
     sources.set(session, {
       id: level.id,
-      photo: shownPhoto,
-      corners: level.corners,
-      pictures: Promise.resolve({ photo: level.photo, page: level.page, evenPage: level.evenPage }),
-      // Its stickers went on the shelf when it was first saved.
+      ...(shownPhoto && level.corners
+        ? { shot: { photo: shownPhoto, corners: level.corners } }
+        : {}),
+      ...(level.background === undefined ? {} : { background: level.background }),
+      pictures: Promise.resolve({
+        ...(level.photo ? { photo: level.photo } : {}),
+        page: level.page,
+        evenPage: level.evenPage,
+      }),
+      // Its stickers went on the shelf when it was first saved, and its black too.
       stickersKept: true,
+      keptBlack: blackCells(applyEdits(level.map, session.edits)),
     });
     const map = applyEdits(session.read, session.edits);
     if (toPlay && findEntities(map, "green").length > 0)
@@ -257,12 +307,15 @@ export function mountSnapScreen(root: HTMLElement): void {
       },
       onCorners: (level) => {
         void (async () => {
+          // A level started from a background has no photo to move corners on.
+          if (!level.photo || !level.corners) return;
+          const { corners } = level;
           const shownPhoto = await decodePicture(level.photo);
           if (gallery !== current()) return;
           photo = shownPhoto;
           levelId = level.id;
-          lastCorners = level.corners;
-          showCorners(shownPhoto, level.corners, CORNERS_AGAIN_HINT);
+          lastCorners = corners;
+          showCorners(shownPhoto, corners, CORNERS_AGAIN_HINT);
         })().catch((error: unknown) => {
           console.error(error);
           gallery.say("Can't open that one.");
@@ -270,9 +323,12 @@ export function mountSnapScreen(root: HTMLElement): void {
       },
       onExport: (chosen) => {
         void (async () => {
-          // Export all brings the shelf along; one level goes alone.
-          const shelf = chosen.length === levels.length ? await (await store).getShelf() : [];
-          const text = await exportLevels(chosen, shelf);
+          // Export all brings the shelf and the backgrounds along; one level goes alone.
+          const all = chosen.length === levels.length;
+          const levelStore = await store;
+          const shelf = all ? await levelStore.getShelf() : [];
+          const backgrounds = all ? await levelStore.getBackgrounds() : [];
+          const text = await exportLevels(chosen, shelf, backgrounds);
           download(
             text,
             chosen.length === 1 ? "scribblecade-level.json" : "scribblecade-levels.json",
@@ -316,6 +372,19 @@ export function mountSnapScreen(root: HTMLElement): void {
               }
               return shelf;
             });
+          }
+          if (read.backgrounds.length > 0) {
+            const renamed = new Map(
+              incoming.map((level, at) => [level.id, fresh[at]?.id ?? level.id]),
+            );
+            const worlds: Background[] = [];
+            for (const background of read.backgrounds) {
+              worlds.push({
+                ...background,
+                level: renamed.get(background.level) ?? background.level,
+              });
+            }
+            await changeBackgrounds((stored) => mergeBackgrounds(stored, worlds));
           }
           const shownAgain = await showGallery();
           const added = `Added ${String(fresh.length)} level${fresh.length === 1 ? "" : "s"}.`;
@@ -387,6 +456,63 @@ export function mountSnapScreen(root: HTMLElement): void {
     offerLevels().catch((error: unknown) => {
       console.error(error);
     });
+    // Worlds to start a new level from, once there are any.
+    const offerWorlds = async (): Promise<void> => {
+      const worlds = shownBackgrounds(await (await store).getBackgrounds());
+      if (worlds.length === 0 || shown !== view) return;
+      startButtons.append(button("Worlds", showWorlds));
+    };
+    offerWorlds().catch((error: unknown) => {
+      console.error(error);
+    });
+  }
+
+  /** The kid's Worlds: tapping one starts a new level on its black. */
+  function showWorlds(): void {
+    const shown = ++view;
+    void (async () => {
+      const worlds = await (await store).getBackgrounds();
+      if (shown !== view) return;
+      showWorldsScreen(root, shownBackgrounds(worlds), {
+        onOpen: startFromWorld,
+        onBack: showPick,
+        onChange: (world, change) => {
+          changeBackgrounds((backgrounds) => changeBackground(backgrounds, world, change)).catch(
+            (error: unknown) => {
+              console.error("Couldn't keep that:", error);
+            },
+          );
+        },
+      });
+    })().catch((error: unknown) => {
+      console.error(error);
+      if (shown === view) showPick();
+    });
+  }
+
+  /**
+   * A new level on plain white paper holding only `world`'s black, opened in
+   * the edit step. It is saved with no photo and keeps its own copy of the
+   * black.
+   */
+  function startFromWorld(world: Background): void {
+    photo = undefined;
+    lastCorners = undefined;
+    levelId = crypto.randomUUID();
+    const map = { ...world.map, cells: world.map.cells.slice() };
+    const paper = paperWith(map);
+    const check: CheckSession = {
+      page: paper,
+      light: paper,
+      teachTaps: [],
+      colorKey: DEFAULT_COLOR_KEY,
+      map,
+    };
+    const session = createEditSession({ page: paper, evenPage: paper, map });
+    // Its black is the world's own: saving it unchanged keeps no new one.
+    sources.set(session, { id: levelId, background: world.id, keptBlack: blackCells(map) });
+    showEdit(session, check);
+    void saveNow(session, check);
   }
 
   /**
@@ -566,7 +692,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         });
         if (photo && lastCorners) {
           levelId ??= crypto.randomUUID();
-          sources.set(session, { id: levelId, photo, corners: lastCorners });
+          sources.set(session, { id: levelId, shot: { photo, corners: lastCorners } });
         }
         showEdit(session, check);
         void saveNow(session, check);
@@ -577,13 +703,19 @@ export function mountSnapScreen(root: HTMLElement): void {
 
   function showEdit(session: EditSession, check: CheckSession): void {
     view++;
+    // A level with no photo has no colors to fix: Back leaves it, saved.
+    const noPhoto = sources.get(session)?.shot === undefined;
     showEditScreen(root, session, {
       onPlay: (map, entityEdits) => {
         play(map, entityEdits, session, check);
       },
       onBack: () => {
-        showCheck(check);
+        if (noPhoto) {
+          void saveNow(session, check);
+          showPick();
+        } else showCheck(check);
       },
+      ...(noPhoto ? { backLabel: "Back" } : {}),
       onChange: () => {
         saveSoon(session, check);
       },
@@ -629,6 +761,37 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   showPick();
+}
+
+/**
+ * Plain white paper with `map`'s ink drawn flat in its key colors, one pixel
+ * per cell: the page of a level with no photo, so its black shows in the
+ * editor and the game as it does on a photo.
+ */
+function paperWith(map: LevelMap): RgbaImage {
+  const data = new Uint8ClampedArray(map.cells.length * 4).fill(255);
+  map.cells.forEach((code, i) => {
+    const color = KEY_COLORS[code - 1];
+    if (!color) return;
+    const rgb = INK_COLORS[color];
+    data[i * 4] = rgb >> 16;
+    data[i * 4 + 1] = (rgb >> 8) & 0xff;
+    data[i * 4 + 2] = rgb & 0xff;
+  });
+  return { width: map.width, height: map.height, data };
+}
+
+/** 1 where `map` is black, 0 elsewhere. */
+function blackCells(map: LevelMap): Uint8Array {
+  const black = keyColorCode("black");
+  return map.cells.map((cell) => (cell === black ? 1 : 0));
+}
+
+/** Whether `a` holds the same cells as `b`. */
+function sameCells(a: Uint8Array | undefined, b: Uint8Array): boolean {
+  if (a?.length !== b.length) return false;
+  for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 function clamp(value: number, min: number, max: number): number {

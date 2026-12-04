@@ -63,17 +63,22 @@ export function showGalleryScreen(
           }, DISARM_MS);
         });
         sure.setAttribute("aria-label", `Delete level ${String(n + 1)}`);
-        const corners = button("Corners", () => {
-          actions.onCorners(level);
-        });
-        corners.setAttribute("aria-label", `Move the corners of level ${String(n + 1)}`);
+        const tools = [sure];
+        // A level started from a World has no photo, so no corners to move.
+        if (level.photo) {
+          const corners = button("Corners", () => {
+            actions.onCorners(level);
+          });
+          corners.setAttribute("aria-label", `Move the corners of level ${String(n + 1)}`);
+          tools.push(corners);
+        }
         const one = button("Export", () => {
           actions.onExport([level]);
         });
         one.setAttribute("aria-label", `Export level ${String(n + 1)}`);
         return el("div", { className: "level-slot" }, [
           card,
-          el("div", { className: "level-tools" }, [sure, corners, one]),
+          el("div", { className: "level-tools" }, [...tools, one]),
         ]);
       }),
     );
