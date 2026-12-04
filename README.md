@@ -17,6 +17,10 @@ The first game mode is a platformer. In it, each marker color has a job:
 It works on plain white paper and on printed sheets with a black frame, and
 uses the same five marker colors as Pixicade-style activity sheets.
 
+| Fix any misread colors                                        | Then play                                         |
+| ------------------------------------------------------------- | ------------------------------------------------- |
+| ![The edit screen with a kid's drawing](docs/images/edit.png) | ![Playing the same drawing](docs/images/play.png) |
+
 ## Play it
 
 The latest `main` build is live at
@@ -25,8 +29,13 @@ once CI passes.
 
 ## Status
 
-Early setup. See [docs/spec.md](docs/spec.md) for the plan and the GitHub
-issues for what is being built next.
+Early and changing fast. The platformer plays from a photo; the other game
+modes are planned. See [docs/spec.md](docs/spec.md) for the plan and the
+GitHub issues for what is being built next.
+
+To report a bug or suggest an idea, open an issue. See
+[CONTRIBUTING.md](CONTRIBUTING.md) before sending a pull request, and
+[SECURITY.md](SECURITY.md) to report a security problem.
 
 ## Development
 
