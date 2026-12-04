@@ -881,3 +881,72 @@ describe("platformer pushables", () => {
     expect(out[6]).toBeCloseTo(sim.pushablePosition(0).y, 4);
   });
 });
+
+/** Compiles `rows` with the purple entity holding cell (x, y) set to stay put. */
+async function withStaysPut(rows: readonly string[], anchors: readonly [number, number][]) {
+  const map = levelMapFromRows(rows.map(pad));
+  const entityEdits = new Map(anchors.map(([x, y]) => [y * map.width + x, { staysPut: true }]));
+  return simulate(compilePlatformer(map, entityEdits));
+}
+
+describe("platformer pushables that stay put", () => {
+  // A box hanging in the air to the right of the hero, over the floor.
+  const HANGING = ["", "", "", "", "", "", "......pp", "..gg..pp", "..gg", "..gg", "k".repeat(32)];
+
+  it("hangs where it was drawn until something touches it", async () => {
+    const sim = await withStaysPut(HANGING, [[6, 6]]);
+    const start = sim.pushablePosition(0);
+    runUntil(sim, IDLE, 90);
+    expect(sim.pushablePosition(0)).toEqual(start);
+  });
+
+  it("falls once a hero piece walks into it", async () => {
+    const sim = await withStaysPut(HANGING, [[6, 6]]);
+    runUntil(sim, RIGHT, 40);
+    runUntil(sim, IDLE, 60);
+    expect(sim.pushablePosition(0).y + 0.5).toBeCloseTo(FLOOR, 1);
+  });
+
+  it("falls once a falling pushable lands on it", async () => {
+    // The top box falls onto the one that stays put, which then falls too.
+    const rows = [
+      "",
+      "...........pp",
+      "...........pp",
+      "",
+      "",
+      "",
+      "..........pppp",
+      "",
+      "",
+      "",
+      "",
+      "k".repeat(32),
+    ];
+    const sim = await withStaysPut(rows, [[10, 6]]);
+    expect(sim.pushableCount).toBe(2);
+    runUntil(sim, IDLE, 120);
+    // The floor is row 11 here, y = 5.5; the lower box is half a unit tall.
+    expect(sim.pushablePosition(1).y + 0.25).toBeCloseTo(5.5, 1);
+    expect(sim.pushablePosition(0).y + 0.5).toBeCloseTo(5, 1);
+  });
+
+  it("doesn't wake when only something still rests against it", async () => {
+    // A box that falls at start lands on the floor beside the one that stays put.
+    const rows = ["", "", "", "", "", "......pp...pp", "......pp...pp", "", "", "", "k".repeat(32)];
+    const sim = await withStaysPut(rows, [[11, 5]]);
+    const hanging = sim.pushablePosition(1);
+    runUntil(sim, IDLE, 90);
+    expect(sim.pushablePosition(1)).toEqual(hanging);
+  });
+
+  it("hangs again after a restart", async () => {
+    const sim = await withStaysPut(HANGING, [[6, 6]]);
+    const start = sim.pushablePosition(0);
+    runUntil(sim, RIGHT, 40);
+    runUntil(sim, IDLE, 30);
+    sim.restart();
+    runUntil(sim, IDLE, 60);
+    expect(sim.pushablePosition(0)).toEqual(start);
+  });
+});

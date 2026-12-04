@@ -94,3 +94,70 @@ function distanceToSegment2(x: number, y: number, a: CellPoint, b: CellPoint): n
   const oy = y - (a.y + t * dy);
   return ox * ox + oy * oy;
 }
+
+/**
+ * What the kid set for one entity in the editor. Each game mode reads the
+ * properties it knows: in the platformer, `staysPut` makes a pushable hang
+ * where it was drawn until something touches it.
+ */
+export interface EntityProps {
+  readonly staysPut?: boolean;
+}
+
+/**
+ * Entity properties, each anchored to one cell of its entity: cell index to
+ * properties. Anchoring to a cell, not an entity number, keeps a property
+ * with its entity when painting elsewhere changes the entity list.
+ */
+export type EntityEdits = Map<number, EntityProps>;
+
+/** The properties of the entity made of `cells`: from the first anchor among them. */
+export function propsOf(
+  entityEdits: ReadonlyMap<number, EntityProps>,
+  cells: readonly number[],
+): EntityProps {
+  for (const cell of cells) {
+    const props = entityEdits.get(cell);
+    if (props) return props;
+  }
+  return {};
+}
+
+/**
+ * Sets the properties of the entity made of `cells`, anchored to its first
+ * cell. Properties all at their defaults leave no anchor.
+ */
+export function setPropsOf(
+  entityEdits: EntityEdits,
+  cells: readonly number[],
+  props: EntityProps,
+): void {
+  for (const cell of cells) entityEdits.delete(cell);
+  const anchor = cells[0];
+  if (anchor !== undefined && props.staysPut === true) entityEdits.set(anchor, props);
+}
+
+/**
+ * Paints `value` into `edits` on each of `cells`, as `paintStroke` does
+ * along a stroke: one Undo step for a whole entity recolored or erased.
+ */
+export function paintCells(
+  read: LevelMap,
+  edits: Edits,
+  cells: readonly number[],
+  value: number,
+  step?: UndoStep,
+  onChange?: (index: number, value: number) => void,
+): boolean {
+  let changed = false;
+  for (const index of cells) {
+    const before = edits.get(index) ?? read.cells[index];
+    if (before === undefined || before === value) continue;
+    if (step && !step.has(index)) step.set(index, edits.get(index));
+    onChange?.(index, value);
+    if (read.cells[index] === value) edits.delete(index);
+    else edits.set(index, value);
+    changed = true;
+  }
+  return changed;
+}

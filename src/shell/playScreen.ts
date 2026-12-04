@@ -2,6 +2,7 @@ import { cueFor } from "../audio/cues";
 import { createSounds } from "../audio/sounds";
 import { combineInputs } from "../input/combine";
 import { createKeyboardInput } from "../input/keyboard";
+import type { EntityProps } from "../level/edits";
 import type { LevelMap } from "../level/level-map";
 import { createFixedStepper } from "../loop/fixed-step";
 import { compilePlatformer } from "../platformer/compile";
@@ -24,7 +25,12 @@ const MAX_STEPS_PER_FRAME = 5;
  * and jump buttons beside the page. With `onBack`, a Back button stops the
  * game and calls it.
  */
-export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () => void) {
+export async function playLevel(
+  root: HTMLElement,
+  map: LevelMap,
+  onBack?: () => void,
+  entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
+) {
   document.body.classList.add("playing");
   const stage = el("div", "stage");
   const leftPad = el("div", "pad left-pad");
@@ -51,7 +57,7 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
   if (onBack) cornerButtons.append(button("Back", "corner-button", goBack));
   root.append(cornerButtons);
 
-  const level = compilePlatformer(map);
+  const level = compilePlatformer(map, entityEdits);
   const simulation = await createPlatformerSimulation(level);
   if (isStopped()) {
     simulation.free();

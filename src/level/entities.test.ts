@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findEntities } from "./entities";
+import { entityAt, findEntities } from "./entities";
 import { levelMapFromRows } from "./level-map";
 
 describe("findEntities", () => {
@@ -34,5 +34,23 @@ describe("findEntities", () => {
     expect(cells).toHaveLength(red);
     expect(new Set(cells).size).toBe(red);
     expect(cells.every((i) => map.cells[i] === map.cells[0])).toBe(true);
+  });
+});
+
+describe("entityAt", () => {
+  const map = levelMapFromRows(["k....", ".....", "..gg.", "....."]);
+
+  it("finds the entity holding the tapped cell", () => {
+    expect(entityAt(map, 2 * 5 + 3)?.color).toBe("green");
+  });
+
+  it("finds the nearest entity within reach of an empty cell", () => {
+    expect(entityAt(map, 1, 1)?.color).toBe("black");
+    expect(entityAt(map, 2 * 5 + 4, 1)?.color).toBe("green");
+  });
+
+  it("finds nothing beyond reach, even at the page's edge", () => {
+    expect(entityAt(map, 3 * 5 + 0, 1)).toBeUndefined();
+    expect(entityAt(map, 4, 1)).toBeUndefined();
   });
 });
