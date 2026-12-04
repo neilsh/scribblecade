@@ -5,6 +5,8 @@ import { defineConfig } from "@playwright/test";
  * already run doesn't clash.
  */
 const PORT = 5180;
+/** The built site, for the offline test (the dev server never goes offline). */
+export const BUILT_PORT = 5181;
 const CI = Boolean(process.env["CI"]);
 const CHROMIUM_PATH = process.env["CHROMIUM_PATH"];
 
@@ -44,9 +46,17 @@ export default defineConfig({
     { name: "laptop", use: { viewport: { width: 1280, height: 720 } } },
     { name: "desktop", use: { viewport: { width: 1920, height: 1080 } } },
   ],
-  webServer: {
-    command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
-    url: `http://localhost:${PORT}/`,
-    reuseExistingServer: !CI,
-  },
+  webServer: [
+    {
+      command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
+      url: `http://localhost:${PORT}/`,
+      reuseExistingServer: !CI,
+    },
+    {
+      command: `npx vite build --outDir test-results/built-site --emptyOutDir && npx vite preview --outDir test-results/built-site --port ${BUILT_PORT} --strictPort`,
+      url: `http://localhost:${BUILT_PORT}/`,
+      reuseExistingServer: !CI,
+      timeout: 120_000,
+    },
+  ],
 });
