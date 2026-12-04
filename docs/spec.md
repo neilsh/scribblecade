@@ -449,8 +449,13 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   things pass through hooks too. Black detail on solid purple, like a car's
   window, is no hook: the hook needs the ring's empty hole under it. A
   fallen domino only slides, and a hero can step up onto it. A hung pushable
-  hangs still until touched, like one set to stay put; then it swings, and
-  its turning dies down over time. A hero piece
+  hangs still until touched, like one set to stay put. It then swings on a
+  spring that pulls it back to how it was drawn, instead of tipping under
+  its own weight. A hero piece standing on it presses down with its weight
+  (its box's area, as ink weighs), so the end it stands on dips: about 20°
+  for the heaviest hero piece at the far end, and more with several. Landing
+  adds a knock. A hero
+  piece rides the point under its feet. A hero piece
   that walks into one sets its sideways speed to walking speed times
   `0.01 / (0.01 + area)`, with its ink area in page long edges squared: a
   square a tenth of the page across goes at half speed, smaller ones nearly
