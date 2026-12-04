@@ -331,8 +331,17 @@ is not stored: it is found again from the map, which is not reread.
 Golden test levels use a separate, smaller version 0 file.
 
 Storage: IndexedDB with persistent storage requested (in memory when the
-browser won't open it). Still to come: file export and import (issue 67),
-and moving a saved level's corners from Detailed mode (issue 68). Sharing is deferred; see
+browser won't open it).
+
+**Detailed mode**, for grown-ups: holding the gallery's Grown-ups button
+for a moment turns it on until the app closes (a tap only says to hold).
+It adds, per level, Delete (a second tap confirms), Corners (back to the
+corners step for that photo; going on rereads the colors and saves over the
+level, losing its painting, which the hint says) and Export, plus Export
+all and Import. An export file is JSON (`scribblecade-levels`, version 1)
+with the saved levels and their pictures as data URLs. Importing never
+overwrites: a level whose id is already kept comes in under a new id, and
+levels that don't read are skipped and counted. Sharing is deferred; see
 [ADR 0005](adr/0005-levels-stay-on-the-device.md).
 
 ## Architecture
