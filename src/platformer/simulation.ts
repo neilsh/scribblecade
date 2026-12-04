@@ -534,7 +534,7 @@ export async function createPlatformerSimulation(
       moving.clear();
       for (const pushable of pushables) {
         const { x, y } = pushable.body.linvel();
-        if (!pushable.waiting && Math.hypot(x, y) > WAKING_SPEED) moving.add(pushable);
+        if (!pushable.waiting && x * x + y * y > WAKING_SPEED ** 2) moving.add(pushable);
       }
       world.step();
       wakeTouchedByMoving(moving);

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { applyEdits, type Edits, paintStroke, type UndoStep, undoStroke } from "./edits";
+import {
+  applyEdits,
+  type EntityEdits,
+  type Edits,
+  paintCells,
+  paintStroke,
+  propsOf,
+  setPropsOf,
+  type UndoStep,
+  undoStroke,
+} from "./edits";
 import { EMPTY_CELL, keyColorCode, levelMapFromRows } from "./level-map";
 import type { LevelMap } from "./level-map";
 
@@ -96,5 +106,43 @@ describe("undoStroke", () => {
     const step: UndoStep = new Map();
     paintStroke(read, new Map(), { x: 0, y: 0.5 }, { x: 2, y: 0.5 }, 1, RED, step);
     expect(step.size).toBe(0);
+  });
+});
+
+describe("paintCells", () => {
+  it("recolors a whole entity as one Undo step", () => {
+    const read = levelMapFromRows(["gg.", "..."]);
+    const edits: Edits = new Map();
+    const step: UndoStep = new Map();
+    expect(paintCells(read, edits, [0, 1], RED, step)).toBe(true);
+    expect(rows(applyEdits(read, edits))).toEqual(["rr.", "..."]);
+    undoStroke(read, edits, step);
+    expect(rows(applyEdits(read, edits))).toEqual(["gg.", "..."]);
+  });
+
+  it("reports no change when the cells already hold the value", () => {
+    const read = levelMapFromRows(["gg."]);
+    expect(paintCells(read, new Map(), [0, 1], GREEN)).toBe(false);
+  });
+});
+
+describe("entity properties", () => {
+  it("anchors Stays put to the first cell and clears it back to the default", () => {
+    const entityEdits: EntityEdits = new Map();
+    setPropsOf(entityEdits, [4, 5, 6], { staysPut: true });
+    expect([...entityEdits.keys()]).toEqual([4]);
+    expect(propsOf(entityEdits, [3, 4, 5]).staysPut).toBe(true);
+    setPropsOf(entityEdits, [5, 6], { staysPut: false });
+    expect(entityEdits.size).toBe(1);
+    setPropsOf(entityEdits, [4, 5, 6], { staysPut: false });
+    expect(entityEdits.size).toBe(0);
+    expect(propsOf(entityEdits, [4, 5, 6])).toEqual({});
+  });
+
+  it("keeps the property when painting nearby changes the entity's cells", () => {
+    const entityEdits: EntityEdits = new Map();
+    setPropsOf(entityEdits, [10, 11], { staysPut: true });
+    // A stroke joined more cells on; the anchor is still among them.
+    expect(propsOf(entityEdits, [8, 9, 10, 11, 12]).staysPut).toBe(true);
   });
 });
