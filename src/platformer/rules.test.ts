@@ -226,6 +226,31 @@ describe("red per thing, and red that chases", () => {
     expect(sim.chaserPosition(0)).toEqual(start);
   });
 
+  it("goes back where it was drawn when it sends a hero piece back", async () => {
+    const rows = [
+      "",
+      "",
+      "",
+      "..gg",
+      "..gg",
+      "..gg............r",
+      "................r",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(rows, { ...MAZE_RULES, redMoves: "chases" });
+    const start = sim.chaserPosition(0);
+    let sentBack = false;
+    for (let i = 0; i < 600 && !sentBack; i++) {
+      sim.step(IDLE);
+      sentBack = sim.events.some((e) => e.type === "sentBack");
+    }
+    expect(sentBack).toBe(true);
+    expect(sim.chaserPosition(0)).toEqual(start);
+    // Not caught again right away: the hero has time to get going.
+    const again = run(sim, IDLE, 30);
+    expect(again.some((e) => e.type === "sentBack")).toBe(false);
+  });
+
   it("doesn't chase through black ink", async () => {
     // A wall from the floor to the top between the hero and the red.
     const wall = Array.from({ length: 7 }, (_, y) =>

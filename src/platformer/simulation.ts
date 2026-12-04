@@ -280,7 +280,9 @@ export async function createPlatformerSimulation(
       });
     }
   }
-  const chasers = level.chasers.map((hazard) => createChaser(world, hazard, touchables));
+  const chasers = level.chasers.map((hazard, index) =>
+    createChaser(world, hazard, index, touchables),
+  );
   // Chasers slide along black ink and the page edges, and pass through
   // everything else.
   const chaseController = world.createCharacterController(CONTACT_GAP);
@@ -649,12 +651,20 @@ export async function createPlatformerSimulation(
         x: ((target.x - at.x) / nearest) * step,
         y: ((target.y - at.y) / nearest) * step,
       };
-      chaseController.computeColliderMovement(
-        chaser.mover,
-        wanted,
-        QueryFilterFlags.ONLY_FIXED | QueryFilterFlags.EXCLUDE_SENSORS,
-      );
-      const moved = chaseController.computedMovement();
+      // Moved as far as its most blocked ink box can go, so no box enters
+      // black ink. Its bounds would start inside black traced beside it.
+      let moved = wanted;
+      for (const box of chaser.boxes) {
+        chaseController.computeColliderMovement(
+          box,
+          wanted,
+          QueryFilterFlags.ONLY_FIXED | QueryFilterFlags.EXCLUDE_SENSORS,
+        );
+        const each = chaseController.computedMovement();
+        if (Math.hypot(each.x, each.y) < Math.hypot(moved.x, moved.y)) {
+          moved = { x: each.x, y: each.y };
+        }
+      }
       chaser.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
     }
   };
@@ -681,7 +691,7 @@ export async function createPlatformerSimulation(
       pushable.body.setLinvel({ x: 0, y: 0 }, true);
       pushable.body.setAngvel(0, true);
     }
-    for (const chaser of chasers) chaser.body.setTranslation(chaser.start, true);
+    for (const chaser of chasers) putChaserBack(chaser);
     collected.fill(false);
     goalsLeft = collected.length;
     won = false;
@@ -694,6 +704,7 @@ export async function createPlatformerSimulation(
       if (!hero.alive) return;
       // An object, as the query's callback sets it.
       const touched = { destroys: false, sendsBack: false };
+      const touchedChasers = new Set<number>();
       const goals = new Set<number>();
       world.intersectionsWithShape(
         hero.collider.translation(),
@@ -701,6 +712,9 @@ export async function createPlatformerSimulation(
         hero.collider.shape,
         (other) => {
           const thing = touchables.get(other.handle);
+          if (thing?.kind === "hazard" && thing.chaser !== undefined) {
+            touchedChasers.add(thing.chaser);
+          }
           if (thing?.kind === "hazard" && thing.sendsBack) touched.sendsBack = true;
           else if (thing?.kind === "hazard") touched.destroys = true;
           else if (thing?.kind === "goal") goals.add(thing.index);
@@ -719,6 +733,12 @@ export async function createPlatformerSimulation(
       if (touched.sendsBack && !touched.destroys) {
         const { x, y } = hero.body.translation();
         putBack(hero);
+        // A chaser that sent it back goes back too, or it would wait on the
+        // hero's start and send it back forever.
+        for (const index of touchedChasers) {
+          const chaser = chasers[index];
+          if (chaser) putChaserBack(chaser);
+        }
         events.push({ type: "sentBack", piece, x, y });
       } else if (touched.destroys) {
         hero.alive = false;
@@ -843,6 +863,8 @@ export async function createPlatformerSimulation(
       });
     },
     free() {
+      world.removeCharacterController(controller);
+      world.removeCharacterController(chaseController);
       world.free();
     },
   };
@@ -851,13 +873,18 @@ export async function createPlatformerSimulation(
 /** Something a hero piece can touch: a goal (by index) or red ink. */
 type Touchable =
   | { readonly kind: "goal"; readonly index: number }
-  | { readonly kind: "hazard"; readonly sendsBack: boolean };
+  | {
+      readonly kind: "hazard";
+      readonly sendsBack: boolean;
+      /** The chaser it is part of, if it moves. */
+      readonly chaser?: number;
+    };
 
 /** A red thing that chases the hero pieces. */
 interface Chaser {
   readonly body: RigidBody;
-  /** A sensor box over its bounds that the chase controller moves; touching it does nothing. */
-  readonly mover: Collider;
+  /** Its ink boxes, deadly sensors that the chase controller moves. */
+  readonly boxes: readonly Collider[];
   /** Where its middle starts. */
   readonly start: Position;
 }
@@ -866,26 +893,38 @@ interface Chaser {
  * A chasing red thing: a kinematic body at its bounds' middle, holding a
  * deadly sensor per ink box (added to `touchables`).
  */
-function createChaser(world: World, hazard: Hazard, touchables: Map<number, Touchable>): Chaser {
+function createChaser(
+  world: World,
+  hazard: Hazard,
+  index: number,
+  touchables: Map<number, Touchable>,
+): Chaser {
   const { bounds } = hazard;
   const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   const body = world.createRigidBody(
     RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y),
   );
-  for (const box of hazard.boxes) {
+  const boxes = hazard.boxes.map((box) => {
     const collider = world.createCollider(
       ColliderDesc.cuboid(box.width / 2, box.height / 2)
         .setTranslation(box.x + box.width / 2 - start.x, box.y + box.height / 2 - start.y)
         .setSensor(true),
       body,
     );
-    touchables.set(collider.handle, { kind: "hazard", sendsBack: hazard.sendsBack });
-  }
-  const mover = world.createCollider(
-    ColliderDesc.cuboid(bounds.width / 2, bounds.height / 2).setSensor(true),
-    body,
-  );
-  return { body, mover, start };
+    touchables.set(collider.handle, {
+      kind: "hazard",
+      sendsBack: hazard.sendsBack,
+      chaser: index,
+    });
+    return collider;
+  });
+  return { body, boxes, start };
+}
+
+/** Puts a chaser back where it was drawn. */
+function putChaserBack(chaser: Chaser): void {
+  chaser.body.setTranslation(chaser.start, true);
+  chaser.body.setNextKinematicTranslation(chaser.start);
 }
 
 /**

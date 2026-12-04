@@ -207,8 +207,8 @@ that match no preset show on the game button as "My rules".
   stays harmless and still) glides towards the nearest hero piece in play,
   slower than a hero runs (0.12 page long edges per second), through the
   air even in Jump. It slides along black ink and the page edges and passes
-  through everything else. A restart puts it back where it was drawn; a
-  hero piece sent back does not.
+  through everything else. A restart puts it back where it was drawn, and
+  so does sending a hero piece back, or it would wait on the hero's start.
 - **Per thing**: picking a purple thing shows Falls and Stays put; picking
   a red thing shows Destroys / Sends back and Stays / Chases. Each
   overrides the level's value for that thing only. A hero piece touching
