@@ -379,9 +379,10 @@ What `src/vision/` does today, from the flattened page to the level map:
    thick on average) lying wholly within 2% of the page edge, and ink that
    touches the page edge but reaches no further in than 4%. Last, close
    small gaps in scribbled fills: empty gaps up to 2 cells wide between ink
-   of one color, and empty holes of up to 48 cells enclosed by one color,
-   take that color. Only empty cells change, and a cell two colors reach
-   stays empty. On the platformer fixtures this cuts collider rectangles by
+   of one color, and empty holes of up to 48 cells enclosed by one color
+   other than black, take that color. Only empty cells change, never one
+   touching another color's ink, and a cell two colors reach stays empty.
+   A small black ring, like a window, stays open. On the platformer fixtures this cuts collider rectangles by
    a fifth to a half.
 
 Entities merge same-color cells up to 2 empty or other-color cells apart.

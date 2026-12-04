@@ -45,6 +45,8 @@ const FRINGE_NEIGHBORS = 3;
 const FLECK_CELLS = 48;
 /** See `closeGaps`: enclosed holes up to this many cells fill. */
 const HOLE_CELLS = 48;
+/** Black ink; its small holes stay open (see `closeGaps`). */
+const BLACK = keyColorCode("black");
 
 /**
  * Removes a printed frame's black line from along the page edges.
@@ -238,8 +240,10 @@ export function dropStrays(map: LevelMap): LevelMap {
  *   fill with that color. Bigger holes, such as the inside of an outline,
  *   stay empty.
  *
- * Only empty cells change, so no color grows into another's ink, and a cell
- * two colors both reach stays empty.
+ * Only empty cells change, and only those not touching another color's ink,
+ * so no color grows into or along another's ink; a cell two colors both
+ * reach stays empty. Black holes stay open too: a small black ring, like a
+ * window, is drawn that way on purpose.
  */
 export function closeGaps(map: LevelMap): LevelMap {
   const { width, height } = map;
@@ -260,6 +264,10 @@ export function closeGaps(map: LevelMap): LevelMap {
         const i = y * width + x;
         if (map.cells[i] !== EMPTY_CELL) continue;
         if (anyAround(grown, width, height, x, y, (v) => v === 0, true)) continue;
+        // Never fill right up against another color's ink.
+        if (anyAround(map.cells, width, height, x, y, (v) => v !== EMPTY_CELL && v !== code)) {
+          continue;
+        }
         claims[i] = claims[i] === EMPTY_CELL ? code : CONTESTED;
       }
     }
@@ -301,7 +309,7 @@ function anyAround(
 /**
  * Fills, in place, each group of empty cells (side by side, not touching the
  * map's edge) of up to `HOLE_CELLS` cells whose neighbors are all ink of one
- * color.
+ * color other than black.
  */
 function fillHoles(map: LevelMap): void {
   const { width, height, cells } = map;
@@ -332,7 +340,7 @@ function fillHoles(map: LevelMap): void {
         }
       }
     }
-    if (fillable && border !== undefined && members.length <= HOLE_CELLS) {
+    if (fillable && border !== undefined && border !== BLACK && members.length <= HOLE_CELLS) {
       for (const i of members) cells[i] = border;
     }
   }

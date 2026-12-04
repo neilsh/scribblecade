@@ -211,6 +211,18 @@ describe("cleanUp keeps ground drawn near the bottom edge", () => {
   });
 });
 
+/** A blue ring around an empty `w` by `h` hole. */
+function ring(w: number, h: number): LevelMap {
+  return page(Math.max(w, h) + 6, (grid) => {
+    for (let y = 2; y < h + 4; y++) {
+      for (let x = 2; x < w + 4; x++) {
+        const inside = x > 2 && x < w + 3 && y > 2 && y < h + 3;
+        if (!inside) set(grid, x, y, "b");
+      }
+    }
+  });
+}
+
 describe("closeGaps", () => {
   it("fills gaps up to 2 cells wide between strokes of one color", () => {
     const map = levelMapFromRows([
@@ -254,6 +266,34 @@ describe("closeGaps", () => {
       }
     });
     expect(rows(closeGaps(outline))[10]).toBe("..r..............r..");
+  });
+
+  it("never grows one color along another's ink", () => {
+    const map = levelMapFromRows(["......", ".rg.r.", ".rg.r.", ".rg.r.", "......"]);
+    expect(rows(closeGaps(map))).toEqual(rows(map));
+  });
+
+  it("leaves a small hole in black ink open, like a window", () => {
+    const map = levelMapFromRows([
+      "........",
+      ".kkkkkk.",
+      ".k....k.",
+      ".k....k.",
+      ".k....k.",
+      ".k....k.",
+      ".kkkkkk.",
+      "........",
+    ]);
+    expect(rows(closeGaps(map))).toEqual(rows(map));
+  });
+
+  it("fills holes up to 48 cells, not 49, and none that touch the page's edge", () => {
+    expect(rows(closeGaps(ring(6, 8)))[6]?.slice(3, 9)).toBe("bbbbbb");
+    expect(rows(closeGaps(ring(7, 7)))[6]?.slice(3, 10)).toBe(".......");
+    const edge = levelMapFromRows(
+      ["bbbbb", "b...b", "b...b", "b...b", "bbbbb"].map((r) => r.replace(/^b/, ".")),
+    );
+    expect(rows(closeGaps(edge))[2]).toBe("....b");
   });
 
   it("never fills across another color, and a cell two colors reach stays empty", () => {
