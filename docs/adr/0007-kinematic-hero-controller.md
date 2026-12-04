@@ -2,7 +2,7 @@
 
 Each hero piece is a kinematic body that Rapier's character controller moves,
 with a capsule collider. We picked it over a dynamic hero after running both
-on the same synthetic levels (PR #24, spike commits 7e452d2 and f2707fa). It
+on the same synthetic levels (PR #24, spike commits 7e452d2 and 679c817). It
 passes every simulation test as is, it keeps its exact gap to walls and
 floors, and it stays on the ground walking down stairs, so a kid's jump there
 always works. Both controllers were compared by measurement only; nobody has
