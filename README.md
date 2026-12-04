@@ -40,7 +40,7 @@ To report a bug or suggest an idea, open an issue. See
 
 ## Development
 
-Requires Node 22.12 or newer.
+Requires Node 26 or newer.
 
 ```sh
 npm install
