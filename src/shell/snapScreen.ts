@@ -16,7 +16,7 @@ import { VisionClient } from "./visionClient";
 import { openLevelStore } from "../saving/indexeddb-store";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
 import { decodePicture, encodePicture } from "./pictures";
-import { exportLevels, importLevels, withFreshIds } from "../saving/level-export";
+import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../saving/level-export";
 import { showGalleryScreen } from "./galleryScreen";
 import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
@@ -219,9 +219,21 @@ export function mountSnapScreen(root: HTMLElement): void {
       },
       onImport: (file) => {
         void (async () => {
-          const { levels: incoming, skipped } = importLevels(await file.text());
+          if (file.size > MAX_IMPORT_BYTES) {
+            gallery.say("That file is too big.");
+            return;
+          }
+          let read: ReturnType<typeof importLevels>;
+          try {
+            read = importLevels(await file.text());
+          } catch (error) {
+            console.error(error);
+            gallery.say("That file isn't a levels file.");
+            return;
+          }
+          const { levels: incoming, skipped } = read;
           const levelStore = await store;
-          const kept = new Set((await levelStore.list()).map((level) => level.id));
+          const kept = new Set(await levelStore.ids());
           const fresh = withFreshIds(incoming, kept, () => crypto.randomUUID());
           await Promise.all(fresh.map((level) => levelStore.put(level)));
           const shownAgain = await showGallery();
@@ -229,7 +241,7 @@ export function mountSnapScreen(root: HTMLElement): void {
           shownAgain?.say(skipped > 0 ? `${added} ${String(skipped)} couldn't be read.` : added);
         })().catch((error: unknown) => {
           console.error(error);
-          gallery.say("That file isn't a levels file.");
+          gallery.say("Couldn't add those levels. Is the device full?");
         });
       },
     });

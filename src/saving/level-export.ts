@@ -1,4 +1,6 @@
-import { isSavedLevel, type SavedLevel } from "./saved-level";
+import { KEY_COLORS, type LevelMap } from "../level/level-map";
+import type { Feel } from "../platformer/simulation";
+import { SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";
 
 /** An export file: saved levels as JSON, their pictures as data URLs. */
 const FORMAT = "scribblecade-levels";
@@ -18,7 +20,8 @@ async function toDataUrl(file: Blob): Promise<string> {
 
 function fromDataUrl(url: unknown): Blob | undefined {
   if (typeof url !== "string") return undefined;
-  const match = /^data:([\w/+.-]*);base64,(.*)$/u.exec(url);
+  // Pictures only: a saved level's pictures are always images.
+  const match = /^data:(image\/[\w+.-]+);base64,(.*)$/u.exec(url);
   if (!match) return undefined;
   try {
     const binary = atob(match[2] ?? "");
@@ -60,6 +63,9 @@ export interface ImportResult {
  * Reads an export file's levels. Throws when the text isn't an export file at
  * all; levels inside it that don't read are counted in `skipped`.
  */
+/** Export files bigger than this are refused, so a tablet doesn't run out of memory. */
+export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
+
 export function importLevels(text: string): ImportResult {
   const file: unknown = JSON.parse(text);
   if (typeof file !== "object" || file === null) throw new Error("Not a levels file.");
@@ -78,29 +84,113 @@ export function importLevels(text: string): ImportResult {
 function readLevel(record: unknown): SavedLevel | undefined {
   if (typeof record !== "object" || record === null) return undefined;
   const fields = record as Partial<Record<keyof SavedLevel, unknown>>;
-  const { map } = fields;
-  if (typeof map !== "object" || map === null) return undefined;
-  const { width, height, cells } = map as Partial<Record<"width" | "height" | "cells", unknown>>;
+  const map = readMap(fields.map);
+  const [photo, page, evenPage] = PICTURES.map((key) => fromDataUrl(fields[key]));
+  const { id, savedAt, version, corners, teachTaps, colorKey, edits, entityEdits } = fields;
   if (
-    typeof width !== "number" ||
-    typeof height !== "number" ||
-    !Array.isArray(cells) ||
-    cells.length !== width * height ||
-    !cells.every((cell) => typeof cell === "number")
+    !map ||
+    !photo ||
+    !page ||
+    !evenPage ||
+    version !== SAVED_LEVEL_VERSION ||
+    typeof id !== "string" ||
+    typeof savedAt !== "number" ||
+    !isCorners(corners) ||
+    !isList<SavedLevel["teachTaps"][number]>(teachTaps, isTeachTap) ||
+    !isColorKey(colorKey) ||
+    !isList<SavedLevel["edits"][number]>(edits, (edit) =>
+      isPair(edit, map.cells.length, (value) => isWhole(value) && value < CELL_VALUES),
+    ) ||
+    !isList<SavedLevel["entityEdits"][number]>(entityEdits, (edit) =>
+      isPair(edit, map.cells.length, isProps),
+    )
   ) {
     return undefined;
   }
-  const pictures = PICTURES.map((key) => fromDataUrl(fields[key]));
-  if (pictures.some((picture) => picture === undefined)) return undefined;
-  const [photo, page, evenPage] = pictures;
-  const level: unknown = {
-    ...fields,
+  // Built field by field, so nothing else in the file is kept.
+  const level: SavedLevel = {
+    version,
+    id,
+    savedAt,
     photo,
     page,
     evenPage,
-    map: { width, height, cells: Uint8Array.from(cells) },
+    corners,
+    teachTaps,
+    colorKey,
+    map,
+    edits,
+    entityEdits,
+    ...(isFeel(fields.feel) ? { feel: fields.feel } : {}),
   };
-  return isSavedLevel(level) ? level : undefined;
+  return level;
+}
+
+/** Cell values: empty plus the five key colors. */
+const CELL_VALUES = KEY_COLORS.length + 1;
+
+function readMap(value: unknown): LevelMap | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { width, height, cells } = value as Partial<Record<keyof LevelMap, unknown>>;
+  if (!isWhole(width) || !isWhole(height) || width < 1 || height < 1) return undefined;
+  if (!Array.isArray(cells) || cells.length !== width * height) return undefined;
+  if (!cells.every((cell) => isWhole(cell) && cell < CELL_VALUES)) return undefined;
+  return { width, height, cells: Uint8Array.from(cells) };
+}
+
+function isWhole(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isPoint(value: unknown): value is { x: number; y: number } {
+  if (typeof value !== "object" || value === null) return false;
+  const { x, y } = value as Partial<Record<"x" | "y", unknown>>;
+  return Number.isFinite(x) && Number.isFinite(y);
+}
+
+function isCorners(value: unknown): value is SavedLevel["corners"] {
+  return Array.isArray(value) && value.length === 4 && value.every(isPoint);
+}
+
+function isTeachTap(value: unknown): boolean {
+  if (!isPoint(value) || !("color" in value)) return false;
+  const { color } = value;
+  return KEY_COLORS.some((key) => key === color);
+}
+
+function isColorKey(value: unknown): value is SavedLevel["colorKey"] {
+  if (typeof value !== "object" || value === null) return false;
+  const shades = value as Partial<Record<string, unknown>>;
+  return KEY_COLORS.every((color) => {
+    const shade = shades[color];
+    return Array.isArray(shade) && shade.length === 3 && shade.every(Number.isFinite);
+  });
+}
+
+function isProps(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { staysPut } = value as Partial<Record<"staysPut", unknown>>;
+  return staysPut === undefined || typeof staysPut === "boolean";
+}
+
+function isFeel(value: unknown): value is Feel {
+  if (typeof value !== "object" || value === null) return false;
+  const { jump, speed } = value as Partial<Record<keyof Feel, unknown>>;
+  return [jump, speed].every((step) => step === 0 || step === 1 || step === 2);
+}
+
+function isPair(value: unknown, cells: number, isValue: (value: unknown) => boolean): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    isWhole(value[0]) &&
+    value[0] < cells &&
+    isValue(value[1])
+  );
+}
+
+function isList<T>(value: unknown, isItem: (item: unknown) => boolean): value is T[] {
+  return Array.isArray(value) && value.every(isItem);
 }
 
 /**

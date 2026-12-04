@@ -66,14 +66,46 @@ describe("exporting and importing levels", () => {
     expect(skipped).toBe(2);
   });
 
+  it("skips levels with broken insides", async () => {
+    const text = await exportLevels([level("a", 1)]);
+    const file: unknown = JSON.parse(text);
+    if (typeof file !== "object" || file === null || !("levels" in file))
+      throw new Error("no levels");
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test made this file just above
+    const { levels: list } = file as { levels: Record<string, unknown>[] };
+    const good = list[0] ?? {};
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test made this file just above
+    const map = good["map"] as Record<string, unknown>;
+    list.push(
+      { ...good, corners: [] },
+      { ...good, edits: [["x", 1]] },
+      { ...good, edits: [[99, 1]] },
+      { ...good, colorKey: undefined },
+      { ...good, map: { ...map, cells: [0, 0, 0, 0, 0, 300] } },
+      { ...good, map: { ...map, width: 0.5 } },
+      { ...good, page: "data:;base64,AAAA" },
+    );
+    const { levels, skipped } = importLevels(JSON.stringify(file));
+    expect(levels).toHaveLength(1);
+    expect(skipped).toBe(7);
+    // Only a level's own fields are kept.
+    list.splice(1);
+    list[0] = { ...good, extra: "junk" };
+    expect(importLevels(JSON.stringify(file)).levels[0]).not.toHaveProperty("extra");
+  });
+
   it("never overwrites a level already kept", async () => {
     const store = memoryLevelStore();
     await store.put(level("a", 1));
     let n = 0;
-    const incoming = withFreshIds([level("a", 5), level("b", 6)], new Set(["a"]), () => {
-      n++;
-      return `new-${String(n)}`;
-    });
+    const incoming = withFreshIds(
+      [level("a", 5), level("b", 6)],
+      new Set(await store.ids()),
+      () => {
+        n++;
+        return `new-${String(n)}`;
+      },
+    );
     await Promise.all(incoming.map((l) => store.put(l)));
     expect(new Set((await store.list()).map((l) => l.id))).toEqual(new Set(["a", "b", "new-1"]));
     await store.delete("a");

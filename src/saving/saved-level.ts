@@ -49,10 +49,12 @@ export interface LevelStore {
   /** Every saved level, last saved first. */
   list(): Promise<SavedLevel[]>;
   delete(id: string): Promise<void>;
+  /** Every id kept, including levels this version can't open. */
+  ids(): Promise<string[]>;
 }
 
 /** Whether a stored record is a level this version can open. */
-export function isSavedLevel(record: unknown): record is SavedLevel {
+function isSavedLevel(record: unknown): record is SavedLevel {
   if (typeof record !== "object" || record === null) return false;
   const fields = record as Partial<Record<keyof SavedLevel, unknown>>;
   return (
@@ -89,5 +91,6 @@ export function memoryLevelStore(): LevelStore {
       levels.delete(id);
       return Promise.resolve();
     },
+    ids: () => Promise.resolve([...levels.keys()]),
   };
 }

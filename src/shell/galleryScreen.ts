@@ -6,6 +6,9 @@ import { fillInk } from "./editScreen";
 /** How long a grown-up holds the Grown-ups button to turn Detailed mode on. */
 const HOLD_MS = 1500;
 
+/** How long a tapped Delete waits for the second tap that confirms it. */
+const DISARM_MS = 4000;
+
 /** Detailed mode lasts until the app closes. */
 let detailed = false;
 
@@ -55,6 +58,11 @@ export function showGalleryScreen(
           }
           sure.dataset["armed"] = "yes";
           sure.textContent = "Sure? Delete";
+          // Unasked, it goes back to plain Delete after a few seconds.
+          setTimeout(() => {
+            delete sure.dataset["armed"];
+            sure.textContent = "Delete";
+          }, DISARM_MS);
         });
         sure.setAttribute("aria-label", `Delete level ${String(n + 1)}`);
         const corners = button("Corners", () => {
@@ -103,7 +111,11 @@ export function showGalleryScreen(
     const hold = button("Grown-ups", () => {
       hint.textContent = "Grown-ups: press and hold.";
     });
-    hold.classList.add("small-button");
+    hold.classList.add("small-button", "hold-button");
+    // A long press must not open the browser's own menu instead.
+    hold.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    });
     let timer: ReturnType<typeof setTimeout> | undefined;
     hold.addEventListener("pointerdown", () => {
       timer = setTimeout(() => {
