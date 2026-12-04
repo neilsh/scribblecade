@@ -447,7 +447,8 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   spring that pulls it back to how it was drawn, instead of tipping under
   its own weight. A hero piece standing on it presses down with its weight
   (its box's area, as ink weighs), so the end it stands on dips: about 20°
-  for the heaviest hero piece at the far end. Landing adds a knock. A hero
+  for the heaviest hero piece at the far end, and more with several. Landing
+  adds a knock. A hero
   piece rides the point under its feet. A hero piece
   that walks into one sets its sideways speed to walking speed times
   `0.01 / (0.01 + area)`, with its ink area in page long edges squared: a

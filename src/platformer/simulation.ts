@@ -25,7 +25,7 @@ import {
   RUN_SPEED,
   STEP_UP_FRACTION,
   STEPS_PER_SECOND,
-  SWING_SETTLE_SECONDS,
+  SWING_DAMPING_RATIO,
   SWING_TILT,
   TOPPLE_RATIO,
   TURN_DAMPING,
@@ -768,7 +768,7 @@ function createPushable(world: World, shape: Pushable, heroMass: number): Pushab
  * Hangs `body` on a hinge at `pivot`, with a spring that pulls it back to
  * the angle it was drawn at. The spring is as stiff as tilts it by
  * `SWING_TILT` radians under a hero piece of `heroMass` at its far end, and
- * damped so it settles in about `SWING_SETTLE_SECONDS`.
+ * damped by `SWING_DAMPING_RATIO`.
  */
 function hangOnHook(
   world: World,
@@ -793,7 +793,16 @@ function hangOnHook(
     Math.hypot(bounds.x + bounds.width - pivot.x, bounds.y + bounds.height - pivot.y),
   );
   const stiffness = (Math.max(heroMass, MIN_SWING_LOAD) * GRAVITY * reach) / SWING_TILT;
-  joint.configureMotorPosition(0, stiffness, stiffness * SWING_SETTLE_SECONDS * 0.05);
+  // Damped against its turning inertia about the hook, so a long, heavy arm
+  // settles as calmly as a small ring.
+  const com = body.worldCom();
+  const inertia =
+    body.principalInertia() + body.mass() * ((com.x - pivot.x) ** 2 + (com.y - pivot.y) ** 2);
+  joint.configureMotorPosition(
+    0,
+    stiffness,
+    2 * SWING_DAMPING_RATIO * Math.sqrt(stiffness * inertia),
+  );
 }
 
 function createHero(world: World, box: Box): HeroPiece {

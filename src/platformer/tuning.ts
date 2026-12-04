@@ -59,5 +59,8 @@ export const TURN_DAMPING = 1.5;
  * end: about 20°, enough to see.
  */
 export const SWING_TILT = 0.35;
-/** About how long a swing takes to settle after a push, in seconds. */
-export const SWING_SETTLE_SECONDS = 1;
+/**
+ * How damped a swing's spring is: 1 settles without overshooting, lower
+ * values swing past and back a little first.
+ */
+export const SWING_DAMPING_RATIO = 0.7;
