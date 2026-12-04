@@ -152,3 +152,16 @@
 .snap .big-button.go {
   background: #7ed98a;
 }
+
+/* Short sideways screens: with Keep going, three start buttons in one row. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .snap.start .buttons {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .snap.start .big-button {
+    min-width: 0;
+    padding: 12px 14px;
+  }
+}
