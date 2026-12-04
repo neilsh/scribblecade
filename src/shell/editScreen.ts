@@ -655,7 +655,7 @@ export function showEditScreen(
   );
   toolButtons.set(
     "stickers",
-    toolButton("Stickers", "Stickers", () => {
+    toolButton("Stickers", "★", () => {
       if (tool !== "stickers") beforeStickers = tool;
       tool = "stickers";
       showChoices();
