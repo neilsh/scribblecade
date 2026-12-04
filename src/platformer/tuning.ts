@@ -19,6 +19,12 @@ export const RUN_SPEED = 0.35;
 /** Fastest fall, in page long edges per second. */
 export const MAX_FALL_SPEED = 1.2;
 
+/**
+ * Highest double jump, from where it starts. A hero piece gets one double
+ * jump, a jump in the air, each time it leaves the ground.
+ */
+export const DOUBLE_JUMP_HEIGHT = 0.12;
+
 /** A jump still works this long after walking off a ledge. */
 export const COYOTE_SECONDS = 0.1;
 /** A jump pressed this long before landing still happens on landing. */

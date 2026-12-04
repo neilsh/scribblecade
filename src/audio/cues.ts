@@ -9,6 +9,7 @@ const CUES: Readonly<Record<PlatformerEvent["type"], Cue | undefined>> = {
   won: "win",
   respawned: undefined,
   landed: undefined,
+  doubleJumped: undefined,
   fell: undefined,
   restarted: undefined,
 };

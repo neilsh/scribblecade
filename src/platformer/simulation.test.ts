@@ -206,15 +206,23 @@ describe("platformer simulation", () => {
   });
 
   it("jumps on landing when jump was pressed just before", async () => {
-    // Drop from a little height and find the tick the hero lands.
-    const drop = ["..gg", "..gg", "..gg", "", "", "", "", "", "k".repeat(32)].map(pad);
-    const dry = await play(drop, [[60, IDLE]]);
+    // Drop from a little height, spending the double jump at once so a late
+    // press can't use it, and find the tick the hero lands.
+    const drop = ["", "", "", "", "..gg", "..gg", "..gg", "", "", "", "", "", "k".repeat(32)].map(
+      pad,
+    );
+    const doubleJumpAtOnce: Script = [
+      [2, IDLE],
+      [1, JUMP],
+    ];
+    const dry = await play(drop, [...doubleJumpAtOnce, [90, IDLE]]);
     const floorY = dry.path.at(-1)?.y ?? 0;
-    const landed = dry.path.findIndex((p) => Math.abs(p.y - floorY) < 0.001);
-    expect(landed).toBeGreaterThan(5);
+    const landed = dry.path.findIndex((p, i) => i > 3 && Math.abs(p.y - floorY) < 0.001);
+    expect(landed).toBeGreaterThan(20);
 
     const { path } = await play(drop, [
-      [landed - 3, IDLE],
+      ...doubleJumpAtOnce,
+      [landed - 6, IDLE],
       [1, JUMP],
       [40, IDLE],
     ]);
@@ -399,6 +407,137 @@ function runUntil(
   }
   return events;
 }
+
+/** A tall, open room, so a double jump has room above it. */
+const TALL_ROOM = [
+  ...Array.from({ length: 26 }, () => ""),
+  "..gg",
+  "..gg",
+  "..gg",
+  "k".repeat(32),
+  "k".repeat(32),
+].map(pad);
+
+/** How far above where it started a run's hero got, at most. */
+function rise(path: readonly Position[]): number {
+  const start = path[0]?.y ?? 0;
+  return start - Math.min(...path.map((p) => p.y));
+}
+
+describe("platformer double jump", () => {
+  // A jump from the ground takes 24 ticks to reach its top.
+  const jumpThenDouble: Script = [
+    [10, IDLE],
+    [20, JUMP],
+    [4, IDLE],
+    [1, JUMP],
+    [60, IDLE],
+  ];
+
+  it("jumps once more in the air when jump is pressed again", async () => {
+    const single = await play(TALL_ROOM, [
+      [10, IDLE],
+      [20, JUMP],
+      [65, IDLE],
+    ]);
+    const double = await play(TALL_ROOM, jumpThenDouble);
+    // A jump from the ground rises about 2.56 units (a little less in
+    // fixed steps), and one from its top about 1.92 more.
+    expect(rise(single.path)).toBeGreaterThan(2.4);
+    expect(rise(double.path) - rise(single.path)).toBeGreaterThan(1.8);
+    expect(rise(double.path) - rise(single.path)).toBeLessThan(1.95);
+  });
+
+  it("tells where its feet were when it double jumped", async () => {
+    const { path, events } = await play(TALL_ROOM, jumpThenDouble);
+    const doubles = events.filter((e) => e.type === "doubleJumped");
+    expect(doubles).toHaveLength(1);
+    const double = doubles[0];
+    // The double jump is the 35th step; its event names where the step began.
+    const before = path[33];
+    expect(double?.type === "doubleJumped" && double.piece).toBe(0);
+    expect(double?.type === "doubleJumped" && double.x).toBeCloseTo(before?.x ?? 0, 5);
+    expect(double?.type === "doubleJumped" && double.y).toBeCloseTo(
+      (before?.y ?? 0) + HERO_HALF_HEIGHT,
+      5,
+    );
+  });
+
+  it("double jumps only once until it lands", async () => {
+    const twice = await play(TALL_ROOM, [...jumpThenDouble.slice(0, 4), [10, IDLE], [60, IDLE]]);
+    const thrice = await play(TALL_ROOM, [
+      ...jumpThenDouble.slice(0, 4),
+      [10, IDLE],
+      [1, JUMP],
+      [59, IDLE],
+    ]);
+    expect(thrice.path).toEqual(twice.path);
+    expect(thrice.events.filter((e) => e.type === "doubleJumped")).toHaveLength(1);
+  });
+
+  it("can double jump again after landing", async () => {
+    const { path, events } = await play(TALL_ROOM, [
+      ...jumpThenDouble,
+      [60, IDLE],
+      ...jumpThenDouble,
+    ]);
+    const firstRun = path.slice(0, 155);
+    const secondRun = path.slice(155);
+    expect(rise(secondRun)).toBeCloseTo(rise(firstRun), 2);
+    expect(events.filter((e) => e.type === "doubleJumped")).toHaveLength(2);
+  });
+
+  it("double jumps after walking off a ledge", async () => {
+    // Find the tick the hero walks off the platform's edge.
+    const dry = await play(STEP_DOWN, [[60, RIGHT]]);
+    const restY = dry.path[0]?.y ?? 0;
+    const leftGround = dry.path.findIndex((p) => p.y > restY + 0.001);
+    expect(leftGround).toBeGreaterThan(0);
+
+    // Well past the moment a jump from the ledge still works.
+    const { path, events } = await play(STEP_DOWN, [
+      [leftGround + 15, RIGHT],
+      [1, RIGHT_JUMP],
+      [30, RIGHT],
+    ]);
+    const pressedAt = path[leftGround + 14]?.y ?? 0;
+    const after = path.slice(leftGround + 15);
+    expect(pressedAt - Math.min(...after.map((p) => p.y))).toBeGreaterThan(1);
+    expect(events.some((e) => e.type === "doubleJumped")).toBe(true);
+  });
+
+  it("jumps from the ledge, not double jumps, just after walking off it", async () => {
+    const dry = await play(STEP_DOWN, [[60, RIGHT]]);
+    const restY = dry.path[0]?.y ?? 0;
+    const leftGround = dry.path.findIndex((p) => p.y > restY + 0.001);
+
+    const lateJump: Script = [
+      [leftGround + 3, RIGHT],
+      [1, RIGHT_JUMP],
+      [10, RIGHT],
+    ];
+    const once = await play(STEP_DOWN, [...lateJump, [20, RIGHT]]);
+    expect(once.events.filter((e) => e.type === "doubleJumped")).toHaveLength(0);
+    // So the double jump is still there for the next press.
+    const twice = await play(STEP_DOWN, [...lateJump, [1, RIGHT_JUMP], [20, RIGHT]]);
+    expect(twice.events.filter((e) => e.type === "doubleJumped")).toHaveLength(1);
+  });
+
+  it("can double jump again after it respawns", async () => {
+    // A hero over a pit: it falls off the bottom and starts again.
+    const pit = ["", "..gg", "..gg", "..gg", "", "", "", ""].map(pad);
+    const sim = await simulate(compilePlatformer(levelMapFromRows(pit)));
+    sim.step(JUMP); // the double jump, spent while falling
+    for (let i = 0; i < 300 && !sim.events.some((e) => e.type === "respawned"); i++) {
+      sim.step(IDLE);
+    }
+    const start = sim.heroPosition(0);
+    sim.step(JUMP);
+    expect(sim.events.map((e) => e.type)).toContain("doubleJumped");
+    sim.step(IDLE);
+    expect(sim.heroPosition(0).y).toBeLessThan(start.y);
+  });
+});
 
 describe("platformer goals and hazards", () => {
   /** A floor with two goals to the right of the hero. */
