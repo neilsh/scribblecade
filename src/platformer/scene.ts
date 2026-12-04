@@ -6,7 +6,8 @@ import type { Box, PlatformerLevel } from "./compile";
  * What the platformer looks like: terrain and red ink drawn once; then the
  * moving things, whose ids match the simulation's transforms: one sprite per
  * hero piece (its index), drawn as the kid drew it, then one per pushable
- * (see `pushableSpriteId`), then one per goal (see `goalSpriteId`).
+ * (see `pushableSpriteId`), then one per goal (see `goalSpriteId`), then
+ * one per chasing red thing (see `chaserSpriteId`).
  */
 export function platformerScene(level: PlatformerLevel): SceneSetup {
   return {
@@ -15,7 +16,9 @@ export function platformerScene(level: PlatformerLevel): SceneSetup {
     rects: [
       ...level.terrain.map((box) => ({ ...box, color: "black" as const })),
       ...level.hooks.map((box) => ({ ...box, color: "black" as const })),
-      ...level.hazards.map((box) => ({ ...box, color: "red" as const })),
+      ...level.hazards.flatMap((hazard) =>
+        hazard.boxes.map((box) => ({ ...box, color: "red" as const })),
+      ),
       ...level.harmlessRed.map((box) => ({ ...box, color: "red" as const })),
     ],
     sprites: [
@@ -38,6 +41,10 @@ export function platformerScene(level: PlatformerLevel): SceneSetup {
       ...level.goals.map((goal, index) =>
         inkSprite(goalSpriteId(level, index), goal.boxes, "blue", goal.bounds),
       ),
+      ...level.chasers.map((chaser, index) =>
+        // Placed by its center, as the simulation reports it.
+        inkSprite(chaserSpriteId(level, index), chaser.boxes, "red", center(chaser.bounds)),
+      ),
     ],
   };
 }
@@ -50,6 +57,11 @@ export function pushableSpriteId(level: PlatformerLevel, pushable: number): numb
 /** The sprite id of a goal: goals come after the hero pieces and pushables. */
 export function goalSpriteId(level: PlatformerLevel, goal: number): number {
   return level.heroStarts.length + level.pushables.length + goal;
+}
+
+/** The sprite id of a chasing red thing: chasers come after the goals. */
+export function chaserSpriteId(level: PlatformerLevel, chaser: number): number {
+  return level.heroStarts.length + level.pushables.length + level.goals.length + chaser;
 }
 
 /** A sprite made of ink boxes, placed at `at`. */

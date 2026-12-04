@@ -104,6 +104,10 @@ function distanceToSegment2(x: number, y: number, a: CellPoint, b: CellPoint): n
  */
 export interface EntityProps {
   readonly staysPut?: boolean;
+  /** Red ink: sends a hero piece back to its start (true) or destroys it (false). */
+  readonly sendsBack?: boolean;
+  /** Red ink: chases the nearest hero piece (true) or stays where drawn (false). */
+  readonly chases?: boolean;
 }
 
 /**
@@ -112,6 +116,11 @@ export interface EntityProps {
  * with its entity when painting elsewhere changes the entity list.
  */
 export type EntityEdits = Map<number, EntityProps>;
+
+/** Whether any property is set. */
+export function hasProps(props: EntityProps): boolean {
+  return Object.values(props).some((value) => value !== undefined);
+}
 
 /** The properties of the entity made of `cells`: from the first anchor among them. */
 export function propsOf(
@@ -136,7 +145,7 @@ export function setPropsOf(
 ): void {
   for (const cell of cells) entityEdits.delete(cell);
   const anchor = cells[0];
-  if (anchor !== undefined && props.staysPut !== undefined) entityEdits.set(anchor, props);
+  if (anchor !== undefined && hasProps(props)) entityEdits.set(anchor, props);
 }
 
 /**

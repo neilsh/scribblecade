@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { levelMapFromRows } from "../level/level-map";
 import { compilePlatformer } from "./compile";
-import { goalSpriteId, platformerScene, pushableSpriteId } from "./scene";
+import { JUMP_RULES } from "./rules";
+import { chaserSpriteId, goalSpriteId, platformerScene, pushableSpriteId } from "./scene";
 
 describe("platformerScene", () => {
+  it("draws chasing red as red sprites after the goals, not as still rects", () => {
+    const rows = ["g.....bb.......r", "kkkkkkb.....kkkr"];
+    const level = compilePlatformer(levelMapFromRows(rows), new Map(), {
+      ...JUMP_RULES,
+      redMoves: "chases",
+    });
+    const scene = platformerScene(level);
+    expect(scene.rects.filter((r) => r.color === "red")).toEqual([]);
+    const chaser = scene.sprites.find((s) => s.id === chaserSpriteId(level, 0));
+    expect(chaser).toMatchObject({ id: 2, x: 15.5, y: 1, color: "red" });
+  });
+
   it("draws terrain in black and each hero piece as a green sprite", () => {
     const level = compilePlatformer(levelMapFromRows(["g..............g", "kkkkkkkkkkkkkkkk"]));
     const scene = platformerScene(level);

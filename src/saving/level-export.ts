@@ -1,3 +1,4 @@
+import type { EntityProps } from "../level/edits";
 import { isGameMode } from "../level/game-mode";
 import { validRules } from "../platformer/rules";
 import { KEY_COLORS, type LevelMap } from "../level/level-map";
@@ -213,8 +214,10 @@ function isColorKey(value: unknown): value is SavedLevel["colorKey"] {
 
 function isProps(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
-  const { staysPut } = value as Partial<Record<"staysPut", unknown>>;
-  return staysPut === undefined || typeof staysPut === "boolean";
+  const fields = value as Partial<Record<keyof EntityProps, unknown>>;
+  return [fields.staysPut, fields.sendsBack, fields.chases].every(
+    (field) => field === undefined || typeof field === "boolean",
+  );
 }
 
 function isFeel(value: unknown): value is Feel {

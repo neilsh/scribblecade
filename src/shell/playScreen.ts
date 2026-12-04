@@ -86,7 +86,7 @@ export async function playLevel(
   if (onBack) cornerButtons.append(button("Back", "corner-button", goBack));
   root.append(cornerButtons);
 
-  const level = compilePlatformer(map, entityEdits, rules.purple);
+  const level = compilePlatformer(map, entityEdits, rules);
   const simulation = await createPlatformerSimulation(level, feel, rules);
   if (isStopped()) {
     simulation.free();
@@ -235,7 +235,7 @@ export async function playLevel(
   };
   const stepper = createFixedStepper(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME);
   const transforms = new Float32Array(
-    (simulation.heroCount + simulation.pushableCount) * TRANSFORM_STRIDE,
+    (simulation.heroCount + simulation.pushableCount + simulation.chaserCount) * TRANSFORM_STRIDE,
   );
   let frameRequest = 0;
   stop = () => {

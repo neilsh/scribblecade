@@ -1,6 +1,7 @@
 /**
  * The platformer's rule toggles (docs/spec.md, Rule toggles). Each has a
- * level-wide value here; purple's can also be set per thing in the editor.
+ * level-wide value here; red's and purple's can also be set per thing in
+ * the editor (see `EntityProps`).
  * Jump and Maze are named presets of them.
  */
 export interface Rules {
@@ -13,6 +14,8 @@ export interface Rules {
   readonly bottomEdge: "respawn" | "wall";
   /** What red ink does to a hero piece: destroys it, or sends it back to its start. */
   readonly red: "destroys" | "sendsBack";
+  /** Whether red ink stays where drawn, or chases the nearest hero piece. */
+  readonly redMoves: "stays" | "chases";
   /** What purple things do at the start, unless set per thing. */
   readonly purple: "falls" | "staysPut";
 }
@@ -21,6 +24,7 @@ export const JUMP_RULES: Rules = {
   controls: "jump",
   bottomEdge: "respawn",
   red: "destroys",
+  redMoves: "stays",
   purple: "falls",
 };
 
@@ -28,6 +32,7 @@ export const MAZE_RULES: Rules = {
   controls: "steer",
   bottomEdge: "wall",
   red: "sendsBack",
+  redMoves: "stays",
   purple: "falls",
 };
 
@@ -63,6 +68,7 @@ function sameRules(a: Rules, b: Rules): boolean {
     a.controls === b.controls &&
     a.bottomEdge === b.bottomEdge &&
     a.red === b.red &&
+    a.redMoves === b.redMoves &&
     a.purple === b.purple
   );
 }
@@ -71,6 +77,7 @@ const CHOICES: { readonly [K in keyof Rules]: readonly Rules[K][] } = {
   controls: ["jump", "steer"],
   bottomEdge: ["respawn", "wall"],
   red: ["destroys", "sendsBack"],
+  redMoves: ["stays", "chases"],
   purple: ["falls", "staysPut"],
 };
 
@@ -84,6 +91,9 @@ export function stepRule(rules: Rules, toggle: keyof Rules): Rules {
   }
   if (toggle === "red") {
     return { ...rules, red: rules.red === "destroys" ? "sendsBack" : "destroys" };
+  }
+  if (toggle === "redMoves") {
+    return { ...rules, redMoves: rules.redMoves === "stays" ? "chases" : "stays" };
   }
   return { ...rules, purple: rules.purple === "falls" ? "staysPut" : "falls" };
 }
@@ -100,6 +110,7 @@ export function validRules(saved: unknown): Rules {
     controls: pick("controls"),
     bottomEdge: pick("bottomEdge"),
     red: pick("red"),
+    redMoves: pick("redMoves"),
     purple: pick("purple"),
   };
 }

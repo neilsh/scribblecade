@@ -30,6 +30,7 @@ function level(id: string, savedAt: number): SavedLevel {
     entityEdits: [
       [5, { staysPut: true }],
       [4, { staysPut: false }],
+      [3, { sendsBack: true, chases: false }],
     ],
     feel: { jump: 2, speed: 0 },
     mode: "slingshot",
@@ -53,6 +54,7 @@ describe("exporting and importing levels", () => {
     expect(a?.entityEdits).toEqual([
       [5, { staysPut: true }],
       [4, { staysPut: false }],
+      [3, { sendsBack: true, chases: false }],
     ]);
     expect(a?.rules).toEqual(MAZE_RULES);
     expect(a?.feel).toEqual({ jump: 2, speed: 0 });

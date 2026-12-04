@@ -69,7 +69,9 @@ describe("compilePlatformer", () => {
         ],
       },
     ]);
-    expect(inked.hazards).toEqual([{ x: 3, y: 0, width: 1, height: 2 }]);
+    expect(inked.hazards.flatMap((hazard) => hazard.boxes)).toEqual([
+      { x: 3, y: 0, width: 1, height: 2 },
+    ]);
     expect(inked.pushables).toEqual([
       {
         bounds: { x: 0, y: 2, width: 4, height: 1 },
@@ -89,7 +91,9 @@ describe("compilePlatformer", () => {
         "kkkkkkkkkkkkkkkk",
       ]),
     );
-    expect(marked.hazards).toEqual([{ x: 12, y: 0, width: 1, height: 2 }]);
+    expect(marked.hazards.flatMap((hazard) => hazard.boxes)).toEqual([
+      { x: 12, y: 0, width: 1, height: 2 },
+    ]);
     expect(marked.harmlessRed).toEqual([{ x: 1, y: 1, width: 1, height: 1 }]);
   });
 
