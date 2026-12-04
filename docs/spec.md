@@ -193,7 +193,7 @@ that match no preset show on the game button as "My rules".
 | Moves       | jump (side view, gravity) or steer (top-down) | jump     | steer      |
 | Bottom edge | fall off (respawn at start) or wall           | fall off | wall       |
 | Red         | destroys the hero piece, or sends it back     | destroys | sends back |
-| Red moves   | stays where drawn, or chases                  | stays    | stays      |
+| Red moves   | stays where drawn, chases, or patrols         | stays    | stays      |
 | Purple      | falls at start, or stays put until touched    | falls    | falls      |
 
 - **Steer** is seen from above: nothing falls, and the hero pieces move in
@@ -209,8 +209,16 @@ that match no preset show on the game button as "My rules".
   air even in Jump. It slides along black ink and the page edges and passes
   through everything else. A restart puts it back where it was drawn, and
   so does sending a hero piece back, or it would wait on the hero's start.
+- **Patrols** (Neil, 2026-12-04): each red thing walks back and forth at
+  0.07 page long edges per second. In Jump it falls and stands on the
+  ground, and turns back at walls and at ledges, so a ledge's end is a safe
+  spot. When it sees a hero piece straight across (their heights overlap
+  and no black ink is between them) it runs at it at 0.18, still slower
+  than a hero; at a ledge it waits at the edge instead. Falling off the
+  bottom puts it back where it was drawn. In Maze it walks left and right
+  the same way, with nothing to fall from.
 - **Per thing**: picking a purple thing shows Falls and Stays put; picking
-  a red thing shows Destroys / Sends back and Stays / Chases. Each
+  a red thing shows Destroys / Sends back and Stays / Chases / Patrols. Each
   overrides the level's value for that thing only. A hero piece touching
   red that destroys and red that sends back at once is destroyed. Moves and
   the bottom edge are level-wide only: they don't make sense per thing.

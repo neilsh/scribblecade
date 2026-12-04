@@ -273,3 +273,87 @@ describe("red per thing, and red that chases", () => {
     expect(out[5]).toBeCloseTo(sim.chaserPosition(0).x);
   });
 });
+
+describe("red that patrols", () => {
+  const PATROL: Rules = { ...JUMP_RULES, redMoves: "patrols" };
+
+  it("falls to the ground and walks back and forth, turning at ledges", async () => {
+    // A ledge from x = 4 to x = 12 (cells 8 to 23), red over it, the hero
+    // far below on the left, out of sight.
+    const rows = [
+      "",
+      "...........rr",
+      "...........rr",
+      "",
+      "........kkkkkkkkkkkkkkkk",
+      "",
+      "",
+      "",
+      "gg",
+      "gg",
+      "gg",
+      "kkkk",
+    ];
+    const sim = await simulate(rows, PATROL);
+    const xs: number[] = [];
+    for (let i = 0; i < 900; i++) {
+      sim.step(IDLE);
+      xs.push(sim.chaserPosition(0).x);
+    }
+    // It landed on the ledge (top at y = 2) and stayed on it.
+    expect(sim.chaserPosition(0).y).toBeLessThan(2);
+    expect(sim.chaserPosition(0).y).toBeGreaterThan(1.3);
+    expect(Math.min(...xs)).toBeGreaterThan(4);
+    expect(Math.max(...xs)).toBeLessThan(12);
+    // It went most of the way to both ends.
+    expect(Math.min(...xs)).toBeLessThan(5);
+    expect(Math.max(...xs)).toBeGreaterThan(11);
+  });
+
+  it("runs at a hero piece it sees straight across", async () => {
+    const rows = [
+      "",
+      "",
+      "",
+      "..gg..............rr",
+      "..gg..............rr",
+      "..gg",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(rows, PATROL);
+    const start = sim.chaserPosition(0);
+    const events = run(sim, IDLE, 240);
+    expect(sim.chaserPosition(0).x).toBeLessThan(start.x);
+    expect(events.some((e) => e.type === "destroyed" || e.type === "restarted")).toBe(true);
+  });
+
+  it("doesn't see through black ink, and turns at the wall", async () => {
+    const rows = [
+      "",
+      "..........k",
+      "..........k",
+      "..gg......k.......rr",
+      "..gg......k.......rr",
+      "..gg......k",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(rows, PATROL);
+    const events = run(sim, IDLE, 900);
+    expect(events.some((e) => e.type === "destroyed")).toBe(false);
+    // The wall's right side is at x = 5.5.
+    expect(sim.chaserPosition(0).x).toBeGreaterThan(5.5);
+  });
+
+  it("comes back where it was drawn after falling off the bottom", async () => {
+    const rows = ["", "...........rr", "...........rr", "", "", "", "", "gg", "gg", "gg", "kkkk"];
+    const sim = await simulate(rows, PATROL);
+    const start = sim.chaserPosition(0);
+    let back = false;
+    for (let i = 1; i < 400 && !back; i++) {
+      sim.step(IDLE);
+      const at = sim.chaserPosition(0);
+      back = i > 10 && at.x === start.x && at.y === start.y;
+    }
+    expect(back).toBe(true);
+  });
+});

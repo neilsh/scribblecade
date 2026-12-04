@@ -44,8 +44,8 @@ export interface PlatformerLevel {
   readonly pushables: readonly Pushable[];
   /** Red entities that stay where drawn: only the ink is deadly. */
   readonly hazards: readonly Hazard[];
-  /** Red entities that chase the nearest hero piece. */
-  readonly chasers: readonly Hazard[];
+  /** Red entities that move: they chase or patrol (see `Rules.redMoves`). */
+  readonly chasers: readonly MovingHazard[];
   /**
    * Red that touches a hero piece where it starts (see `START_CLEARANCE`),
    * merged into rectangles: drawn, but not deadly.
@@ -73,9 +73,14 @@ interface InkShape {
 }
 
 /** A deadly red entity's shape, and what it does to a hero piece. */
-export interface Hazard extends InkShape {
+interface Hazard extends InkShape {
   /** Sends a hero piece back to its start instead of destroying it. */
   readonly sendsBack: boolean;
+}
+
+/** A red entity that moves, and how. */
+export interface MovingHazard extends Hazard {
+  readonly moves: "chases" | "patrols";
 }
 
 /** A purple entity's shape, and how it starts. */
@@ -135,8 +140,8 @@ export function compilePlatformer(
     boxes: mergeCellRects(onlyCells(map, entity.cells), "red").map(toBox),
     sendsBack: propsOf(entityEdits, entity.cells).sendsBack ?? rules.red === "sendsBack",
   }));
-  const chases = deadlyRed.map(
-    (entity) => propsOf(entityEdits, entity.cells).chases ?? rules.redMoves === "chases",
+  const moves = deadlyRed.map(
+    (entity) => propsOf(entityEdits, entity.cells).moves ?? rules.redMoves,
   );
   const purple = findEntities(map, "purple");
   const hooks = purple.map((entity) => findHook(map, entity));
@@ -163,8 +168,11 @@ export function compilePlatformer(
         pivot: hook && { x: hook.center.x * cellSize, y: hook.center.y * cellSize },
       };
     }),
-    hazards: hazards.filter((_, index) => !chases[index]),
-    chasers: hazards.filter((_, index) => chases[index]),
+    hazards: hazards.filter((_, index) => moves[index] === "stays"),
+    chasers: hazards.flatMap((hazard, index) => {
+      const how = moves[index];
+      return how === "chases" || how === "patrols" ? [{ ...hazard, moves: how }] : [];
+    }),
     harmlessRed: mergeCellRects(onlyCells(map, harmless), "red").map(toBox),
   };
 }

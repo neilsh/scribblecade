@@ -1,3 +1,4 @@
+import type { RedMoves } from "../platformer/rules";
 import { boundsOf } from "./entities";
 import { EMPTY_CELL, type LevelMap } from "./level-map";
 
@@ -106,8 +107,8 @@ export interface EntityProps {
   readonly staysPut?: boolean;
   /** Red ink: sends a hero piece back to its start (true) or destroys it (false). */
   readonly sendsBack?: boolean;
-  /** Red ink: chases the nearest hero piece (true) or stays where drawn (false). */
-  readonly chases?: boolean;
+  /** Red ink: how it moves (see `Rules.redMoves`). */
+  readonly moves?: RedMoves;
 }
 
 /**

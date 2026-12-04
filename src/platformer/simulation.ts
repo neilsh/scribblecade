@@ -2,6 +2,7 @@ import {
   ColliderDesc,
   JointData,
   QueryFilterFlags,
+  Ray,
   RevoluteImpulseJoint,
   RigidBodyDesc,
   RigidBodyType,
@@ -11,10 +12,12 @@ import {
 import type { Collider, RigidBody } from "@dimforge/rapier2d-deterministic-compat";
 import { TRANSFORM_STRIDE } from "../scene/scene";
 import type { Actions } from "./actions";
-import type { Box, Hazard, PlatformerLevel, Pushable } from "./compile";
+import type { Box, MovingHazard, PlatformerLevel, Pushable } from "./compile";
 import { JUMP_RULES, type Rules } from "./rules";
 import {
   CHASE_SPEED,
+  PATROL_CHASE_SPEED,
+  PATROL_SPEED,
   COYOTE_SECONDS,
   DOUBLE_JUMP_HEIGHT,
   JUMP_BUFFER_SECONDS,
@@ -634,6 +637,10 @@ export async function createPlatformerSimulation(
   const moveChasers = (): void => {
     const step = CHASE_SPEED * PAGE_LONG_EDGE * DT;
     for (const chaser of chasers) {
+      if (chaser.moves === "patrols") {
+        patrol(chaser);
+        continue;
+      }
       const at = chaser.body.translation();
       let target: Position | undefined;
       let nearest = Infinity;
@@ -651,22 +658,97 @@ export async function createPlatformerSimulation(
         x: ((target.x - at.x) / nearest) * step,
         y: ((target.y - at.y) / nearest) * step,
       };
-      // Moved as far as its most blocked ink box can go, so no box enters
-      // black ink. Its bounds would start inside black traced beside it.
-      let moved = wanted;
-      for (const box of chaser.boxes) {
-        chaseController.computeColliderMovement(
-          box,
-          wanted,
-          QueryFilterFlags.ONLY_FIXED | QueryFilterFlags.EXCLUDE_SENSORS,
-        );
-        const each = chaseController.computedMovement();
-        if (Math.hypot(each.x, each.y) < Math.hypot(moved.x, moved.y)) {
-          moved = { x: each.x, y: each.y };
-        }
-      }
+      const moved = moveBlocked(chaser, wanted);
       chaser.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
     }
+  };
+
+  /**
+   * How far a moving red thing can go of `wanted`: on each axis, as far as
+   * its most blocked ink box can, so no box enters black ink or the page
+   * edges. (Its bounds would start inside black traced beside it.)
+   */
+  const moveBlocked = (chaser: Chaser, wanted: Position): Position => {
+    let x = wanted.x;
+    let y = wanted.y;
+    for (const box of chaser.boxes) {
+      chaseController.computeColliderMovement(box, wanted, SOLID_FIXED);
+      const each = chaseController.computedMovement();
+      if (Math.abs(each.x) < Math.abs(x)) x = each.x;
+      if (Math.abs(each.y) < Math.abs(y)) y = each.y;
+    }
+    return { x, y };
+  };
+
+  /**
+   * The nearest hero piece in play that a patrolling red thing sees straight
+   * across, with nothing fixed between them: its x, if any.
+   */
+  const heroInSight = (chaser: Chaser, at: Position): number | undefined => {
+    let seen: number | undefined;
+    for (const hero of heroes) {
+      if (!hero.alive) continue;
+      const { x, y } = hero.body.translation();
+      if (Math.abs(y - at.y) > chaser.halfHeight + hero.halfHeight) continue;
+      const gap = Math.abs(x - at.x);
+      if (seen !== undefined && gap >= Math.abs(seen - at.x)) continue;
+      const hit = world.castRay(
+        new Ray({ x: at.x, y }, { x: Math.sign(x - at.x) || 1, y: 0 }),
+        gap,
+        true,
+        SOLID_FIXED,
+      );
+      if (hit === null) seen = x;
+    }
+    return seen;
+  };
+
+  /**
+   * Walks a patrolling red thing a step: back and forth, turning at walls
+   * and (in Jump, where it falls and stands on the ground) at ledges,
+   * running at a hero piece it sees straight across. Falling off the
+   * bottom puts it back where it was drawn.
+   */
+  const patrol = (chaser: Chaser): void => {
+    const at = chaser.body.translation();
+    if (at.y - chaser.halfHeight > respawnY) {
+      putChaserBack(chaser);
+      return;
+    }
+    const seen = heroInSight(chaser, at);
+    if (seen !== undefined && Math.abs(seen - at.x) > CONTACT_GAP) {
+      chaser.direction = Math.sign(seen - at.x);
+    }
+    const speed = (seen === undefined ? PATROL_SPEED : PATROL_CHASE_SPEED) * PAGE_LONG_EDGE;
+    if (!topDown) {
+      chaser.fallSpeed = Math.min(chaser.fallSpeed + GRAVITY * DT, MAX_FALL_SPEED * PAGE_LONG_EDGE);
+    }
+    const wanted = { x: chaser.direction * speed * DT, y: chaser.fallSpeed * DT };
+    const grounded = !topDown && chaser.fallSpeed > 0 && ledgeAhead(chaser, at, 0) !== "open";
+    if (grounded && ledgeAhead(chaser, at, wanted.x) === "open") {
+      // Turn back at a ledge; facing a hero it sees, wait at the edge.
+      wanted.x = 0;
+      if (seen === undefined) chaser.direction = -chaser.direction;
+    }
+    const moved = moveBlocked(chaser, wanted);
+    if (wanted.x !== 0 && Math.abs(moved.x) < Math.abs(wanted.x) * 0.5 && seen === undefined) {
+      chaser.direction = -chaser.direction;
+    }
+    if (!topDown && moved.y < wanted.y * 0.5) chaser.fallSpeed = 0;
+    chaser.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
+  };
+
+  /**
+   * Whether there is ground under a patrolling red thing's leading bottom
+   * corner once it moves `ahead`: "open" when there's none within a little
+   * of its feet.
+   */
+  const ledgeAhead = (chaser: Chaser, at: Position, ahead: number): "ground" | "open" => {
+    const side = ahead === 0 ? 0 : Math.sign(ahead) * chaser.halfWidth;
+    const origin = { x: at.x + side + ahead, y: at.y + chaser.halfHeight - CONTACT_GAP };
+    const reach = Math.max(4 * CONTACT_GAP, 0.25 * chaser.halfHeight);
+    const hit = world.castRay(new Ray(origin, { x: 0, y: 1 }), reach, true, SOLID_FIXED);
+    return hit === null ? "open" : "ground";
   };
 
   /** Pushables moving before this step, reused every step. */
@@ -880,8 +962,19 @@ type Touchable =
       readonly chaser?: number;
     };
 
-/** A red thing that chases the hero pieces. */
+/** Fixed colliders that aren't sensors: terrain, hooks and the page edges. */
+const SOLID_FIXED: QueryFilterFlags =
+  QueryFilterFlags.ONLY_FIXED | QueryFilterFlags.EXCLUDE_SENSORS;
+
+/** A red thing that chases or patrols. */
 interface Chaser {
+  readonly moves: "chases" | "patrols";
+  readonly halfWidth: number;
+  readonly halfHeight: number;
+  /** Which way a patroller walks: -1 left, 1 right. */
+  direction: number;
+  /** A patroller's vertical speed in Jump, positive downwards. */
+  fallSpeed: number;
   readonly body: RigidBody;
   /** Its ink boxes, deadly sensors that the chase controller moves. */
   readonly boxes: readonly Collider[];
@@ -895,7 +988,7 @@ interface Chaser {
  */
 function createChaser(
   world: World,
-  hazard: Hazard,
+  hazard: MovingHazard,
   index: number,
   touchables: Map<number, Touchable>,
 ): Chaser {
@@ -918,11 +1011,22 @@ function createChaser(
     });
     return collider;
   });
-  return { body, boxes, start };
+  return {
+    body,
+    boxes,
+    start,
+    moves: hazard.moves,
+    halfWidth: bounds.width / 2,
+    halfHeight: bounds.height / 2,
+    direction: 1,
+    fallSpeed: 0,
+  };
 }
 
 /** Puts a chaser back where it was drawn. */
 function putChaserBack(chaser: Chaser): void {
+  chaser.direction = 1;
+  chaser.fallSpeed = 0;
   chaser.body.setTranslation(chaser.start, true);
   chaser.body.setNextKinematicTranslation(chaser.start);
 }
