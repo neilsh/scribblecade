@@ -18,6 +18,12 @@ play it.
   accounts, uploads, analytics, or servers. Hosted on GitHub Pages at
   <https://neilsh.github.io/scribblecade/>: the latest push to `main`
   deploys there once CI passes, so asset paths must stay relative.
+  It installs to the home screen (web app manifest and icons in `public/`)
+  and works offline after one visit: the build writes a service worker,
+  `sw.js` (`src/offline/`), that caches every built file under a name for
+  that build and answers from the cache first; a new build's cache replaces
+  the old one once every tab of the old build is closed. The dev server never registers it. `e2e/offline.spec.ts`
+  checks the built site opens and plays with the network off.
 - **Paper:** plain white paper and printed sheets with a thin black frame
   both work. Use the frame when present, else the paper edge. Corners are
   always draggable.
@@ -672,5 +678,5 @@ level with a few manual fixes at most.
 
 ### Step 4. Next
 
-Auto-fix, maze and slingshot modes, offline install, local two-player, a 2.5D
+Auto-fix, maze and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
 renderer.

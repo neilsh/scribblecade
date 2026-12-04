@@ -1,3 +1,4 @@
+import { registerOffline } from "./offline/register";
 import { HAND_MADE_LEVEL } from "./levels/hand-made";
 import { playLevel, showOops } from "./shell/playScreen";
 import { mountSnapScreen } from "./shell/snapScreen";
@@ -11,3 +12,5 @@ if (root && location.hash === "#play") {
 } else if (root) {
   mountSnapScreen(root);
 }
+
+registerOffline();
