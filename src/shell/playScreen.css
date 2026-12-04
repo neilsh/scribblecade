@@ -263,3 +263,19 @@ body.playing.touch #app .key-hint {
     display: none;
   }
 }
+
+/* Small phones held sideways: the counter sits over the jump button's
+   column, which is narrow here, so it shrinks to stay clear of the page. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.playing #app .goal-counter {
+    gap: 6px;
+    min-height: 40px;
+    padding: 2px 12px 2px 8px;
+    font-size: 1.25rem;
+  }
+
+  body.playing #app .goal-counter::before {
+    width: 20px;
+    height: 20px;
+  }
+}
