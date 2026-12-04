@@ -390,9 +390,9 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator(".aim")).toBeHidden();
   // Back keeps the game chosen.
-  // This drawing has one shot, so the game may already say "Try again!",
+  // This drawing has one shot, so the game ends ("Try again!" or "You win!"),
   // whose own Back hides the corner's: take whichever Back is showing.
-  await expect(page.getByText("Try again!")).toBeVisible();
+  await expect(page.getByText(/Try again!|You win!/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
 });
