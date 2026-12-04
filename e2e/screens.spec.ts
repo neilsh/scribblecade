@@ -544,6 +544,8 @@ test("a World starts a new level with only its black, saved with no photo", asyn
   // Hiding the World never breaks the level made from it.
   await page.goto("./");
   await page.getByRole("button", { name: "Worlds" }).click();
+  // Its black was left as it was, so it made no copy of the World.
+  await expect(page.getByRole("button", { name: "World 2", exact: true })).toHaveCount(0);
   const hide = page.getByRole("button", { name: "Hide World 1" });
   await hide.click();
   await hide.click();

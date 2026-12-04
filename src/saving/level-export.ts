@@ -204,14 +204,21 @@ function readBackground(record: unknown): Background | undefined {
   const { id, level, savedAt, starred, hidden, width, height, runs } = record as Partial<
     Record<string, unknown>
   >;
-  if (typeof id !== "string" || typeof level !== "string" || typeof savedAt !== "number")
+  if (typeof id !== "string" || typeof level !== "string" || !Number.isFinite(savedAt))
     return undefined;
   if (typeof starred !== "boolean" || !isWhole(width) || !isWhole(height) || !Array.isArray(runs))
     return undefined;
   if (width < 1 || height < 1 || width * height > MAX_BACKGROUND_CELLS) return undefined;
   const map = fromRuns(width, height, runs as unknown[]);
   if (!map) return undefined;
-  return { id, level, savedAt, map, starred, ...(hidden === true ? { hidden } : {}) };
+  return {
+    id,
+    level,
+    savedAt: Number(savedAt),
+    map,
+    starred,
+    ...(hidden === true ? { hidden } : {}),
+  };
 }
 
 /** A background bigger than this many cells isn't one this app made. */

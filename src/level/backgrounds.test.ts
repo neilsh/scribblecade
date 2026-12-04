@@ -94,6 +94,15 @@ describe("keeping a level's black as a background", () => {
     expect(kept[0]?.starred).toBe(true);
   });
 
+  it("brings a hidden one back when its drawing is saved again", () => {
+    let kept = keepLevelBackground([], bars(10), "a", 1, newId);
+    kept = changeBackground(kept, { id: kept[0]?.id ?? "" }, { hidden: true });
+    kept = keepLevelBackground(kept, bars(10), "b", 5, newId);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.hidden).toBe(false);
+    expect(kept[0]?.savedAt).toBe(5);
+  });
+
   it("hides the oldest unstarred ones past the cap, and shows starred first", () => {
     const capped = capBackgrounds([one("a", 1), one("b", 2), one("c", 3, true), one("d", 4)], 2);
     expect(capped.map((b) => b.hidden === true)).toEqual([true, false, false, false]);

@@ -117,9 +117,10 @@ export function keepLevelBackground(
   const twin = others.find((background) => sameBlack(background.map, black));
   if (twin) {
     // This level's own one, if any, is now a copy: its star goes to the twin.
-    return own?.starred && !twin.starred
-      ? capBackgrounds(changeBackground(others, twin, { starred: true }))
-      : capBackgrounds(others);
+    // A hidden twin, drawn again, comes back as new.
+    const star = own?.starred && !twin.starred ? { starred: true } : {};
+    const back = twin.hidden ? { hidden: false, savedAt } : {};
+    return capBackgrounds(changeBackground(others, twin, { ...star, ...back }));
   }
   const kept: Background = {
     id: own?.id ?? newId(),
@@ -171,7 +172,7 @@ export function capBackgrounds(
 export function changeBackground(
   backgrounds: readonly Background[],
   target: Pick<Background, "id">,
-  change: Partial<Pick<Background, "starred" | "hidden">>,
+  change: Partial<Pick<Background, "starred" | "hidden" | "savedAt">>,
 ): Background[] {
   return backgrounds.map((b) => (b.id === target.id ? { ...b, ...change } : b));
 }

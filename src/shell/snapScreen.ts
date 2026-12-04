@@ -1,5 +1,5 @@
 import type { EntityProps } from "../level/edits";
-import { KEY_COLORS, type LevelMap } from "../level/level-map";
+import { KEY_COLORS, keyColorCode, type LevelMap } from "../level/level-map";
 import { INK_COLORS } from "../scene/palette";
 import { cornersArea, type Corners, orderCorners } from "../vision/flatten";
 import type { Point, RgbaImage } from "../vision/image";
@@ -200,13 +200,15 @@ export function mountSnapScreen(root: HTMLElement): void {
         source.stickersKept = true;
       }
       const fixed = applyEdits(session.read, session.edits);
-      if (!sameCells(source.keptBlack, fixed.cells)) {
+      const black = blackCells(fixed);
+      // Only a change to the black can change the background.
+      if (!sameCells(source.keptBlack, black)) {
         await changeBackgrounds((backgrounds) =>
           keepLevelBackground(backgrounds, fixed, source.id, level.savedAt, () =>
             crypto.randomUUID(),
           ),
         );
-        source.keptBlack = fixed.cells;
+        source.keptBlack = black;
       }
     } catch (error) {
       source.pictures = undefined;
@@ -262,8 +264,9 @@ export function mountSnapScreen(root: HTMLElement): void {
         page: level.page,
         evenPage: level.evenPage,
       }),
-      // Its stickers went on the shelf when it was first saved.
+      // Its stickers went on the shelf when it was first saved, and its black too.
       stickersKept: true,
+      keptBlack: blackCells(applyEdits(level.map, session.edits)),
     });
     const map = applyEdits(session.read, session.edits);
     if (toPlay && findEntities(map, "green").length > 0)
@@ -507,7 +510,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     };
     const session = createEditSession({ page: paper, evenPage: paper, map });
     // Its black is the world's own: saving it unchanged keeps no new one.
-    sources.set(session, { id: levelId, background: world.id, keptBlack: map.cells });
+    sources.set(session, { id: levelId, background: world.id, keptBlack: blackCells(map) });
     showEdit(session, check);
     void saveNow(session, check);
   }
@@ -701,7 +704,7 @@ export function mountSnapScreen(root: HTMLElement): void {
   function showEdit(session: EditSession, check: CheckSession): void {
     view++;
     // A level with no photo has no colors to fix: Back leaves it, saved.
-    const noPhoto = sources.get(session)?.shot === undefined && !photo;
+    const noPhoto = sources.get(session)?.shot === undefined;
     showEditScreen(root, session, {
       onPlay: (map, entityEdits) => {
         play(map, entityEdits, session, check);
@@ -776,6 +779,12 @@ function paperWith(map: LevelMap): RgbaImage {
     data[i * 4 + 2] = rgb & 0xff;
   });
   return { width: map.width, height: map.height, data };
+}
+
+/** 1 where `map` is black, 0 elsewhere. */
+function blackCells(map: LevelMap): Uint8Array {
+  const black = keyColorCode("black");
+  return map.cells.map((cell) => (cell === black ? 1 : 0));
 }
 
 /** Whether `a` holds the same cells as `b`. */
