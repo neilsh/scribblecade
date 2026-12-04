@@ -103,8 +103,12 @@ body.playing {
 
 /* Back and Restart, side by side in a strip above the page, so they never
    cover it. */
-body.playing #app .play-layout {
+/* On #app, not the layout, so the key hint beside the layout sees it too. */
+body.playing #app {
   --corner: 64px;
+}
+
+body.playing #app .play-layout {
   --corner-strip: calc(var(--corner) + 2 * var(--gap) + env(safe-area-inset-top));
 }
 
@@ -239,7 +243,7 @@ body.playing #app .key-hint {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  height: var(--corner, 64px);
+  height: var(--corner);
   margin: 0;
   font:
     600 1.25rem system-ui,
@@ -253,6 +257,7 @@ body.playing.touch #app .key-hint {
   display: none;
 }
 
+/* Keep in step with KEY_HINT_MIN_WIDTH in e2e/screens.spec.ts. */
 @media (max-width: 760px) {
   body.playing #app .key-hint {
     display: none;

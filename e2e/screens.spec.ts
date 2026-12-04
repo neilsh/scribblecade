@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
 /**
@@ -6,7 +7,7 @@ import { expect, type Page, test } from "@playwright/test";
  * the others, and the picture big and never covered.
  */
 
-const PHOTO = new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url).pathname;
+const PHOTO = fileURLToPath(new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url));
 /** The photo's size, and its page corners (as in src/vision/read-level.test.ts). */
 const PHOTO_SIZE = { width: 2048, height: 1542 };
 const CORNERS = [
@@ -21,8 +22,12 @@ const MIN_TARGET = 44;
 /** Smallest share of the window the photo or page should fill. */
 const MIN_PICTURE_SHARE = 0.25;
 
-/** Things the kid taps, and the goal counter, which must not be covered. */
-const CONTROLS = "button, label.big-button, .pad-button, .goal-counter";
+/** Things the kid taps, and the words and counter that must not be covered. */
+const CONTROLS = "button, label.big-button, .pad-button, .goal-counter, .key-hint";
+/** Of those, the ones that only show something, so need no finger size. */
+const SHOWN_ONLY = ["goal-counter", "key-hint"];
+/** The play screen hides the key hint in narrower windows (playScreen.css). */
+const KEY_HINT_MIN_WIDTH = 761;
 
 interface FitOptions {
   /** The photo or page; it must be big, and no control may cover it. */
@@ -34,7 +39,7 @@ interface FitOptions {
 /** Everything that doesn't fit the window, in words; empty when it all fits. */
 async function misfits(page: Page, options: FitOptions): Promise<string[]> {
   return page.evaluate(
-    ({ controls, picture, anySize, minTarget, minShare }) => {
+    ({ controls, shownOnly, picture, anySize, minTarget, minShare }) => {
       const problems: string[] = [];
       const { innerWidth: width, innerHeight: height } = window;
       const root = document.documentElement;
@@ -58,7 +63,7 @@ async function misfits(page: Page, options: FitOptions): Promise<string[]> {
         if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) {
           problems.push(`off screen: ${name}`);
         }
-        const tappable = !node.classList.contains("goal-counter");
+        const tappable = !shownOnly.some((kind) => node.classList.contains(kind));
         if (tappable && (box.width < minTarget || box.height < minTarget)) {
           problems.push(`too small: ${name} ${Math.round(box.width)}x${Math.round(box.height)}`);
         }
@@ -86,6 +91,7 @@ async function misfits(page: Page, options: FitOptions): Promise<string[]> {
     },
     {
       controls: CONTROLS,
+      shownOnly: SHOWN_ONLY,
       picture: options.picture,
       anySize: options.anySize ?? false,
       minTarget: MIN_TARGET,
@@ -153,7 +159,7 @@ test("the corners and edit steps fit, with paint and undo", async ({ page, hasTo
   await expect(undo).toBeDisabled();
 });
 
-test("the play screen fits, with the right controls", async ({ page, hasTouch }) => {
+test("the play screen fits, with the right controls", async ({ page, hasTouch, viewport }) => {
   await openPhoto(page, hasTouch);
   await page.getByRole("button", { name: "Play!" }).click();
   await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
@@ -171,7 +177,8 @@ test("the play screen fits, with the right controls", async ({ page, hasTouch })
     }),
   );
   const keyHint = page.locator(".key-hint");
-  if (hasTouch) await expect(keyHint).toBeHidden();
+  const roomForHint = (viewport?.width ?? 0) >= KEY_HINT_MIN_WIDTH;
+  if (hasTouch || !roomForHint) await expect(keyHint).toBeHidden();
   else await expect(keyHint).toBeVisible();
 
   // Back returns to the edit step, which still fits.

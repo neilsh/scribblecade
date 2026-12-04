@@ -100,6 +100,8 @@
 
 .snap .photo {
   display: block;
+  /* A guard for browsers without container units (Safari before 16). */
+  max-width: 100%;
   /* 4px: the border on both sides. */
   width: min(100cqw - 4px, (100cqh - 4px) * var(--ratio));
   height: auto;

@@ -435,7 +435,7 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - Every screen fits the window without scrolling on phones and tablets
   held either way and on desktops, clear of a phone's notch. The photo on
   the corners step and the page on the edit step grow to fill the room the
-  hint and buttons leave. On wide screens the edit tools, and on phones
+  hint and buttons leave. On wide or short sideways screens the edit tools, and on phones
   held sideways the corners step's buttons, sit in a column beside the
   picture. Without touch buttons, the play screen names the keys in the
   strip above the page when there is room.
@@ -454,8 +454,8 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   shadow, plain paper.
 - Game tests use small synthetic levels and scripted inputs.
 - Browser tests (`e2e/`, Playwright, Chromium only) walk every screen with
-  a fixture photo at phone, small phone, tablet (each both ways up), laptop
-  and desktop sizes. Nothing scrolls, every control is on screen, at least
+  a fixture photo at phone, small phone, tablet (each both ways up), small
+  window, laptop and desktop sizes. Nothing scrolls, every control is on screen, at least
   44 px, clear of the others and of the picture, and the photo or page
   fills at least a quarter of the window.
 

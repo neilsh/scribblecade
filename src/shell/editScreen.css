@@ -16,6 +16,8 @@
 
 .edit .edit-board {
   position: relative;
+  /* A guard for browsers without container units (Safari before 16). */
+  max-width: 100%;
   /* 4px: the border on both sides. */
   width: min(100cqw - 4px, (100cqh - 4px) * var(--ratio));
   aspect-ratio: var(--ratio);
@@ -162,9 +164,11 @@
   }
 }
 
-/* Wide screens (phones and tablets held sideways, most desktops): tools in
-   a column beside the page, so the page keeps most of the height. */
-@media (orientation: landscape) and (min-aspect-ratio: 5/4) {
+/* Wide screens (phones and tablets held sideways, most desktops) and short
+   sideways windows: tools in a column beside the page, so the page keeps
+   most of the height. */
+@media (orientation: landscape) and (min-aspect-ratio: 5/4),
+  (orientation: landscape) and (max-height: 560px) {
   .snap.edit {
     display: grid;
     grid-template:
@@ -201,8 +205,9 @@
   }
 }
 
-/* Phones held sideways have little height: smaller tools and padding. */
-@media (orientation: landscape) and (min-aspect-ratio: 5/4) and (max-height: 500px) {
+/* Phones held sideways and short windows have little height: smaller tools
+   and padding. */
+@media (orientation: landscape) and (max-height: 560px) {
   .snap.edit {
     padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
       max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
