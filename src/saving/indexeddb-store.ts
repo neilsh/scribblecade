@@ -1,7 +1,11 @@
+import type { ShelfSticker } from "../level/repeat-stickers";
 import { type LevelStore, memoryLevelStore, newestFirst, type SavedLevel } from "./saved-level";
 
 const DATABASE = "scribblecade";
 const LEVELS = "levels";
+/** One record, `SHELF_KEY`, holding the whole shelf, so it saves in one go. */
+const STICKERS = "stickers";
+const SHELF_KEY = "shelf";
 
 function done<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -23,9 +27,13 @@ function done<T>(request: IDBRequest<T>): Promise<T> {
 export async function openLevelStore(): Promise<LevelStore> {
   let db: IDBDatabase;
   try {
-    const request = indexedDB.open(DATABASE, 1);
+    const request = indexedDB.open(DATABASE, 2);
     request.addEventListener("upgradeneeded", () => {
-      request.result.createObjectStore(LEVELS, { keyPath: "id" });
+      const upgrading = request.result;
+      if (!upgrading.objectStoreNames.contains(LEVELS)) {
+        upgrading.createObjectStore(LEVELS, { keyPath: "id" });
+      }
+      if (!upgrading.objectStoreNames.contains(STICKERS)) upgrading.createObjectStore(STICKERS);
     });
     db = await done(request);
   } catch (error) {
@@ -40,6 +48,8 @@ export async function openLevelStore(): Promise<LevelStore> {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- see above
   void navigator.storage?.persist().catch(() => false);
   const levels = (mode: IDBTransactionMode) => db.transaction(LEVELS, mode).objectStore(LEVELS);
+  const stickers = (mode: IDBTransactionMode) =>
+    db.transaction(STICKERS, mode).objectStore(STICKERS);
   return {
     put: async (level: SavedLevel) => {
       await done(levels("readwrite").put(level));
@@ -53,5 +63,14 @@ export async function openLevelStore(): Promise<LevelStore> {
       await done(levels("readwrite").delete(id));
     },
     ids: async () => (await done(levels("readonly").getAllKeys())).map(String),
+    getShelf: async () => {
+      const shelf: unknown = await done(stickers("readonly").get(SHELF_KEY));
+      // Only this app writes the record, always as a list of stickers.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+      return Array.isArray(shelf) ? (shelf as ShelfSticker[]) : [];
+    },
+    putShelf: async (shelf) => {
+      await done(stickers("readwrite").put([...shelf], SHELF_KEY));
+    },
   };
 }

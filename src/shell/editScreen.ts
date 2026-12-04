@@ -13,9 +13,9 @@ import {
 import { boundsOf, type Entity, entityAt, findEntities } from "../level/entities";
 import type { EntityProps } from "../level/edits";
 import { toLevelFile } from "../level/level-file";
-import { addToShelf, type ShelfSticker } from "../level/repeat-stickers";
+import type { ShelfSticker } from "../level/repeat-stickers";
 import { type StampSize, stampCells } from "../level/stamp";
-import { collectStickers, type Sticker } from "../level/stickers";
+import type { Sticker } from "../level/stickers";
 import {
   EMPTY_CELL,
   KEY_COLORS,
@@ -83,13 +83,8 @@ const STICKER_HINT = "Pick one of your objects, then tap the page.";
 const NO_STICKERS_HINT = "No objects yet. Big drawn things show up here!";
 /** Stickers shown on the shelf at once, so the row fits. */
 const SHELF_SHOWN = 4;
-/**
- * The shelf for now: stickers from every page fixed since the app opened,
- * until stickers are kept on the device (#53).
- */
+/** The stickers shown on the shelf, as the app last loaded or saved them (see `setShelf`). */
 let shelf: ShelfSticker[] = [];
-/** Names each edit session, so a page's stickers replace its own. */
-const sessionNames = new WeakMap<EditSession, string>();
 
 /** The hint with the Pick tool, when nothing is wrong. */
 const PICK_HINT = "Tap a thing to change it.";
@@ -146,7 +141,6 @@ export function showEditScreen(
   },
 ): void {
   const { page, read, edits, entityEdits, undo } = session;
-  fillShelf(session);
   const hasHero = (): boolean => findEntities(applyEdits(read, edits), "green").length > 0;
   let tool: Tool = hasHero() ? (session.brush?.tool ?? "eraser") : "green";
   let size: BrushSize = session.brush?.size ?? "thick";
@@ -643,6 +637,11 @@ export function showEditScreen(
       toolsRow.append(undoButton);
     showStickers();
   };
+  shelfChanged = () => {
+    if (!root.isConnected || !stickerRow.isConnected) return;
+    showStickers();
+    showHint();
+  };
   for (const color of KEY_COLORS) {
     const swatch = toolButton(COLOR_NAMES[color], "", () => {
       tool = color;
@@ -866,20 +865,14 @@ function playButton(onClick: () => void): HTMLButtonElement {
   return b;
 }
 
-/**
- * Puts the stickers of a page just read on the shelf, once: what the kid
- * stamps later is not collected again, so a stamp never comes back as a
- * second copy of its sticker.
- */
-function fillShelf(session: EditSession): void {
-  if (sessionNames.has(session)) return;
-  const name = `page-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
-  sessionNames.set(session, name);
-  const savedAt = Date.now();
-  for (const sticker of collectStickers(applyEdits(session.read, session.edits))) {
-    shelf = addToShelf(shelf, { ...sticker, level: name, savedAt, starred: false });
-  }
+/** Shows `stickers` on the shelf from now on (the ones not hidden). */
+export function setShelf(stickers: readonly ShelfSticker[]): void {
+  shelf = stickers.filter((sticker) => sticker.hidden !== true);
+  shelfChanged?.();
 }
+
+/** Redraws the open editor's shelf when it changes, say once a save added a page's stickers. */
+let shelfChanged: (() => void) | undefined;
 
 /** The shelf as shown: starred first, then newest first. */
 function shelfOrder(stickers: readonly ShelfSticker[]): ShelfSticker[] {

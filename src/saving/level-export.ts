@@ -1,5 +1,6 @@
 import { KEY_COLORS, type LevelMap } from "../level/level-map";
 import type { Feel } from "../platformer/simulation";
+import type { ShelfSticker } from "../level/repeat-stickers";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";
 
 /** An export file: saved levels as JSON, their pictures as data URLs. */
@@ -32,8 +33,11 @@ function fromDataUrl(url: unknown): Blob | undefined {
   }
 }
 
-/** Saved levels as the text of an export file. */
-export async function exportLevels(levels: readonly SavedLevel[]): Promise<string> {
+/** Saved levels, and the shelf if given, as the text of an export file. */
+export async function exportLevels(
+  levels: readonly SavedLevel[],
+  shelf: readonly ShelfSticker[] = [],
+): Promise<string> {
   const records = await Promise.all(
     levels.map(async (level) => {
       const [photo, page, evenPage] = await Promise.all(
@@ -49,7 +53,8 @@ export async function exportLevels(levels: readonly SavedLevel[]): Promise<strin
       };
     }),
   );
-  return JSON.stringify({ format: FORMAT, version: VERSION, levels: records });
+  const stickers = shelf.map((sticker) => ({ ...sticker, cells: [...sticker.cells] }));
+  return JSON.stringify({ format: FORMAT, version: VERSION, levels: records, stickers });
 }
 
 /** What reading an export file found. */
@@ -57,6 +62,8 @@ export interface ImportResult {
   readonly levels: SavedLevel[];
   /** Levels in the file this version can't open, left out. */
   readonly skipped: number;
+  /** The shelf's stickers in the file; any that don't read are left out. */
+  readonly stickers: ShelfSticker[];
 }
 
 /**
@@ -69,7 +76,7 @@ export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
 export function importLevels(text: string): ImportResult {
   const file: unknown = JSON.parse(text);
   if (typeof file !== "object" || file === null) throw new Error("Not a levels file.");
-  const { format, version, levels } = file as Partial<Record<string, unknown>>;
+  const { format, version, levels, stickers } = file as Partial<Record<string, unknown>>;
   if (format !== FORMAT || version !== VERSION || !Array.isArray(levels)) {
     throw new Error("Not a levels file this version can read.");
   }
@@ -78,7 +85,10 @@ export function importLevels(text: string): ImportResult {
     const level = readLevel(record);
     if (level) read.push(level);
   }
-  return { levels: read, skipped: levels.length - read.length };
+  const shelf = Array.isArray(stickers)
+    ? stickers.map(readSticker).filter((sticker) => sticker !== undefined)
+    : [];
+  return { levels: read, skipped: levels.length - read.length, stickers: shelf };
 }
 
 function readLevel(record: unknown): SavedLevel | undefined {
@@ -124,6 +134,36 @@ function readLevel(record: unknown): SavedLevel | undefined {
     ...(isFeel(fields.feel) ? { feel: fields.feel } : {}),
   };
   return level;
+}
+
+function readSticker(record: unknown): ShelfSticker | undefined {
+  if (typeof record !== "object" || record === null) return undefined;
+  const fields = record as Partial<Record<keyof ShelfSticker, unknown>>;
+  const { color, box, cells, size, level, savedAt, starred, hidden } = fields;
+  const colorName = KEY_COLORS.find((key) => key === color);
+  if (!colorName || colorName === "black" || typeof box !== "object" || box === null) {
+    return undefined;
+  }
+  const { x, y, width, height } = box as Partial<Record<"x" | "y" | "width" | "height", unknown>>;
+  if (![x, y, width, height].every(isWhole) || !isWhole(width) || !isWhole(height))
+    return undefined;
+  if (!isWhole(x) || !isWhole(y) || width < 1 || height < 1) return undefined;
+  if (!Array.isArray(cells) || cells.length !== width * height) return undefined;
+  if (!cells.every((cell) => isWhole(cell) && cell < CELL_VALUES)) return undefined;
+  if (typeof size !== "number" || !(size > 0 && size <= 1)) return undefined;
+  if (typeof level !== "string" || typeof savedAt !== "number" || typeof starred !== "boolean") {
+    return undefined;
+  }
+  return {
+    color: colorName,
+    box: { x, y, width, height },
+    cells: Uint8Array.from(cells),
+    size,
+    level,
+    savedAt,
+    starred,
+    ...(hidden === true ? { hidden } : {}),
+  };
 }
 
 /** Cell values: empty plus the five key colors. */

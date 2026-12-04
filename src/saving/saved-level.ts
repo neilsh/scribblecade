@@ -1,4 +1,5 @@
 import type { EntityProps } from "../level/edits";
+import type { ShelfSticker } from "../level/repeat-stickers";
 import type { Feel } from "../platformer/simulation";
 import type { KeyColor, LevelMap } from "../level/level-map";
 import type { Corners } from "../vision/flatten";
@@ -51,6 +52,9 @@ export interface LevelStore {
   delete(id: string): Promise<void>;
   /** Every id kept, including levels this version can't open. */
   ids(): Promise<string[]>;
+  /** The kid's stickers, hidden ones too (see `ShelfSticker`). */
+  getShelf(): Promise<ShelfSticker[]>;
+  putShelf(shelf: readonly ShelfSticker[]): Promise<void>;
 }
 
 /** Whether a stored record is a level this version can open. */
@@ -77,6 +81,7 @@ export function newestFirst(records: readonly unknown[]): SavedLevel[] {
 /** A store in memory, for tests and when the device won't keep anything. */
 export function memoryLevelStore(): LevelStore {
   const levels = new Map<string, SavedLevel>();
+  let shelf: ShelfSticker[] = [];
   return {
     put: (level) => {
       levels.set(level.id, structuredClone(level));
@@ -92,5 +97,10 @@ export function memoryLevelStore(): LevelStore {
       return Promise.resolve();
     },
     ids: () => Promise.resolve([...levels.keys()]),
+    getShelf: () => Promise.resolve(structuredClone(shelf)),
+    putShelf: (next) => {
+      shelf = structuredClone([...next]);
+      return Promise.resolve();
+    },
   };
 }
