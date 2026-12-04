@@ -4,7 +4,7 @@ import type { Actions } from "./actions";
 import { noActions } from "./actions";
 import { compilePlatformer } from "./compile";
 import type { PlatformerLevel } from "./compile";
-import type { HeroPosition, PlatformerEvent, PlatformerSimulation } from "./simulation";
+import type { Position, PlatformerEvent, PlatformerSimulation } from "./simulation";
 import { createPlatformerSimulation } from "./simulation";
 
 // Every level here is 32 cells wide, so one cell is 0.5 world units and the
@@ -35,9 +35,9 @@ async function simulate(level: PlatformerLevel): Promise<PlatformerSimulation> {
 async function play(
   rows: readonly string[],
   script: Script,
-): Promise<{ sim: PlatformerSimulation; path: HeroPosition[]; events: PlatformerEvent[] }> {
+): Promise<{ sim: PlatformerSimulation; path: Position[]; events: PlatformerEvent[] }> {
   const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
-  const path: HeroPosition[] = [];
+  const path: Position[] = [];
   const events: PlatformerEvent[] = [];
   for (const [ticks, actions] of script) {
     for (let i = 0; i < ticks; i++) {
@@ -558,5 +558,312 @@ describe("platformer goals and hazards", () => {
     runUntil(sim, IDLE, 10);
     const events = runUntil(sim, RIGHT_JUMP, 40, (step) => step.some((e) => e.type === "won"));
     expect(events.map((e) => e.type)).toEqual(["collected", "won"]);
+  });
+});
+
+/** Free walking speed, in world units per tick. */
+const WALK_PER_TICK = (0.35 * 16) / 60;
+/** A floor's top edge in these levels (row 10 of 0.5-unit cells). */
+const FLOOR = 5;
+
+/** How far pushable 0 and hero piece 0 move while walking right for `ticks`, after settling. */
+async function pushRight(rows: readonly string[], ticks: number) {
+  const sim = await simulate(compilePlatformer(levelMapFromRows(rows.map(pad))));
+  runUntil(sim, IDLE, 30);
+  runUntil(sim, RIGHT, 30);
+  const box = sim.pushablePosition(0);
+  const hero = sim.heroPosition(0);
+  let highest = hero.y;
+  for (let i = 0; i < ticks; i++) {
+    sim.step(RIGHT);
+    highest = Math.min(highest, sim.heroPosition(0).y);
+  }
+  return {
+    sim,
+    box: sim.pushablePosition(0).x - box.x,
+    hero: sim.heroPosition(0).x - hero.x,
+    rose: hero.y - highest,
+  };
+}
+
+const SMALL_BOX = ["", "", "", "", "", "", "", "..gg..pp", "..gg..pp", "..gg....", "k".repeat(32)];
+const BIG_BOX = [
+  "",
+  "",
+  "",
+  "",
+  "",
+  "......pppppppp",
+  "..gg..pppppppp",
+  "..gg..pppppppp",
+  "..gg..pppppppp",
+  "......pppppppp",
+  "k".repeat(32),
+];
+
+describe("platformer pushables", () => {
+  it("falls from where it was drawn and rests on terrain", async () => {
+    // Drawn one cell above the floor.
+    const sim = await simulate(compilePlatformer(levelMapFromRows(SMALL_BOX.map(pad))));
+    expect(sim.pushableCount).toBe(1);
+    runUntil(sim, IDLE, 60);
+    expect(sim.pushablePosition(0).y + 0.5).toBeCloseTo(FLOOR, 2);
+  });
+
+  it("is pushed along the floor by a hero piece, which follows it", async () => {
+    const { box, hero } = await pushRight(SMALL_BOX, 60);
+    expect(box).toBeGreaterThan(60 * WALK_PER_TICK * 0.5);
+    expect(box).toBeLessThan(60 * WALK_PER_TICK * 0.9);
+    expect(hero).toBeCloseTo(box, 1);
+  });
+
+  it("moves clearly slower when it is much bigger", async () => {
+    const small = await pushRight(SMALL_BOX, 60);
+    // Ten times the ink of the small box.
+    const big = await pushRight(BIG_BOX, 60);
+    expect(big.box).toBeGreaterThan(0.1);
+    expect(big.box).toBeLessThan(small.box * 0.4);
+  });
+
+  it("doesn't let the hero ride up over a small box it pushes", async () => {
+    const low = ["", "", "", "", "", "", "", "..gg....", "..gg....", "..gg..pp", "k".repeat(32)];
+    const { rose, box } = await pushRight(low, 90);
+    expect(box).toBeGreaterThan(1);
+    expect(rose).toBeLessThan(0.01);
+  });
+
+  it("doesn't let the hero ride up a tall, narrow box that could tip", async () => {
+    // A box that could rotate tips over here and the hero rides up on it.
+    const tall = [
+      "",
+      "",
+      "",
+      "......pp",
+      "......pp",
+      "......pp",
+      "......pp",
+      "..gg..pp",
+      "..gg..pp",
+      "..gg..pp",
+      "k".repeat(32),
+    ];
+    const { rose, box } = await pushRight(tall, 90);
+    expect(box).toBeGreaterThan(1);
+    expect(rose).toBeLessThan(0.01);
+  });
+
+  it("pushes a box up a one-cell step in a drawn floor", async () => {
+    // 128 cells wide, so a cell is 0.125 units. The floor steps up one cell
+    // at x = 40 (5 units); the box starts against the hero and left of it.
+    const rows = Array.from({ length: 40 }, (_row, y) =>
+      Array.from({ length: 128 }, (_cell, x) => {
+        if (x >= 8 && x < 16 && y >= 26 && y < 38) return "g";
+        if (x >= 17 && x < 25 && y >= 30 && y < 38) return "p";
+        return y >= (x >= 40 ? 37 : 38) ? "k" : ".";
+      }).join(""),
+    );
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows)));
+    runUntil(sim, IDLE, 30);
+    runUntil(sim, RIGHT, 240);
+    // Past the step, resting on its top.
+    const box = sim.pushablePosition(0);
+    expect(box.x - 0.5).toBeGreaterThan(5);
+    expect(box.y + 0.5).toBeCloseTo(37 * 0.125, 1);
+  });
+
+  it("stops at a wall, however hard it is pushed", async () => {
+    const walled = [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "..........k",
+      "..gg..pp..k",
+      "..gg..pp..k",
+      "..gg......k",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(compilePlatformer(levelMapFromRows(walled.map(pad))));
+    runUntil(sim, RIGHT, 150);
+    const box = sim.pushablePosition(0);
+    expect(box.x + 0.5).toBeCloseTo(5, 1);
+    expect(box.y + 0.5).toBeCloseTo(FLOOR, 1);
+  });
+
+  it("leaves a hero piece free to move after landing on it", async () => {
+    const rows = ["", "", "..pp", "..pp", "", "", "", "..gg", "..gg", "..gg", "k".repeat(32)];
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows.map(pad))));
+    runUntil(sim, IDLE, 60);
+    // Resting on the hero's head.
+    expect(sim.pushablePosition(0).y + 0.5).toBeLessThan(
+      sim.heroPosition(0).y - HERO_HALF_HEIGHT + 0.05,
+    );
+    const start = sim.heroPosition(0);
+    runUntil(sim, RIGHT, 30);
+    expect(sim.heroPosition(0).x - start.x).toBeGreaterThan(2);
+    const walked = sim.heroPosition(0);
+    let highest = walked.y;
+    for (let i = 0; i < 30; i++) {
+      sim.step(JUMP);
+      highest = Math.min(highest, sim.heroPosition(0).y);
+    }
+    expect(walked.y - highest).toBeGreaterThan(1.5);
+    // The box dropped to the floor once the hero walked away.
+    expect(sim.pushablePosition(0).y + 0.5).toBeCloseTo(FLOOR, 1);
+  });
+
+  it("lands with a hero piece standing on it as it falls", async () => {
+    // A box with a hero on it, drawn over a pit to the floor far below.
+    // Both fall; the hero never sinks into the box, and ends standing on it.
+    const rows = [
+      "",
+      "...gg",
+      "...gg",
+      "...gg",
+      "..pppp",
+      "..pppp",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows.map(pad))));
+    const gap = (): number =>
+      sim.pushablePosition(0).y - 0.5 - (sim.heroPosition(0).y + HERO_HALF_HEIGHT);
+    for (let i = 0; i < 90; i++) {
+      sim.step(IDLE);
+      expect(gap()).toBeGreaterThan(-0.05);
+    }
+    expect(sim.pushablePosition(0).y + 0.5).toBeCloseTo(7, 1);
+    expect(gap()).toBeLessThan(0.05);
+  });
+
+  it("carries a hero piece standing on it as it is pushed", async () => {
+    // Piece 0 stands on a long box; piece 1 pushes the box from the left.
+    // Both walk right, so the rider covers its walk plus the box's slide.
+    const rows = [
+      "",
+      "",
+      "",
+      "",
+      "........gg",
+      "........gg",
+      "........gg",
+      "..ggpppppppppppp",
+      "..ggpppppppppppp",
+      "..ggpppppppppppp",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows.map(pad))));
+    runUntil(sim, IDLE, 30);
+    const box = sim.pushablePosition(0).x;
+    const rider = sim.heroPosition(0);
+    runUntil(sim, RIGHT, 20);
+    const slid = sim.pushablePosition(0).x - box;
+    expect(slid).toBeGreaterThan(0.3);
+    expect(sim.heroPosition(0).y).toBeCloseTo(rider.y, 2);
+    expect(sim.heroPosition(0).x - rider.x).toBeCloseTo(20 * WALK_PER_TICK + slid, 1);
+  });
+
+  it("falls through red and blue ink, which stay where drawn", async () => {
+    const rows = [
+      "",
+      "",
+      "......pp",
+      "......pp",
+      "",
+      "",
+      "....rrrrrr",
+      "",
+      "....bbbbbb",
+      "",
+      "k".repeat(32),
+    ];
+    const level = compilePlatformer(levelMapFromRows(rows.map(pad)));
+    const sim = await simulate(level);
+    // Passing through the goal doesn't collect it.
+    expect(runUntil(sim, IDLE, 90)).toEqual([]);
+    expect(sim.pushablePosition(0).y + 0.5).toBeCloseTo(FLOOR, 2);
+    expect(sim.goalsLeft).toBe(1);
+  });
+
+  it("is gone once it falls off the bottom, until the level restarts", async () => {
+    const rows = ["", "", "", "..gg", "..gg", "..gg", "kkkkkk..pp", ""];
+    const level = compilePlatformer(levelMapFromRows(rows.map(pad)));
+    const sim = await simulate(level);
+    const drawn = level.pushables[0]?.bounds ?? { x: 0, y: 0, width: 0, height: 0 };
+    const events = runUntil(sim, IDLE, 120, (step) => step.some((e) => e.type === "fell"));
+    expect(events).toContainEqual({ type: "fell", pushable: 0 });
+    expect(sim.pushableInPlay(0)).toBe(false);
+    sim.restart();
+    expect(sim.pushableInPlay(0)).toBe(true);
+    expect(sim.pushablePosition(0)).toEqual({
+      x: drawn.x + drawn.width / 2,
+      y: drawn.y + drawn.height / 2,
+    });
+    // It is back in play: it falls off again.
+    const again = runUntil(sim, IDLE, 120, (step) => step.some((e) => e.type === "fell"));
+    expect(again).toContainEqual({ type: "fell", pushable: 0 });
+  });
+
+  it("goes back to where it was drawn when every hero piece is destroyed", async () => {
+    const rows = [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "..gg..pp......r",
+      "..gg..pp......r",
+      "..gg..........r",
+      "k".repeat(32),
+    ];
+    const sim = await simulate(compilePlatformer(levelMapFromRows(rows.map(pad))));
+    runUntil(sim, IDLE, 30);
+    const rest = sim.pushablePosition(0);
+    const events = runUntil(sim, RIGHT, 200, (step) => step.some((e) => e.type === "restarted"));
+    expect(events.map((e) => e.type)).toContain("restarted");
+    runUntil(sim, IDLE, 30);
+    expect(sim.pushablePosition(0).x).toBeCloseTo(rest.x, 2);
+  });
+
+  it("gives the same result for the same inputs", async () => {
+    const script: Script = [
+      [20, IDLE],
+      [40, RIGHT],
+      [20, RIGHT_JUMP],
+      [30, LEFT],
+    ];
+    const run = async () => {
+      const sim = await simulate(compilePlatformer(levelMapFromRows(BIG_BOX.map(pad))));
+      const boxes: Position[] = [];
+      for (const [ticks, actions] of script) {
+        for (let i = 0; i < ticks; i++) {
+          sim.step(actions);
+          boxes.push(sim.pushablePosition(0));
+        }
+      }
+      return boxes;
+    };
+    expect(await run()).toEqual(await run());
+  });
+
+  it("writes its transform after the hero pieces'", async () => {
+    const sim = await simulate(compilePlatformer(levelMapFromRows(SMALL_BOX.map(pad))));
+    sim.step(IDLE);
+    const out = new Float32Array(8);
+    sim.writeTransforms(out);
+    expect(out[4]).toBe(1);
+    expect(out[5]).toBeCloseTo(sim.pushablePosition(0).x, 4);
+    expect(out[6]).toBeCloseTo(sim.pushablePosition(0).y, 4);
   });
 });

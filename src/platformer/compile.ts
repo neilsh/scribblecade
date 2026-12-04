@@ -30,15 +30,16 @@ export interface PlatformerLevel {
   /** Where each hero piece's collision box starts, one per green entity. */
   readonly heroStarts: readonly Box[];
   /** One goal per blue entity. */
-  readonly goals: readonly Goal[];
+  readonly goals: readonly InkShape[];
+  /** One pushable per purple entity. */
+  readonly pushables: readonly InkShape[];
   /** Red cells, merged into rectangles: only the ink is deadly. */
   readonly hazards: readonly Box[];
   /**
-   * Ink drawn but with no role, merged into rectangles: purple until
-   * pushables come in step 2, and red that touches a hero piece where it
-   * starts (see `START_CLEARANCE`).
+   * Red that touches a hero piece where it starts (see `START_CLEARANCE`),
+   * merged into rectangles: drawn, but not deadly.
    */
-  readonly otherInk: readonly InkBox[];
+  readonly harmlessRed: readonly Box[];
 }
 
 /**
@@ -48,24 +49,21 @@ export interface PlatformerLevel {
  */
 const START_CLEARANCE = 2;
 
-/** A blue entity to collect. */
-interface Goal {
+/** One entity's shape: a goal to collect, or a pushable. */
+export interface InkShape {
   /** The smallest box holding all of it. */
   readonly bounds: Box;
-  /** Its cells, merged into rectangles. Touching any of them collects it. */
+  /**
+   * Its cells, merged into rectangles. Touching any of a goal's collects
+   * it; a pushable is solid wherever they are.
+   */
   readonly boxes: readonly Box[];
-}
-
-/** A box of ink of one key color. */
-interface InkBox {
-  readonly color: KeyColor;
-  readonly box: Box;
 }
 
 /**
  * Compiles a level map for the platformer: black is terrain, each green
- * entity is a hero piece, each blue entity a goal and red ink a hazard.
- * Purple gets its role in step 2.
+ * entity is a hero piece, each blue entity a goal, red ink a hazard and
+ * each purple entity a pushable.
  *
  * A red entity that touches a hero piece where it starts is drawn but not
  * deadly, or the level would restart forever (docs/spec.md, open question
@@ -90,26 +88,20 @@ export function compilePlatformer(map: LevelMap): PlatformerLevel {
     });
     (touchesStart ? harmless : deadly).push(...entity.cells);
   }
+  const shapes = (color: KeyColor): InkShape[] =>
+    findEntities(map, color).map((entity) => ({
+      bounds: toBox(entity.bounds),
+      boxes: mergeCellRects(onlyCells(map, entity.cells), color).map(toBox),
+    }));
   return {
     pageWidth: map.width * cellSize,
     pageHeight: map.height * cellSize,
     terrain: mergeCellRects(map, "black").map(toBox),
     heroStarts,
-    goals: findEntities(map, "blue").map((entity) => ({
-      bounds: toBox(entity.bounds),
-      boxes: mergeCellRects(onlyCells(map, entity.cells), "blue").map(toBox),
-    })),
+    goals: shapes("blue"),
+    pushables: shapes("purple"),
     hazards: mergeCellRects(onlyCells(map, deadly), "red").map(toBox),
-    otherInk: [
-      ...mergeCellRects(map, "purple").map((rect) => ({
-        color: "purple" as const,
-        box: toBox(rect),
-      })),
-      ...mergeCellRects(onlyCells(map, harmless), "red").map((rect) => ({
-        color: "red" as const,
-        box: toBox(rect),
-      })),
-    ],
+    harmlessRed: mergeCellRects(onlyCells(map, harmless), "red").map(toBox),
   };
 }
 

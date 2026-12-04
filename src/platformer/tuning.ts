@@ -35,3 +35,13 @@ export const STEP_UP_FRACTION = 0.3;
 
 /** How far below the page a hero piece falls before it respawns. */
 export const RESPAWN_DEPTH = 0.1;
+
+/**
+ * A hero piece pushes a pushable of this much ink at half walking speed. The
+ * area is in page long edges squared, so 0.01 is a square a tenth of the
+ * page's long edge across. Smaller pushables go faster, bigger ones slower:
+ * the speed is walking speed times `PUSH_EASY_AREA / (PUSH_EASY_AREA + area)`.
+ */
+export const PUSH_EASY_AREA = 0.01;
+/** How much a pushable sticks to what it rests on, 0 to 1. */
+export const PUSHABLE_FRICTION = 0.5;

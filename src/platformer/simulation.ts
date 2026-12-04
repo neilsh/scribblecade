@@ -8,7 +8,7 @@ import {
 import type { Collider, RigidBody } from "@dimforge/rapier2d-deterministic-compat";
 import { TRANSFORM_STRIDE } from "../scene/scene";
 import type { Actions } from "./actions";
-import type { Box, PlatformerLevel } from "./compile";
+import type { Box, InkShape, PlatformerLevel } from "./compile";
 import {
   COYOTE_SECONDS,
   JUMP_BUFFER_SECONDS,
@@ -16,6 +16,8 @@ import {
   JUMP_RISE_SECONDS,
   MAX_FALL_SPEED,
   PAGE_LONG_EDGE,
+  PUSH_EASY_AREA,
+  PUSHABLE_FRICTION,
   RESPAWN_DEPTH,
   RUN_SPEED,
   STEP_UP_FRACTION,
@@ -30,13 +32,18 @@ export type PlatformerEvent =
   | { readonly type: "collected"; readonly goal: number; readonly left: number }
   /** A hero piece touched red ink and is gone. */
   | { readonly type: "destroyed"; readonly piece: number }
+  /** A pushable fell off the bottom and is gone until the level restarts. */
+  | { readonly type: "fell"; readonly pushable: number }
   /** Every hero piece was gone, so the whole level started over. */
   | { readonly type: "restarted" }
   /** The last goal was collected. Nothing moves after this. */
   | { readonly type: "won" };
 
-/** Where a hero piece is: the center of its collision box, in world units. */
-export interface HeroPosition {
+/**
+ * Where a hero piece or a pushable is, in world units: the center of a hero
+ * piece's collision box, or of a pushable's bounds.
+ */
+export interface Position {
   readonly x: number;
   readonly y: number;
 }
@@ -53,23 +60,28 @@ export interface PlatformerSimulation {
   readonly tick: number;
   /** What happened during the last step. Replaced on every step. */
   readonly events: readonly PlatformerEvent[];
-  heroPosition(piece: number): HeroPosition;
+  heroPosition(piece: number): Position;
   /** Whether a hero piece is still in play, not destroyed. */
   heroAlive(piece: number): boolean;
   readonly heroCount: number;
+  pushablePosition(pushable: number): Position;
+  /** Whether a pushable is still in play, not fallen off the bottom. */
+  pushableInPlay(pushable: number): boolean;
+  readonly pushableCount: number;
   /** Goals not collected yet. */
   readonly goalsLeft: number;
   /** Whether every goal has been collected. */
   readonly won: boolean;
   /**
-   * Puts hero pieces and goals back to the start, as when every hero piece
-   * is destroyed. The tick count carries on.
+   * Puts hero pieces, goals and pushables back to the start, as when every
+   * hero piece is destroyed. The tick count carries on.
    */
   restart(): void;
   /**
-   * Writes one (id, x, y, angle) entry per hero piece into `out`, with the
-   * piece's index as its id. `out` needs room for
-   * `heroCount * TRANSFORM_STRIDE` numbers.
+   * Writes one (id, x, y, angle) entry per moving thing into `out`: the hero
+   * pieces, then the pushables, each with its place in that order as its
+   * id. `out` needs room for `(heroCount + pushableCount) *
+   * TRANSFORM_STRIDE` numbers.
    */
   writeTransforms(out: Float32Array): void;
   /** Releases the physics world. The simulation can't be used afterwards. */
@@ -85,6 +97,24 @@ const JUMP_BUFFER_TICKS = Math.round(JUMP_BUFFER_SECONDS * STEPS_PER_SECOND);
 const CONTACT_GAP = 0.001 * PAGE_LONG_EDGE;
 /** Thickness of the invisible walls along the page's left, right and top edges. */
 const EDGE_WALL = 0.1 * PAGE_LONG_EDGE;
+/** How far below a hero piece to look for a pushable it stands on. */
+const SUPPORT_REACH = 8 * CONTACT_GAP;
+/**
+ * A pushed box is lifted onto a step up of at most this height, tried in
+ * steps of `LIFT_STEP`: one or two cells of a hand-drawn floor's wobble.
+ */
+const MAX_LIFT = 0.01 * PAGE_LONG_EDGE;
+const LIFT_STEP = 0.001 * PAGE_LONG_EDGE;
+/**
+ * How far above where it is a pushed box is checked for room ahead, so it
+ * doesn't count the floor it rests on (which it may sink into a hair) as a
+ * step.
+ */
+const LIP_CLEARANCE = 0.00025 * PAGE_LONG_EDGE;
+/** How far ahead a pushed box looks for a step, at least. */
+const LIP_PROBE = 0.0005 * PAGE_LONG_EDGE;
+/** A contact counts as a sideways push when its normal is at most about 45° off level. */
+const SIDEWAYS = Math.SQRT1_2;
 
 let physicsReady: Promise<void> | undefined;
 
@@ -98,7 +128,7 @@ interface HeroPiece {
   readonly body: RigidBody;
   readonly collider: Collider;
   /** Where the hero starts. */
-  readonly start: HeroPosition;
+  readonly start: Position;
   readonly halfHeight: number;
   /** False once it touched red ink, until the level restarts. */
   alive: boolean;
@@ -112,15 +142,26 @@ interface HeroPiece {
   bufferedJumpTicks: number;
 }
 
+interface PushableBody {
+  readonly body: RigidBody;
+  /** Where its center starts. */
+  readonly start: Position;
+  readonly halfHeight: number;
+  /** How fast a hero piece pushes it, in world units per second. */
+  readonly pushSpeed: number;
+  /** False once it fell off the bottom, until the level restarts. */
+  inPlay: boolean;
+}
+
 /** Builds the physics world for a compiled level. */
 export async function createPlatformerSimulation(
   level: PlatformerLevel,
 ): Promise<PlatformerSimulation> {
   await loadPhysics();
 
-  // y points down, like the level map and the screen. Heroes apply their own
-  // gravity; the world has none because nothing else moves yet.
-  const world = new World({ x: 0, y: 0 });
+  // y points down, like the level map and the screen. The world's gravity
+  // pulls pushables; heroes are kinematic and apply their own.
+  const world = new World({ x: 0, y: GRAVITY });
   world.timestep = DT;
 
   for (const box of level.terrain) addStaticBox(world, box);
@@ -140,9 +181,22 @@ export async function createPlatformerSimulation(
   let goalsLeft = collected.length;
   let won = false;
 
+  const pushables = level.pushables.map((shape) => createPushable(world, shape));
+  /** Pushable index by collider handle, to find what a hero touches or stands on. */
+  const pushableColliders = new Map<number, number>();
+  pushables.forEach((pushable, index) => {
+    for (let i = 0; i < pushable.body.numColliders(); i++) {
+      pushableColliders.set(pushable.body.collider(i).handle, index);
+    }
+  });
+
   const controller = world.createCharacterController(CONTACT_GAP);
   controller.setUp({ x: 0, y: -1 });
   controller.setSlideEnabled(true);
+  // Heroes push pushables by setting their speed (see `pushAside`), not by
+  // the controller's impulses: those moved every pushable at about half
+  // walking speed, light or heavy.
+  controller.setApplyImpulsesToDynamicBodies(false);
 
   const heroes = level.heroStarts.map((box) => createHero(world, box));
   if (heroes.length > 0) {
@@ -152,8 +206,14 @@ export async function createPlatformerSimulation(
   }
 
   // Collision checks only see colliders that have been through a step, so
-  // take one empty step before the first real one.
+  // take one empty step before the first real one. Gravity moved the
+  // pushables in it, so put them back, so they start falling with the heroes.
   world.step();
+  for (const pushable of pushables) {
+    pushable.body.setTranslation(pushable.start, false);
+    pushable.body.setLinvel({ x: 0, y: 0 }, true);
+  }
+  world.propagateModifiedBodyPositionsToColliders();
 
   const respawnY = level.pageHeight + RESPAWN_DEPTH * PAGE_LONG_EDGE;
   let events: PlatformerEvent[] = [];
@@ -182,15 +242,24 @@ export async function createPlatformerSimulation(
       x: direction * RUN_SPEED * PAGE_LONG_EDGE * DT,
       y: hero.fallSpeed * DT,
     };
+    // Standing on a pushable: ride along as it slides or sinks.
+    const support = hero.grounded ? pushableUnder(hero) : undefined;
+    if (support) {
+      const velocity = support.linvel();
+      wanted.x += velocity.x * DT;
+      if (velocity.y > 0) wanted.y += velocity.y * DT;
+    }
     controller.computeColliderMovement(hero.collider, wanted, MOVE_FILTER);
     let moved = controller.computedMovement();
     if (wanted.y > 0 && moved.y < wanted.y * 0.5 && Math.abs(moved.x) < Math.abs(wanted.x) * 0.5) {
       // Falling while pushing into a wall on the right: Rapier's controller
       // (0.21) holds the hero still instead of letting it slide down. Fall
-      // straight down instead.
+      // straight down instead. A pushable beside the hero then only gets
+      // pushed once it lands, since this movement doesn't touch it.
       controller.computeColliderMovement(hero.collider, { x: 0, y: wanted.y }, MOVE_FILTER);
       moved = controller.computedMovement();
     }
+    if (direction !== 0) pushAside(direction);
     const grounded = controller.computedGrounded();
     hero.grounded = grounded;
 
@@ -207,6 +276,97 @@ export async function createPlatformerSimulation(
     hero.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
   };
 
+  /**
+   * Gets every pushable the hero just walked into, sideways in `direction`,
+   * moving that way at its pushing speed. The hero then follows it.
+   */
+  const pushAside = (direction: number): void => {
+    for (let i = 0; i < controller.numComputedCollisions(); i++) {
+      const collision = controller.computedCollision(i);
+      const handle = collision?.collider?.handle;
+      const index = handle === undefined ? undefined : pushableColliders.get(handle);
+      const pushable = index === undefined ? undefined : pushables[index];
+      if (!collision || !pushable || collision.normal2.x * direction < SIDEWAYS) continue;
+      const velocity = pushable.body.linvel();
+      const speed = direction * pushable.pushSpeed;
+      if (Math.abs(velocity.x) < Math.abs(speed) || velocity.x * direction < 0) {
+        pushable.body.setLinvel({ x: speed, y: velocity.y }, true);
+      }
+      liftOverLip(pushable.body, direction * Math.max(Math.abs(speed) * DT, LIP_PROBE));
+    }
+  };
+
+  /**
+   * A pushed box would stop dead at a small step up in a drawn floor, so
+   * when it is blocked `ahead`, lift it onto the step if the step is at
+   * most `MAX_LIFT` high. Against a wall nothing changes.
+   */
+  const liftOverLip = (body: RigidBody, ahead: number): void => {
+    const at = body.translation();
+    if (fits(body, at.x + ahead, at.y - LIP_CLEARANCE)) return;
+    for (let lift = LIP_CLEARANCE + LIFT_STEP; lift <= MAX_LIFT; lift += LIFT_STEP) {
+      if (!fits(body, at.x + ahead, at.y - lift)) continue;
+      body.setTranslation({ x: at.x, y: at.y - lift }, true);
+      return;
+    }
+  };
+
+  /** Whether `body` would overlap nothing solid but heroes with its center at (x, y). */
+  const fits = (body: RigidBody, x: number, y: number): boolean => {
+    const at = body.translation();
+    for (let i = 0; i < body.numColliders(); i++) {
+      const collider = body.collider(i);
+      const offset = collider.translation();
+      // An object, as the query's callback sets it.
+      const blocked = { hit: false };
+      world.intersectionsWithShape(
+        { x: offset.x - at.x + x, y: offset.y - at.y + y },
+        0,
+        collider.shape,
+        () => {
+          blocked.hit = true;
+          return false;
+        },
+        QueryFilterFlags.EXCLUDE_SENSORS | QueryFilterFlags.EXCLUDE_KINEMATIC,
+        undefined,
+        undefined,
+        body,
+      );
+      if (blocked.hit) return false;
+    }
+    return true;
+  };
+
+  /** The pushable right under a hero piece, if any. */
+  const pushableUnder = (hero: HeroPiece): RigidBody | undefined => {
+    const hit = world.castShape(
+      hero.collider.translation(),
+      hero.collider.rotation(),
+      { x: 0, y: 1 },
+      hero.collider.shape,
+      0,
+      SUPPORT_REACH,
+      true,
+      MOVE_FILTER,
+      undefined,
+      hero.collider,
+      undefined,
+      (other) => pushableColliders.has(other.handle),
+    );
+    return hit?.collider.parent() ?? undefined;
+  };
+
+  const dropFallenPushables = (): void => {
+    pushables.forEach((pushable, index) => {
+      if (!pushable.inPlay || pushable.body.translation().y < respawnY + pushable.halfHeight) {
+        return;
+      }
+      pushable.inPlay = false;
+      pushable.body.setEnabled(false);
+      events.push({ type: "fell", pushable: index });
+    });
+  };
+
   const respawnFallenHeroes = (): void => {
     heroes.forEach((hero, piece) => {
       if (!hero.alive || hero.body.translation().y - hero.halfHeight < respawnY) return;
@@ -220,6 +380,12 @@ export async function createPlatformerSimulation(
       hero.alive = true;
       hero.collider.setEnabled(true);
       putBack(hero);
+    }
+    for (const pushable of pushables) {
+      pushable.inPlay = true;
+      pushable.body.setEnabled(true);
+      pushable.body.setTranslation(pushable.start, true);
+      pushable.body.setLinvel({ x: 0, y: 0 }, true);
     }
     collected.fill(false);
     goalsLeft = collected.length;
@@ -273,6 +439,11 @@ export async function createPlatformerSimulation(
     if (!hero) throw new RangeError(`No hero piece ${String(piece)}.`);
     return hero;
   };
+  const pushableAt = (index: number): PushableBody => {
+    const pushable = pushables[index];
+    if (!pushable) throw new RangeError(`No pushable ${String(index)}.`);
+    return pushable;
+  };
 
   return {
     step(actions) {
@@ -284,6 +455,7 @@ export async function createPlatformerSimulation(
       for (const hero of heroes) if (hero.alive) moveHero(hero, actions, jumpPressed);
       world.step();
       respawnFallenHeroes();
+      dropFallenPushables();
       // Move respawned colliders with their bodies now, so the next step's
       // collision checks start from the right place.
       world.propagateModifiedBodyPositionsToColliders();
@@ -303,6 +475,14 @@ export async function createPlatformerSimulation(
     heroAlive(piece) {
       return heroAt(piece).alive;
     },
+    pushableCount: pushables.length,
+    pushablePosition(index) {
+      const { x, y } = pushableAt(index).body.translation();
+      return { x, y };
+    },
+    pushableInPlay(index) {
+      return pushableAt(index).inPlay;
+    },
     get goalsLeft() {
       return goalsLeft;
     },
@@ -311,13 +491,19 @@ export async function createPlatformerSimulation(
     },
     restart,
     writeTransforms(out) {
-      heroes.forEach((hero, piece) => {
-        const at = hero.body.translation();
-        const offset = piece * TRANSFORM_STRIDE;
-        out[offset] = piece;
+      const write = (id: number, body: RigidBody): void => {
+        const at = body.translation();
+        const offset = id * TRANSFORM_STRIDE;
+        out[offset] = id;
         out[offset + 1] = at.x;
         out[offset + 2] = at.y;
         out[offset + 3] = 0;
+      };
+      heroes.forEach((hero, piece) => {
+        write(piece, hero.body);
+      });
+      pushables.forEach((pushable, index) => {
+        write(heroes.length + index, pushable.body);
       });
     },
     free() {
@@ -383,6 +569,36 @@ function addPageEdgeWalls(world: World, level: PlatformerLevel): void {
   });
 }
 
+/**
+ * A pushable is one dynamic body made of its cell rectangles, centered on its
+ * bounds. It can't rotate: a box that tips lets a hero ride up over it
+ * (docs/adr/0007).
+ */
+function createPushable(world: World, shape: InkShape): PushableBody {
+  const { bounds } = shape;
+  const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const body = world.createRigidBody(
+    RigidBodyDesc.dynamic().lockRotations().setCcdEnabled(true).setTranslation(start.x, start.y),
+  );
+  for (const box of shape.boxes) {
+    world.createCollider(
+      ColliderDesc.cuboid(box.width / 2, box.height / 2)
+        .setTranslation(box.x + box.width / 2 - start.x, box.y + box.height / 2 - start.y)
+        .setFriction(PUSHABLE_FRICTION),
+      body,
+    );
+  }
+  const area = shape.boxes.reduce((sum, box) => sum + box.width * box.height, 0);
+  const pageArea = area / PAGE_LONG_EDGE ** 2;
+  return {
+    body,
+    start,
+    halfHeight: bounds.height / 2,
+    pushSpeed: RUN_SPEED * PAGE_LONG_EDGE * (PUSH_EASY_AREA / (PUSH_EASY_AREA + pageArea)),
+    inPlay: true,
+  };
+}
+
 function createHero(world: World, box: Box): HeroPiece {
   // Start just above where it was drawn: a hero touching the floor at the
   // start would count as stuck in it.
@@ -397,8 +613,12 @@ function createHero(world: World, box: Box): HeroPiece {
   const radius = Math.min(box.width, box.height) / 2;
   const lying = box.width > box.height;
   const halfSegment = Math.max(box.width, box.height) / 2 - radius;
+  // The contact skin keeps a pushable that lands on the hero a hair away
+  // from it; touching, it froze the hero in place.
   const collider = world.createCollider(
-    ColliderDesc.capsule(halfSegment, radius).setRotation(lying ? Math.PI / 2 : 0),
+    ColliderDesc.capsule(halfSegment, radius)
+      .setRotation(lying ? Math.PI / 2 : 0)
+      .setContactSkin(2 * CONTACT_GAP),
     body,
   );
   return {

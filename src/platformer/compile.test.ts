@@ -56,7 +56,7 @@ describe("compilePlatformer", () => {
     expect((second?.x ?? 0) + (second?.width ?? 0) / 2).toBeCloseTo(12);
   });
 
-  it("makes goals of blue entities and hazards of red ink", () => {
+  it("makes goals of blue entities, hazards of red ink and pushables of purple", () => {
     const inked = compilePlatformer(
       levelMapFromRows(["bb.r" + ".".repeat(12), "b..r" + ".".repeat(12), "pppp" + ".".repeat(12)]),
     );
@@ -70,7 +70,9 @@ describe("compilePlatformer", () => {
       },
     ]);
     expect(inked.hazards).toEqual([{ x: 3, y: 0, width: 1, height: 2 }]);
-    expect(inked.otherInk).toEqual([{ color: "purple", box: { x: 0, y: 2, width: 4, height: 1 } }]);
+    expect(inked.pushables).toEqual([
+      { bounds: { x: 0, y: 2, width: 4, height: 1 }, boxes: [{ x: 0, y: 2, width: 4, height: 1 }] },
+    ]);
   });
 
   it("leaves red that touches a hero piece's start harmless but drawn", () => {
@@ -84,7 +86,7 @@ describe("compilePlatformer", () => {
       ]),
     );
     expect(marked.hazards).toEqual([{ x: 12, y: 0, width: 1, height: 2 }]);
-    expect(marked.otherInk).toEqual([{ color: "red", box: { x: 1, y: 1, width: 1, height: 1 } }]);
+    expect(marked.harmlessRed).toEqual([{ x: 1, y: 1, width: 1, height: 1 }]);
   });
 
   it("plays the kid's edits: painted green is a hero, erased black is gone", () => {
@@ -95,6 +97,24 @@ describe("compilePlatformer", () => {
     const edited = compilePlatformer(applyEdits(read, edits));
     expect(edited.heroStarts).toHaveLength(1);
     expect(edited.terrain).toEqual([{ x: 0, y: 1, width: 8, height: 1 }]);
+  });
+
+  it("makes one pushable per purple entity, split by black across it", () => {
+    // Purple split by a thick black stroke, and a separate block.
+    const split = compilePlatformer(
+      levelMapFromRows([
+        "pp.......pppp...",
+        "kkkk............",
+        "kkkk............",
+        "kkkk............",
+        "pp..............",
+      ]),
+    );
+    expect(split.pushables.map((p) => p.bounds)).toEqual([
+      { x: 0, y: 0, width: 2, height: 1 },
+      { x: 9, y: 0, width: 4, height: 1 },
+      { x: 0, y: 4, width: 2, height: 1 },
+    ]);
   });
 
   it("makes one goal per blue entity", () => {

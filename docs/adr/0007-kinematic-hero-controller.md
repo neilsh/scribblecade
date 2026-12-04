@@ -24,8 +24,9 @@ played them side by side on a tablet yet.
 
 ## Consequences
 
-- Pushables (step 2) are pushed by the controller's impulses
-  (`setApplyImpulsesToDynamicBodies`). In the spike, the hero rode up and
+- Pushables (step 2) were to be pushed by the controller's impulses
+  (`setApplyImpulsesToDynamicBodies`); step 2 set their speed instead
+  ([ADR 0008](0008-heroes-push-by-setting-speed.md)). In the spike, the hero rode up and
   over a small purple box that could tip while pushing it. With rotation
   locked, it didn't. Heavy boxes barely slowed it, so step 2 needs to tune
   the character mass or the push. Not measured yet: standing on a box that

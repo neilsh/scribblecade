@@ -103,24 +103,34 @@ describe("readLevelMap on the platformer fixtures", () => {
 
 describe("a fixture played as a level", () => {
   for (const name of ["platformer-triangles-noflash", "platformer-fire-boat-noflash"]) {
-    it(`stands every hero piece of ${name} on its ground`, { timeout: 20_000 }, async () => {
-      const level = compilePlatformer(readFixture(name));
-      const sim = await createPlatformerSimulation(level);
-      try {
-        const events: PlatformerEvent[] = [];
-        for (let i = 0; i < 120; i++) {
-          sim.step(noActions());
-          events.push(...sim.events);
+    it(
+      `stands every hero piece and pushable of ${name} on its ground`,
+      { timeout: 20_000 },
+      async () => {
+        const level = compilePlatformer(readFixture(name));
+        const sim = await createPlatformerSimulation(level);
+        try {
+          const events: PlatformerEvent[] = [];
+          for (let i = 0; i < 120; i++) {
+            sim.step(noActions());
+            events.push(...sim.events);
+          }
+          expect(events).toEqual([]);
+          level.heroStarts.forEach((start, piece) => {
+            // Settled within a few percent of the page of where it was drawn.
+            const at = sim.heroPosition(piece);
+            expect(Math.abs(at.y - (start.y + start.height / 2))).toBeLessThan(0.5);
+          });
+          // The purple square rests on its ledge; the cart on its black
+          // wheels and the lamp on its black shade (docs/spec.md walkthroughs).
+          level.pushables.forEach(({ bounds }, index) => {
+            const at = sim.pushablePosition(index);
+            expect(Math.abs(at.y - (bounds.y + bounds.height / 2))).toBeLessThan(0.5);
+          });
+        } finally {
+          sim.free();
         }
-        expect(events).toEqual([]);
-        level.heroStarts.forEach((start, piece) => {
-          // Settled within a few percent of the page of where it was drawn.
-          const at = sim.heroPosition(piece);
-          expect(Math.abs(at.y - (start.y + start.height / 2))).toBeLessThan(0.5);
-        });
-      } finally {
-        sim.free();
-      }
-    });
+      },
+    );
   }
 });
