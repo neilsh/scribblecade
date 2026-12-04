@@ -19,11 +19,11 @@ export interface ShelfSticker extends Sticker {
 
 /**
  * Whether `a` and `b` are the same drawn thing: the same level re-saved
- * with the thing where it was, or the same drawing in a new photo, which
+ * with a thing of the same color where it was, or the same drawing in a new photo, which
  * looks alike shrunk to a small grid (see `sameShape`).
  */
 export function isRepeat(a: ShelfSticker, b: ShelfSticker): boolean {
-  if (a.level === b.level && sameSpot(a, b)) return true;
+  if (a.level === b.level && a.color === b.color && sameSpot(a, b)) return true;
   return sameShape(a, b);
 }
 
@@ -54,6 +54,7 @@ function sameSpot(old: Sticker, fresh: Sticker): boolean {
  */
 export function sameShape(a: Sticker, b: Sticker): boolean {
   if (a.color !== b.color) return false;
+  if (!a.box.width || !a.box.height || !b.box.width || !b.box.height) return false;
   const aspectA = a.box.width / a.box.height;
   const aspectB = b.box.width / b.box.height;
   if (Math.max(aspectA, aspectB) / Math.min(aspectA, aspectB) > 1 + MAX_ASPECT_GAP) return false;

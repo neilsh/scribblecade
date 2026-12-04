@@ -77,6 +77,45 @@ describe("spotting repeat stickers", () => {
     },
   );
 
+  it(
+    "keeps every thing from one save, even a small one inside a big one's box",
+    {
+      timeout: 30_000,
+    },
+    () => {
+      for (const drawing of ["platformer-triangles", "platformer-fire-boat"]) {
+        const stickers = stickersOf(`${drawing}-noflash`);
+        let shelf: ShelfSticker[] = [];
+        for (const s of stickers)
+          shelf = addToShelf(shelf, { ...s, level: drawing, savedAt: 0, starred: false });
+        expect(shelf).toHaveLength(stickers.length);
+        // Saved again from a new photo, each replaces its twin.
+        for (const s of stickersOf(`${drawing}-flash`)) {
+          shelf = addToShelf(shelf, {
+            ...s,
+            level: `${drawing}-again`,
+            savedAt: 1,
+            starred: false,
+          });
+        }
+        expect(shelf).toHaveLength(stickers.length);
+      }
+    },
+  );
+
+  it("never takes a different color in the same spot of the same level for a repeat", () => {
+    const boat = { ...solid("level-1", 10, 10, 60, 40), color: "red" as const };
+    const fire = solid("level-1", 20, 15, 20, 20);
+    expect(isRepeat(boat, fire)).toBe(false);
+  });
+
+  it("replaces several repeats at once, keeping a star from any of them", () => {
+    const a = solid("level-1", 10, 10, 30, 30);
+    const b = solid("level-2", 50, 50, 30, 30, { starred: true });
+    const fresh = solid("level-3", 0, 0, 30, 30, { savedAt: 2 });
+    expect(addToShelf([a, b], fresh)).toEqual([{ ...fresh, starred: true }]);
+  });
+
   it("replaces a sticker re-saved from the same level where it was", () => {
     const old = solid("level-1", 10, 10, 30, 30);
     // Repainted a lot, so it looks different, but it is in the same spot.

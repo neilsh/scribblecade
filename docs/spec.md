@@ -545,8 +545,8 @@ raindrop, the fire, the boat, the cart and the lamp with its dock in
 The shelf keeps one of each thing. A new sticker replaces an old one that
 is the same drawn thing, keeping the old one's star:
 
-- From the same level re-saved: its box overlaps the new one's by more than
-  half of the new one's.
+- From the same level re-saved: the same color, and its box overlaps the
+  new one's by more than half of the new one's.
 - The same drawing in a new photo: the same color, aspect ratios within
   15%, and, shrunk to a 32 × 32 grid (a grid cell counts as ink when at
   least a quarter of it is), overlapping by 0.8 or more (shared over
