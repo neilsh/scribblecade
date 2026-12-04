@@ -448,6 +448,13 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   above the page, or stacked at the top of the left buttons' column on a
   sideways touch screen, so they never cover the page. They hide while
   "You win!" shows, which has its own Play again and Back.
+- Every screen fits the window without scrolling on phones and tablets
+  held either way and on desktops, clear of a phone's notch. The photo on
+  the corners step and the page on the edit step grow to fill the room the
+  hint and buttons leave. On wide or short sideways screens the edit tools, and on phones
+  held sideways the corners step's buttons, sit in a column beside the
+  picture. Without touch buttons, the play screen names the keys in the
+  strip above the page when there is room.
 - The same sound plays at most once in 0.15 s, and the last goal plays only
   the win sound.
 - Juice: a sparkle where a goal is collected, a puff where a hero piece is
@@ -467,6 +474,11 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - A **holdout** set is never tuned on: another phone, daylight, a hand
   shadow, plain paper.
 - Game tests use small synthetic levels and scripted inputs.
+- Browser tests (`e2e/`, Playwright, Chromium only) walk every screen with
+  a fixture photo at phone, small phone, tablet (each both ways up), small
+  window, laptop and desktop sizes. Nothing scrolls, every control is on screen, at least
+  44 px, clear of the others and of the picture, and the photo or page
+  fills at least a quarter of the window.
 
 ## Roadmap
 

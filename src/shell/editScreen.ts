@@ -138,6 +138,8 @@ export function showEditScreen(
   const pixels = new ImageData(read.width, read.height);
   fillInk(pixels, applyEdits(read, edits));
   const board = el("div", { className: "edit-board" }, [pageCanvas, markCanvas, inkCanvas]);
+  // The board keeps the page's shape while it grows to fill the room it has.
+  board.style.setProperty("--ratio", String(page.width / page.height));
 
   // Painting changes single pixels of the ink layer; a frame puts them on screen.
   const setPixel = (index: number, value: number): void => {
@@ -369,7 +371,7 @@ export function showEditScreen(
   root.replaceChildren(
     el("div", { className: "snap edit" }, [
       hint,
-      board,
+      el("div", { className: "edit-stage" }, [board]),
       el("div", { className: "tools" }, [
         ...toolButtons.values(),
         ...sizeButtons.values(),

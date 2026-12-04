@@ -103,8 +103,12 @@ body.playing {
 
 /* Back and Restart, side by side in a strip above the page, so they never
    cover it. */
-body.playing #app .play-layout {
+/* On #app, not the layout, so the key hint beside the layout sees it too. */
+body.playing #app {
   --corner: 64px;
+}
+
+body.playing #app .play-layout {
   --corner-strip: calc(var(--corner) + 2 * var(--gap) + env(safe-area-inset-top));
 }
 
@@ -252,4 +256,51 @@ body.playing #app .win .big-button {
     600 1.5rem system-ui,
     sans-serif;
   cursor: pointer;
+}
+
+/* Which keys play, in the strip above the page, on screens without the
+   touch buttons. Hidden where it would crowd the corner buttons and the goal
+   counter. */
+body.playing #app .key-hint {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  height: var(--corner);
+  margin: 0;
+  font:
+    600 1.25rem system-ui,
+    sans-serif;
+  white-space: pre;
+  color: #3a3a3a;
+  pointer-events: none;
+}
+
+body.playing.touch #app .key-hint {
+  display: none;
+}
+
+/* Keep in step with KEY_HINT_MIN_WIDTH in e2e/screens.spec.ts. */
+@media (max-width: 760px) {
+  body.playing #app .key-hint {
+    display: none;
+  }
+}
+
+/* Small phones held sideways: the counter sits over the jump button's
+   column, which is narrow here, so it shrinks to stay clear of the page. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.playing #app .goal-counter {
+    gap: 6px;
+    min-height: 40px;
+    padding: 2px 12px 2px 8px;
+    font-size: 1.25rem;
+  }
+
+  body.playing #app .goal-counter::before {
+    width: 20px;
+    height: 20px;
+  }
 }

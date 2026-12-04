@@ -14,10 +14,17 @@ goal, color rules, level format, architecture, and roadmap. Use the words in
 
 - `npm run dev`: local dev server
 - `npm run check`: typecheck, lint, format check, unused-code check, and
-  tests (run before pushing; CI also runs shellcheck, coverage, the build and
-  `scripts/check-site.sh`, then deploys `main` to GitHub Pages)
+  tests (run before pushing; CI also runs shellcheck, coverage, the build,
+  `scripts/check-site.sh` and the browser tests, then deploys `main` to
+  GitHub Pages)
 - `npm test`: tests only; `npx vitest run <path>` for one file
 - `npm run test:coverage`: tests with a coverage report in `coverage/`
+- `npm run test:e2e`: browser tests of every screen at phone, tablet and
+  desktop sizes (Playwright; starts its own dev server). Run them when you
+  change a screen's layout or CSS. First time: `npx playwright install
+  chromium`; where that can't download, set `CHROMIUM_PATH` to an installed
+  Chromium (in Claude cloud sessions,
+  `/opt/pw-browsers/chromium-*/chrome-linux64/chrome`)
 - `npm run format`: format everything with oxfmt
 - `npm run lint:fix`: apply oxlint's automatic fixes
 

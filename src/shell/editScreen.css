@@ -2,9 +2,25 @@
   gap: 12px;
 }
 
+/* Like the corners step's photo: the page fills the room between the hint
+   and the tools, keeping its shape (see .photo-stage). */
+.edit .edit-stage {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 160px;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .edit .edit-board {
   position: relative;
+  /* A guard for browsers without container units (Safari before 16). */
   max-width: 100%;
+  /* 4px: the border on both sides. */
+  width: min(100cqw - 4px, (100cqh - 4px) * var(--ratio));
+  aspect-ratio: var(--ratio);
   border: 2px solid #222;
   background: #fff;
   touch-action: none;
@@ -17,8 +33,8 @@
 /* The photo faded, so the colors the game will use stand out on top. */
 .edit .edit-page {
   display: block;
-  max-width: 100%;
-  max-height: calc(100dvh - 280px);
+  width: 100%;
+  height: 100%;
   opacity: 0.35;
 }
 
@@ -133,40 +149,76 @@
   }
 }
 
-/* Phones held sideways: tools in a column beside the page, so the page
-   keeps most of the height. */
-@media (orientation: landscape) and (max-height: 500px) {
+/* The smallest phones: tools just big enough for a finger, so they fit in
+   two rows and leave the page more room. */
+@media (max-width: 360px) {
+  .edit .tool {
+    min-width: 48px;
+    height: 48px;
+    padding: 0 8px;
+    font-size: 1rem;
+  }
+
+  .edit .swatch {
+    width: 48px;
+  }
+}
+
+/* Wide screens (phones and tablets held sideways, most desktops) and short
+   sideways windows: tools in a column beside the page, so the page keeps
+   most of the height. */
+@media (orientation: landscape) and (min-aspect-ratio: 5/4),
+  (orientation: landscape) and (max-height: 560px) {
   .snap.edit {
     display: grid;
     grid-template:
       "hint tools" auto
-      "board tools" minmax(0, 1fr)
-      "board buttons" auto / minmax(0, 1fr) auto;
+      "stage tools" minmax(0, 1fr)
+      "stage buttons" auto / minmax(0, 1fr) auto;
     align-items: start;
     justify-items: center;
     min-height: 0;
     height: 100dvh;
-    padding: 8px 12px;
-    gap: 6px 12px;
   }
 
   .snap.edit .hint {
     grid-area: hint;
-    font-size: 1rem;
   }
 
-  .edit .edit-board {
-    grid-area: board;
-  }
-
-  .edit .edit-page {
-    max-height: calc(100dvh - 60px);
+  .edit .edit-stage {
+    grid-area: stage;
+    justify-self: stretch;
+    min-height: 0;
   }
 
   .edit .tools {
     grid-area: tools;
     display: grid;
     grid-template-columns: repeat(3, auto);
+  }
+
+  .edit .buttons {
+    grid-area: buttons;
+    flex-direction: column;
+    justify-self: stretch;
+    width: auto;
+  }
+}
+
+/* Phones held sideways and short windows have little height: smaller tools
+   and padding. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .snap.edit {
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 6px 12px;
+  }
+
+  .snap.edit .hint {
+    font-size: 1rem;
+  }
+
+  .edit .tools {
     gap: 6px;
   }
 
@@ -182,9 +234,6 @@
   }
 
   .edit .buttons {
-    grid-area: buttons;
-    flex-direction: column;
-    width: auto;
     gap: 6px;
   }
 

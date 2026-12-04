@@ -1,0 +1,188 @@
+import { fileURLToPath } from "node:url";
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * Every screen fits the window at each size in playwright.config.ts: no
+ * scrolling, every control on screen, big enough for a finger and clear of
+ * the others, and the picture big and never covered.
+ */
+
+const PHOTO = fileURLToPath(new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url));
+/** The photo's size, and its page corners (as in src/vision/read-level.test.ts). */
+const PHOTO_SIZE = { width: 2048, height: 1542 };
+const CORNERS = [
+  [135, 18],
+  [1997, 42],
+  [2017, 1510],
+  [75, 1496],
+] as const;
+
+/** Smallest control a finger can hit, in CSS pixels (Apple asks for 44). */
+const MIN_TARGET = 44;
+/** Smallest share of the window the photo or page should fill. */
+const MIN_PICTURE_SHARE = 0.25;
+
+/** Things the kid taps, and the words and counter that must not be covered. */
+const CONTROLS = "button, label.big-button, .pad-button, .goal-counter, .key-hint";
+/** Of those, the ones that only show something, so need no finger size. */
+const SHOWN_ONLY = ["goal-counter", "key-hint"];
+/** The play screen hides the key hint in narrower windows (playScreen.css). */
+const KEY_HINT_MIN_WIDTH = 761;
+
+interface FitOptions {
+  /** The photo or page; it must be big, and no control may cover it. */
+  readonly picture: string;
+  /** Skip the size check, for the play screen, whose canvas also has margins. */
+  readonly anySize?: boolean;
+}
+
+/** Everything that doesn't fit the window, in words; empty when it all fits. */
+async function misfits(page: Page, options: FitOptions): Promise<string[]> {
+  return page.evaluate(
+    ({ controls, shownOnly, picture, anySize, minTarget, minShare }) => {
+      const problems: string[] = [];
+      const { innerWidth: width, innerHeight: height } = window;
+      const root = document.documentElement;
+      if (root.scrollWidth > width) problems.push(`scrolls sideways: ${root.scrollWidth}px`);
+      if (root.scrollHeight > height) problems.push(`scrolls down: ${root.scrollHeight}px`);
+
+      const shown = [...document.querySelectorAll<HTMLElement>(controls)]
+        .filter((node) => node.checkVisibility())
+        .map((node) => ({
+          node,
+          name: node.getAttribute("aria-label") ?? node.textContent.trim(),
+          box: node.getBoundingClientRect(),
+        }));
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, so it can't use anything from this file
+      const overlap = (a: DOMRect, b: DOMRect): boolean =>
+        a.left < b.right - 1 &&
+        b.left < a.right - 1 &&
+        a.top < b.bottom - 1 &&
+        b.top < a.bottom - 1;
+      for (const { node, name, box } of shown) {
+        if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) {
+          problems.push(`off screen: ${name}`);
+        }
+        const tappable = !shownOnly.some((kind) => node.classList.contains(kind));
+        if (tappable && (box.width < minTarget || box.height < minTarget)) {
+          problems.push(`too small: ${name} ${Math.round(box.width)}x${Math.round(box.height)}`);
+        }
+      }
+      shown.forEach((a, i) => {
+        for (const b of shown.slice(i + 1)) {
+          if (overlap(a.box, b.box)) problems.push(`overlap: ${a.name} and ${b.name}`);
+        }
+      });
+
+      const art = document.querySelector(picture);
+      if (!art) return [...problems, `missing ${picture}`];
+      const box = art.getBoundingClientRect();
+      if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) {
+        problems.push("picture off screen");
+      }
+      const share = (box.width * box.height) / (width * height);
+      if (!anySize && share < minShare) {
+        problems.push(`picture too small: ${Math.round(share * 100)}% of the window`);
+      }
+      for (const { name, box: control } of shown) {
+        if (overlap(box, control)) problems.push(`covers the picture: ${name}`);
+      }
+      return problems;
+    },
+    {
+      controls: CONTROLS,
+      shownOnly: SHOWN_ONLY,
+      picture: options.picture,
+      anySize: options.anySize ?? false,
+      minTarget: MIN_TARGET,
+      minShare: MIN_PICTURE_SHARE,
+    },
+  );
+}
+
+async function expectFits(page: Page, options: FitOptions): Promise<void> {
+  expect(await misfits(page, options)).toEqual([]);
+}
+
+/** Opens the photo and taps its corners, as a finger or a mouse would. */
+async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
+  await page.goto("./");
+  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  const photo = page.locator("canvas.photo");
+  await expect(photo).toBeVisible();
+  await expectFits(page, { picture: "canvas.photo" });
+  const box = await photo.boundingBox();
+  if (!box) throw new Error("The photo has no box");
+  for (const [x, y] of CORNERS) {
+    const at = {
+      x: box.x + (x / PHOTO_SIZE.width) * box.width,
+      y: box.y + (y / PHOTO_SIZE.height) * box.height,
+    };
+    // One tap at a time, in order, as a kid would.
+    // oxlint-disable-next-line no-await-in-loop -- the taps must not overlap
+    if (hasTouch) await page.touchscreen.tap(at.x, at.y);
+    // oxlint-disable-next-line no-await-in-loop -- the clicks must not overlap
+    else await page.mouse.click(at.x, at.y);
+  }
+  // Reading the page takes a few seconds on a slow machine.
+  await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
+}
+
+test("the start screen fits", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.getByRole("heading", { name: "Scribblecade" })).toBeVisible();
+  await expectFits(page, { picture: "h1", anySize: true });
+});
+
+test("the corners and edit steps fit, with paint and undo", async ({ page, hasTouch }) => {
+  await openPhoto(page, hasTouch);
+  await expectFits(page, { picture: ".edit-board" });
+
+  // A stroke across the middle of the page, then Undo takes it back.
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeDisabled();
+  await page.getByRole("button", { name: "Red" }).click();
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  await page.mouse.move(board.x + board.width * 0.3, board.y + board.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(board.x + board.width * 0.6, board.y + board.height * 0.5, { steps: 8 });
+  await page.mouse.up();
+  await expect(undo).toBeEnabled();
+
+  // With painting to lose, Fix corners asks first; its buttons fit too.
+  await page.getByRole("button", { name: "Fix corners" }).click();
+  await expect(page.getByRole("button", { name: "Keep painting" })).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+  await page.getByRole("button", { name: "Keep painting" }).click();
+  await undo.click();
+  await expect(undo).toBeDisabled();
+});
+
+test("the play screen fits, with the right controls", async ({ page, hasTouch, viewport }) => {
+  await openPhoto(page, hasTouch);
+  await page.getByRole("button", { name: "Play!" }).click();
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Restart" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  await expectFits(page, { picture: ".stage canvas", anySize: true });
+
+  // Touch screens get the arrow buttons; keyboards get a hint at the keys
+  // when there is room for it.
+  await expect(page.locator(".pad-button")).toHaveCount(3);
+  const pads = await page.locator(".pad-button").all();
+  await Promise.all(
+    pads.map(async (pad) => {
+      await (hasTouch ? expect(pad).toBeVisible() : expect(pad).toBeHidden());
+    }),
+  );
+  const keyHint = page.locator(".key-hint");
+  const roomForHint = (viewport?.width ?? 0) >= KEY_HINT_MIN_WIDTH;
+  if (hasTouch || !roomForHint) await expect(keyHint).toBeHidden();
+  else await expect(keyHint).toBeVisible();
+
+  // Back returns to the edit step, which still fits.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.locator(".edit-board")).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+});
