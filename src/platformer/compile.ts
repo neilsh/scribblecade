@@ -29,6 +29,8 @@ export interface PlatformerLevel {
   readonly terrain: readonly Box[];
   /** Where each hero piece's collision box starts, one per green entity. */
   readonly heroStarts: readonly Box[];
+  /** What each hero piece looks like: its drawn green cells, in the same order. */
+  readonly heroLooks: readonly InkShape[];
   /** One goal per blue entity. */
   readonly goals: readonly InkShape[];
   /** One pushable per purple entity. */
@@ -89,6 +91,7 @@ export function compilePlatformer(map: LevelMap): PlatformerLevel {
     pageHeight: map.height * cellSize,
     terrain: mergeCellRects(map, "black").map(toBox),
     heroStarts,
+    heroLooks: shapes("green"),
     goals: shapes("blue"),
     pushables: shapes("purple"),
     hazards: mergeCellRects(onlyCells(map, deadly), "red").map(toBox),

@@ -51,4 +51,30 @@ describe("platformerScene", () => {
       color: "purple",
     });
   });
+
+  it("draws a hero piece as its drawn cells, placed by its collision box's center", () => {
+    // A stick figure: head, body, legs. 16 cells wide, so a cell is 1 unit.
+    const level = compilePlatformer(
+      levelMapFromRows([
+        ".g..............",
+        ".g..............",
+        "g.g.............",
+        "kkkkkkkkkkkkkkkk",
+      ]),
+    );
+    const start = level.heroStarts[0];
+    const hero = platformerScene(level).sprites.find((s) => s.id === 0);
+    expect(start).toBeDefined();
+    if (!start || !hero) return;
+    expect(hero.x).toBe(start.x + start.width / 2);
+    expect(hero.y).toBe(start.y + start.height / 2);
+    const drawn = hero.rects.map(({ x, y, width, height }) => ({
+      x: x + hero.x,
+      y: y + hero.y,
+      width,
+      height,
+    }));
+    expect(drawn).toEqual(level.heroLooks[0]?.boxes);
+    expect(drawn).toContainEqual({ x: 1, y: 0, width: 1, height: 2 });
+  });
 });

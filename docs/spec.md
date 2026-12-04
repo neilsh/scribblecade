@@ -380,7 +380,9 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - Each merged green figure is one simple capsule hero.
   Heroes use Rapier's kinematic character controller
   ([ADR 0007](adr/0007-kinematic-hero-controller.md)) with a capsule
-  collider sized to the clamped box and drawn as that box. A box collider
+  collider sized to the clamped box. It looks like its drawn green cells,
+  kept in place around that box, so a big drawing can overlap ledges a
+  little while its smaller box stands on them. A box collider
   got stuck on the small steps between cell rectangles. The rounded bottom
   lets a hero sink a little at ledge edges. On drawn slopes a hero walks
   slower: at 45° it covers about half the sideways distance.
