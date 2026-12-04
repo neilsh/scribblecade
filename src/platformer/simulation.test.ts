@@ -1,15 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { levelMapFromRows } from "../level/level-map";
 import type { Actions } from "./actions";
 import { noActions } from "./actions";
 import { compilePlatformer } from "./compile";
 import type { PlatformerLevel } from "./compile";
-import type {
-  HeroController,
-  HeroPosition,
-  PlatformerEvent,
-  PlatformerSimulation,
-} from "./simulation";
+import type { HeroPosition, PlatformerEvent, PlatformerSimulation } from "./simulation";
 import { createPlatformerSimulation } from "./simulation";
 
 // Every level here is 32 cells wide, so one cell is 0.5 world units and the
@@ -26,16 +21,13 @@ const IDLE = noActions();
 /** A run of scripted input: hold `actions` for `ticks` steps. */
 type Script = readonly (readonly [ticks: number, actions: Actions])[];
 
-const CONTROLLERS: readonly HeroController[] = ["kinematic", "dynamic"];
-let heroKind: HeroController = "kinematic";
-
 const simulations: PlatformerSimulation[] = [];
 afterEach(() => {
   for (const sim of simulations.splice(0)) sim.free();
 });
 
 async function simulate(level: PlatformerLevel): Promise<PlatformerSimulation> {
-  const sim = await createPlatformerSimulation(level, { hero: heroKind });
+  const sim = await createPlatformerSimulation(level);
   simulations.push(sim);
   return sim;
 }
@@ -119,11 +111,7 @@ const OPEN_ROOM = ["", "", "", "", "gg", "gg", "gg", "k".repeat(32)].map((row) =
   row.startsWith("gg") ? `gg${".".repeat(28)}gg` : pad(row),
 );
 
-describe.each(CONTROLLERS)("platformer simulation, %s hero", (kind) => {
-  beforeEach(() => {
-    heroKind = kind;
-  });
-
+describe("platformer simulation", () => {
   it("rests a hero on the floor under it", async () => {
     const { sim } = await play(STEP_UP, [[60, IDLE]]);
     // Floor top is row 14, y = 7.
@@ -407,11 +395,7 @@ function runUntil(
   return events;
 }
 
-describe.each(CONTROLLERS)("platformer goals and hazards, %s hero", (kind) => {
-  beforeEach(() => {
-    heroKind = kind;
-  });
-
+describe("platformer goals and hazards", () => {
   /** A floor with two goals to the right of the hero. */
   const TWO_GOALS = [
     "",

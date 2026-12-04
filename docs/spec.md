@@ -376,11 +376,12 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 ### v1 simplifications
 
 - Each merged green figure is one simple capsule hero.
-  Until the step 1b spike picks a controller, heroes use Rapier's kinematic
-  character controller with a capsule collider sized to the clamped box and
-  drawn as that box. A box collider got stuck on the small steps between
-  cell rectangles. The rounded bottom lets a hero sink a little at ledge
-  edges.
+  Heroes use Rapier's kinematic character controller
+  ([ADR 0007](adr/0007-kinematic-hero-controller.md)) with a capsule
+  collider sized to the clamped box and drawn as that box. A box collider
+  got stuck on the small steps between cell rectangles. The rounded bottom
+  lets a hero sink a little at ledge edges. On drawn slopes a hero walks
+  slower: at 45° it covers about half the sideways distance.
 - Colliders are merged cell rectangles, for terrain and purple objects alike.
   Upgrade to traced outlines only if play feels bad.
 - Corners: auto-guess plus drag. Colors: fixed anchors plus tap-to-teach plus
@@ -446,7 +447,8 @@ a fresh photo.
 ### Step 1b. Spike and fixture hygiene
 
 - Spike both hero controllers (kinematic character controller vs dynamic
-  rotation-locked capsule) and pick one; record it as an ADR.
+  rotation-locked capsule) and pick one; record it as an ADR. Done: the
+  kinematic controller ([ADR 0007](adr/0007-kinematic-hero-controller.md)).
 - Platformer rules table, hand-walked on both platformer fixtures.
 - Half-page sanity notes for maze and slingshot.
 
