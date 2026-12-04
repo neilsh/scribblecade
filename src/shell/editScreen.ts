@@ -294,6 +294,8 @@ export function showEditScreen(
   previewCanvas.hidden = true;
   board.append(previewCanvas);
   let chosen: ShelfSticker | undefined;
+  /** The tool to go back to when the shelf closes. */
+  let beforeStickers: Exclude<Tool, "stickers"> = "pick";
   let stampSize: StampSize = "drawn";
   let flip = false;
   /** The finger placing a sticker. */
@@ -381,7 +383,7 @@ export function showEditScreen(
       flipButton,
       undoButton,
       toolButton("Done", "Done", () => {
-        tool = "pick";
+        tool = beforeStickers;
         showChoices();
         showHint();
       }),
@@ -622,7 +624,8 @@ export function showEditScreen(
   const toolButtons = new Map<Tool, HTMLButtonElement>();
   const sizeButtons = new Map<BrushSize, HTMLButtonElement>();
   const showChoices = (): void => {
-    session.brush = { tool, size };
+    // The shelf is a place to visit, not a brush: coming back opens the tools.
+    session.brush = { tool: tool === "stickers" ? beforeStickers : tool, size };
     board.classList.toggle("picking", tool === "pick");
     if (tool !== "pick" && picked) {
       picked = undefined;
@@ -653,6 +656,7 @@ export function showEditScreen(
   toolButtons.set(
     "stickers",
     toolButton("Stickers", "Stickers", () => {
+      if (tool !== "stickers") beforeStickers = tool;
       tool = "stickers";
       showChoices();
       showHint();
@@ -677,7 +681,7 @@ export function showEditScreen(
   }
   const undoButton = toolButton("Undo", "Undo", () => {
     // Not in the middle of a stroke or resize: it isn't on the Undo list yet.
-    if (painter || resize) return;
+    if (painter || resize || stamper !== undefined) return;
     const step = undo.pop();
     if (!step) return;
     undoStroke(read, edits, step, setPixel);
@@ -854,13 +858,15 @@ function playButton(onClick: () => void): HTMLButtonElement {
   return b;
 }
 
-/** Puts the stickers of the page being fixed on the shelf. */
+/**
+ * Puts the stickers of a page just read on the shelf, once: what the kid
+ * stamps later is not collected again, so a stamp never comes back as a
+ * second copy of its sticker.
+ */
 function fillShelf(session: EditSession): void {
-  let name = sessionNames.get(session);
-  if (name === undefined) {
-    name = `page-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
-    sessionNames.set(session, name);
-  }
+  if (sessionNames.has(session)) return;
+  const name = `page-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
+  sessionNames.set(session, name);
   const savedAt = Date.now();
   for (const sticker of collectStickers(applyEdits(session.read, session.edits))) {
     shelf = addToShelf(shelf, { ...sticker, level: name, savedAt, starred: false });

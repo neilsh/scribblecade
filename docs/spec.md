@@ -555,14 +555,17 @@ is the same drawn thing, keeping the old one's star:
   raindrops) and the two stick figures by 0.41.
 
 The editor's **Stickers** tool opens the shelf in place of the tools:
-up to four stickers, starred first, then newest; three sizes (small is half
+up to four stickers, starred first (starring comes with issue 55), then
+newest by when their page was first opened; three sizes (small is half
 as drawn, big one and a half times, where "as drawn" keeps its longer side
 the same share of the page's long edge); and Flip. The kid taps or drags on
 the page; a see-through preview follows the finger, and letting go paints
 the sticker's inked cells as edits in one Undo step, never erasing what is
 under its empty cells. From then on it is drawn ink like any other. Until
-stickers are kept on the device, the shelf holds the stickers of every page
-fixed since the app opened.
+stickers are kept on the device (issue 53), the shelf holds the stickers of
+every page read since the app opened, collected once when the page is first
+fixed, so stamps never come back as copies. The shelf is not a brush:
+Done, or leaving the editor, goes back to the tool used before it.
 
 ## Fixtures and tests
 
