@@ -4,8 +4,8 @@ import type { LevelMap } from "../level/level-map";
 /**
  * A small level drawn by hand, to try the platformer without a photo:
  * platforms to climb, a pit with red at the bottom, a post to jump over,
- * stairs, and two goals. `k` is black, `g` green, `b` blue and `r` red (see
- * `levelMapFromRows`).
+ * stairs, two goals, and a box to push. `k` is black, `g` green, `b` blue,
+ * `r` red and `p` purple (see `levelMapFromRows`).
  */
 export const HAND_MADE_LEVEL: LevelMap = levelMapFromRows([
   "......kk........................................",
@@ -30,8 +30,8 @@ export const HAND_MADE_LEVEL: LevelMap = levelMapFromRows([
   "................................................",
   ".........kkkkkkk................................",
   "..............................kk................",
-  "..gg..........................kk.............bkk",
-  "..gg..........................kk...........kkkkk",
+  "..gg........pp................kk.............bkk",
+  "..gg........pp................kk...........kkkkk",
   "..gg..........................kk........kkkkkkkk",
   "kkkkkkkkkkkkkkkkkkkk......kkkkkkkkkkkkkkkkkkkkkk",
   "kkkkkkkkkkkkkkkkkkkkrrrrrrkkkkkkkkkkkkkkkkkkkkkk",

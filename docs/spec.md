@@ -274,7 +274,9 @@ post. See open question 1.
    piece only, or on any body, such as the cart landing on the lamp?
 3. **Pushables against red and blue.** Do pushables collide with red and
    blue, or pass through? If red is solid to purple, a purple square on the
-   red band becomes a safe step.
+   red band becomes a safe step. _Proposed with step 2 and built: they pass
+   through, so a pushable falls through the red band and off the page; open
+   for Neil to confirm._
 4. **Hero piece starting on red.** If every hero piece starts touching red,
    the level restarts forever. Lean: the editor marks the piece and asks the
    kid to move or erase it, and the capsule is never grown into red ink.
@@ -406,9 +408,16 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   While playing the page doesn't scroll, zoom or select text. Held upright,
   the buttons sit in a row under the page instead; on a small phone held
   sideways the page shrinks to make room for them.
-- Purple is drawn where it was read but has no role in play yet; pushables
-  come in step 2. A black stroke across a purple object (the cart's wheels)
-  splits it into separate entities.
+- Each purple entity is one pushable: a dynamic body made of its merged cell
+  rectangles, which can't rotate (a box that tips lets a hero ride up over
+  it; see [ADR 0007](adr/0007-kinematic-hero-controller.md)). A hero piece
+  that walks into one sets its sideways speed to walking speed times
+  `0.01 / (0.01 + area)`, with its ink area in page long edges squared: a
+  square a tenth of the page across goes at half speed, smaller ones nearly
+  at walking speed, much bigger ones barely move. The hero follows it. A
+  hero piece standing on a pushable rides along as it slides or sinks. A
+  pushable that lands on a hero piece rests on it. A black stroke across a
+  purple object (the cart's wheels) splits it into separate entities.
 - A red entity within 2 cells of a hero piece's start box (a red mark on
   the hero, or a red floor under it) is drawn but not deadly, so the level
   can't restart forever. The editor will mark it for the kid instead.

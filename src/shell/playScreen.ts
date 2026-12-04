@@ -6,7 +6,7 @@ import type { LevelMap } from "../level/level-map";
 import { createFixedStepper } from "../loop/fixed-step";
 import { compilePlatformer } from "../platformer/compile";
 import type { PlatformerLevel } from "../platformer/compile";
-import { goalSpriteId, platformerScene } from "../platformer/scene";
+import { goalSpriteId, platformerScene, pushableSpriteId } from "../platformer/scene";
 import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
@@ -109,12 +109,17 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
       case "won":
         win.hidden = false;
         break;
+      case "fell":
+        renderer.setVisible(pushableSpriteId(level, event.pushable), false);
+        break;
       case "respawned":
         break;
     }
   };
   const stepper = createFixedStepper(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME);
-  const transforms = new Float32Array(simulation.heroCount * TRANSFORM_STRIDE);
+  const transforms = new Float32Array(
+    (simulation.heroCount + simulation.pushableCount) * TRANSFORM_STRIDE,
+  );
   let frameRequest = 0;
   stop = () => {
     stopped = true;
@@ -169,10 +174,13 @@ export function showOops(root: HTMLElement, error: unknown, onBack?: () => void)
   }
 }
 
-/** Shows every hero piece and goal again, after a restart. */
+/** Shows every hero piece, pushable and goal again, after a restart. */
 function showEverything(renderer: Renderer, level: PlatformerLevel): void {
   level.heroStarts.forEach((_start, piece) => {
     renderer.setVisible(piece, true);
+  });
+  level.pushables.forEach((_pushable, index) => {
+    renderer.setVisible(pushableSpriteId(level, index), true);
   });
   level.goals.forEach((_goal, index) => {
     renderer.setVisible(goalSpriteId(level, index), true);

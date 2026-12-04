@@ -31,7 +31,7 @@ interface SceneRect extends Rect {
  * Something that can move or vanish, made of rectangles of one color. Ids
  * are small integers.
  */
-interface SceneSprite {
+export interface SceneSprite {
   readonly id: number;
   /** Where it is drawn until a transform moves it. */
   readonly x: number;
