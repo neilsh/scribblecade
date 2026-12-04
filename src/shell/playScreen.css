@@ -213,9 +213,11 @@ body.playing #app .win {
 }
 
 @keyframes win-in {
+  /* Taps go through to nothing until the buttons can be seen. */
   from {
     opacity: 0;
     transform: scale(0.85);
+    pointer-events: none;
   }
 
   to {

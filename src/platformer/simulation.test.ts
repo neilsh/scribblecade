@@ -164,8 +164,8 @@ describe("platformer simulation", () => {
       }).join(""),
     );
     const { sim, events } = await play(rows, [[150, RIGHT]]);
-    // Walking over bumps is not landing; only the drop at the start is.
-    expect(events.filter((e) => e.type === "landed").length).toBeLessThanOrEqual(1);
+    // The hero starts on the floor, and walking over bumps is not landing.
+    expect(events.filter((e) => e.type === "landed").length).toBe(0);
     // Reaches past the 2-cell step at x = 11.25, standing on the wobbly
     // floor above it, whose top is at row 23 or 24.
     expect(sim.heroPosition(0).x).toBeGreaterThan(12);
