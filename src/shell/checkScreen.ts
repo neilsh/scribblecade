@@ -78,21 +78,27 @@ export function showCheckScreen(
     chooser.hidden = true;
   };
 
-  /** Reads the page again with `colorKey`, saying `after` when done. */
-  const reread = async (colorKey: ColorKey, after: string): Promise<void> => {
+  /**
+   * Reads the page again with `colorKey`, saying `after` when done. False
+   * when it failed, leaving the last read in place.
+   */
+  const reread = async (colorKey: ColorKey, after: string): Promise<boolean> => {
     busy = true;
     hint.textContent = "Looking again…";
     drawInk();
+    let ok = false;
     try {
       session.map = await actions.recolor(colorKey);
       session.colorKey = colorKey;
       hint.textContent = after;
+      ok = true;
     } catch (error) {
       console.error(error);
       hint.textContent = "Oops, that didn't work. Try again.";
     }
     busy = false;
     if (root.contains(board)) drawInk();
+    return ok;
   };
 
   const teach = async (color: KeyColor): Promise<void> => {
@@ -104,15 +110,22 @@ export function showCheckScreen(
       hint.textContent = "That looks like paper. Tap right on the ink.";
       return;
     }
-    session.teachTaps.push({ x: at.x, y: at.y, color });
-    await reread(colorKey, "Better? Tap another wrong spot, or tap Looks good.");
+    // Kept for Undo only once the page was read with it.
+    const tap = { x: at.x, y: at.y, color };
+    if (await reread(colorKey, "Better? Tap another wrong spot, or tap Looks good.")) {
+      session.teachTaps.push(tap);
+      drawInk();
+    }
   };
 
   const untrain = async (): Promise<void> => {
     if (busy || session.teachTaps.length === 0) return;
     forget();
-    session.teachTaps.pop();
-    await reread(replayTaps(session.light, session.teachTaps), START_HINT);
+    const kept = session.teachTaps.slice(0, -1);
+    if (await reread(replayTaps(session.light, kept), START_HINT)) {
+      session.teachTaps.pop();
+      drawInk();
+    }
   };
 
   for (const color of KEY_COLORS) {

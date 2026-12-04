@@ -8,6 +8,8 @@ import { expect, type Page, test } from "@playwright/test";
  */
 
 const PHOTO = fileURLToPath(new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url));
+/** A spot on the red boat, as a share of the page across and down. */
+const BOAT = { x: 0.203, y: 0.612 };
 /** The photo's size in pixels. */
 const PHOTO_SIZE = { width: 2048, height: 1542 };
 
@@ -144,6 +146,31 @@ test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
   await done.click();
   // Corners that make no page shape get a friendly nudge, not a read.
   await expect(page.getByText("that's not a page shape")).toBeVisible();
+});
+
+test("the check step teaches a color, and Undo takes it back", async ({ page, hasTouch }) => {
+  await page.goto("./");
+  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeEnabled({ timeout: 30_000 });
+  await done.click();
+  const board = page.locator(".check-board");
+  await expect(board).toBeVisible({ timeout: 30_000 });
+  const box = await board.boundingBox();
+  if (!box) throw new Error("The board has no box");
+  // A spot on the red boat: call it purple.
+  const at = { x: box.x + box.width * BOAT.x, y: box.y + box.height * BOAT.y };
+  if (hasTouch) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+  await expect(page.locator(".tap-ring")).toBeVisible();
+  await expectFits(page, { picture: ".check-board" });
+  await page.getByRole("button", { name: "It's purple" }).click();
+  await expect(page.getByText("Better?")).toBeVisible({ timeout: 30_000 });
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(page.getByText("Are the colors right?")).toBeVisible({ timeout: 30_000 });
+  await expect(undo).toBeDisabled();
 });
 
 test("the start screen fits", async ({ page }) => {
