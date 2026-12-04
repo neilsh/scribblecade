@@ -43,6 +43,10 @@ const OUTSIDE_CELLS = 1;
 const FRINGE_NEIGHBORS = 3;
 /** See `absorbFlecks`. */
 const FLECK_CELLS = 48;
+/** See `closeGaps`: enclosed holes up to this many cells fill. */
+const HOLE_CELLS = 48;
+/** Black ink; its small holes stay open (see `closeGaps`). */
+const BLACK = keyColorCode("black");
 
 /**
  * Removes a printed frame's black line from along the page edges.
@@ -225,7 +229,127 @@ export function dropStrays(map: LevelMap): LevelMap {
   return { width, height, cells };
 }
 
-/** Cleans up a freshly read level map: frame, fringes, specks and slivers. */
+/**
+ * Closes small gaps in scribbled fills, so a scribbled shape reads as one
+ * solid region of its color:
+ *
+ * - Gaps up to 2 empty cells wide between ink of one color fill with that
+ *   color (a closing with a 3 by 3 square). Entities already merge across
+ *   gaps that small (see `findEntities`), so no separate figures join.
+ * - Empty holes of up to `HOLE_CELLS` cells, enclosed by ink of one color,
+ *   fill with that color. Bigger holes, such as the inside of an outline,
+ *   stay empty.
+ *
+ * Only empty cells change, and only those not touching another color's ink,
+ * so no color grows into or along another's ink; a cell two colors both
+ * reach stays empty. Black holes stay open too: a small black ring, like a
+ * window, is drawn that way on purpose.
+ */
+export function closeGaps(map: LevelMap): LevelMap {
+  const { width, height } = map;
+  const cells = map.cells.slice();
+  const claims = new Uint8Array(cells.length);
+  const grown = new Uint8Array(cells.length);
+  const CONTESTED = 255;
+  for (const color of KEY_COLORS) {
+    const code = keyColorCode(color);
+    // Dilate by one cell, then erode by one: what's left beyond the ink are gaps.
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        grown[y * width + x] = anyAround(map.cells, width, height, x, y, (v) => v === code) ? 1 : 0;
+      }
+    }
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        if (map.cells[i] !== EMPTY_CELL) continue;
+        if (anyAround(grown, width, height, x, y, (v) => v === 0, true)) continue;
+        // Never fill right up against another color's ink.
+        if (anyAround(map.cells, width, height, x, y, (v) => v !== EMPTY_CELL && v !== code)) {
+          continue;
+        }
+        claims[i] = claims[i] === EMPTY_CELL ? code : CONTESTED;
+      }
+    }
+  }
+  for (let i = 0; i < cells.length; i++) {
+    const claim = claims[i] ?? EMPTY_CELL;
+    if (claim !== EMPTY_CELL && claim !== CONTESTED) cells[i] = claim;
+  }
+  fillHoles({ width, height, cells });
+  return { width, height, cells };
+}
+
+/**
+ * Whether any cell in the 3 by 3 square around (x, y) passes `test`. With
+ * `outsideCounts`, a square reaching past the map's edge counts as passing,
+ * so erosion never fills along the edge.
+ */
+function anyAround(
+  values: Uint8Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  test: (value: number) => boolean,
+  outsideCounts = false,
+): boolean {
+  for (let ny = y - 1; ny <= y + 1; ny++) {
+    for (let nx = x - 1; nx <= x + 1; nx++) {
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+        if (outsideCounts) return true;
+        continue;
+      }
+      if (test(values[ny * width + nx] ?? EMPTY_CELL)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Fills, in place, each group of empty cells (side by side, not touching the
+ * map's edge) of up to `HOLE_CELLS` cells whose neighbors are all ink of one
+ * color other than black.
+ */
+function fillHoles(map: LevelMap): void {
+  const { width, height, cells } = map;
+  const seen = new Uint8Array(cells.length);
+  const stack: number[] = [];
+  for (let start = 0; start < cells.length; start++) {
+    if (cells[start] !== EMPTY_CELL || seen[start] === 1) continue;
+    const members: number[] = [];
+    let border: number | undefined;
+    let fillable = true;
+    seen[start] = 1;
+    stack.push(start);
+    for (let i = stack.pop(); i !== undefined; i = stack.pop()) {
+      members.push(i);
+      const x = i % width;
+      const y = (i - x) / width;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) fillable = false;
+      for (const n of [i - 1, i + 1, i - width, i + width]) {
+        if ((n === i - 1 && x === 0) || (n === i + 1 && x === width - 1)) continue;
+        if (n < 0 || n >= cells.length) continue;
+        const value = cells[n] ?? EMPTY_CELL;
+        if (value !== EMPTY_CELL) {
+          if (border === undefined) border = value;
+          else if (border !== value) fillable = false;
+        } else if (seen[n] === 0) {
+          seen[n] = 1;
+          stack.push(n);
+        }
+      }
+    }
+    if (fillable && border !== undefined && border !== BLACK && members.length <= HOLE_CELLS) {
+      for (const i of members) cells[i] = border;
+    }
+  }
+}
+
+/**
+ * Cleans up a freshly read level map: frame, fringes, specks and slivers,
+ * then small gaps in fills.
+ */
 export function cleanUp(map: LevelMap): LevelMap {
-  return dropStrays(absorbFlecks(clearFringes(removeFrame(map))));
+  return closeGaps(dropStrays(absorbFlecks(clearFringes(removeFrame(map)))));
 }
