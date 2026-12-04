@@ -15,6 +15,9 @@ import { VisionClient } from "./visionClient";
 import { openLevelStore } from "../saving/indexeddb-store";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
 import { decodePicture, encodePicture } from "./pictures";
+import { showGalleryScreen } from "./galleryScreen";
+import { applyEdits } from "../level/edits";
+import { findEntities } from "../level/entities";
 
 /** How long after the kid's last change the level is saved, in milliseconds. */
 const SAVE_DELAY = 800;
@@ -113,8 +116,11 @@ export function mountSnapScreen(root: HTMLElement): void {
     }, SAVE_DELAY);
   }
 
-  /** Opens a saved level in the edit step, as it was left. */
-  async function reopen(level: SavedLevel): Promise<void> {
+  /**
+   * Opens a saved level as it was left: to play, when it has a hero, with
+   * Back going to the edit step; else in the edit step.
+   */
+  async function reopen(level: SavedLevel, toPlay = false): Promise<void> {
     const shown = view;
     const [shownPhoto, page, evenPage] = await Promise.all([
       decodePicture(level.photo),
@@ -142,7 +148,29 @@ export function mountSnapScreen(root: HTMLElement): void {
       corners: level.corners,
       pictures: Promise.resolve({ photo: level.photo, page: level.page, evenPage: level.evenPage }),
     });
-    showEdit(session, check);
+    const map = applyEdits(session.read, session.edits);
+    if (toPlay && findEntities(map, "green").length > 0)
+      play(map, session.entityEdits, session, check);
+    else showEdit(session, check);
+  }
+
+  /** The saved levels; tapping one plays it. */
+  async function showGallery(): Promise<void> {
+    const shown = ++view;
+    const levels = await (await store).list();
+    if (shown !== view) return;
+    let opening = false;
+    showGalleryScreen(root, levels, {
+      onOpen: (level) => {
+        if (opening) return;
+        opening = true;
+        reopen(level, true).catch((error: unknown) => {
+          console.error(error);
+          opening = false;
+        });
+      },
+      onBack: showPick,
+    });
   }
 
   function showPick(): void {
@@ -182,26 +210,20 @@ export function mountSnapScreen(root: HTMLElement): void {
         message,
       ]),
     );
-    // The last level saved, to pick up where the kid left off, until the
-    // gallery shows them all (#66).
-    let opening = false;
-    const offerLast = async (): Promise<void> => {
-      const [last] = await (await store).list();
-      if (!last || shown !== view) return;
+    // Saved levels, once there are any.
+    const offerLevels = async (): Promise<void> => {
+      const levels = await (await store).list();
+      if (levels.length === 0 || shown !== view) return;
       startButtons.append(
-        button("Keep going", () => {
-          if (opening) return;
-          opening = true;
-          message.textContent = "Opening…";
-          reopen(last).catch((error: unknown) => {
+        button("My levels", () => {
+          showGallery().catch((error: unknown) => {
             console.error(error);
-            opening = false;
-            if (shown === view) message.textContent = "Can't open that one. Snap a new photo!";
+            if (shown === view) message.textContent = "Can't open your levels. Snap a new photo!";
           });
         }),
       );
     };
-    offerLast().catch((error: unknown) => {
+    offerLevels().catch((error: unknown) => {
       console.error(error);
     });
   }

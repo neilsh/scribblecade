@@ -321,7 +321,7 @@ test("a sticker stamps from the open shelf, and Undo takes it back", async ({ pa
   await expectFits(page, { picture: ".edit-board" });
 });
 
-test("a level is saved, and Keep going brings it back after a reload", async ({ page }) => {
+test("a level is saved, and the gallery brings it back after a reload", async ({ page }) => {
   await openPhoto(page, false);
   const board = await page.locator(".edit-board").boundingBox();
   if (!board) throw new Error("The board has no box");
@@ -336,10 +336,18 @@ test("a level is saved, and Keep going brings it back after a reload", async ({ 
   await page.waitForTimeout(1500);
 
   await page.reload();
-  const keepGoing = page.getByRole("button", { name: "Keep going" });
-  await expect(keepGoing).toBeVisible();
+  const myLevels = page.getByRole("button", { name: "My levels" });
+  await expect(myLevels).toBeVisible();
   await expectFits(page, { picture: "h1", anySize: true });
-  await keepGoing.click();
+  await myLevels.click();
+  const level = page.getByRole("button", { name: "Level 1" });
+  await expect(level).toBeVisible();
+  // The level cards are the pictures here, so only the hint is checked as one.
+  await expectFits(page, { picture: ".gallery-screen .hint", anySize: true });
+  // A level opens to play; Back goes on to edit it.
+  await level.click();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).first().click();
   await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
   // The red stroke is back: Undo is empty, but the stroke is in the ink.
   const red = await page.locator("canvas.edit-ink").evaluate((canvas: HTMLCanvasElement) => {
