@@ -1,3 +1,4 @@
+import type { RedMoves } from "../platformer/rules";
 import { boundsOf } from "./entities";
 import { EMPTY_CELL, type LevelMap } from "./level-map";
 
@@ -106,8 +107,17 @@ export interface EntityProps {
   readonly staysPut?: boolean;
   /** Red ink: sends a hero piece back to its start (true) or destroys it (false). */
   readonly sendsBack?: boolean;
-  /** Red ink: chases the nearest hero piece (true) or stays where drawn (false). */
+  /** Red ink: how it moves (see `Rules.redMoves`). */
+  readonly moves?: RedMoves;
+  /** Red ink, as saved before `moves`: true chases, false stays. Read by `movesOf`. */
   readonly chases?: boolean;
+}
+
+/** How a red thing moves by its own setting, reading the older `chases` too. */
+export function movesOf(props: EntityProps): RedMoves | undefined {
+  if (props.moves !== undefined) return props.moves;
+  if (props.chases === undefined) return undefined;
+  return props.chases ? "chases" : "stays";
 }
 
 /**

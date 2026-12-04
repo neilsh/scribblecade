@@ -21,6 +21,10 @@ export const RUN_SPEED = 0.35;
  * than a hero piece, so a kid can get away.
  */
 export const CHASE_SPEED = 0.12;
+/** How fast red ink that patrols walks, in page long edges per second, until it sees a hero piece. */
+export const PATROL_SPEED = 0.07;
+/** How fast patrolling red ink runs at a hero piece it sees: still slower than a hero. */
+export const PATROL_CHASE_SPEED = 0.18;
 /**
  * The kid's jump and speed tweak: three steps each, the middle one as
  * tuned above. Jumps scale in height (gravity stays), runs in speed, and a

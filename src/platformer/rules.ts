@@ -14,11 +14,18 @@ export interface Rules {
   readonly bottomEdge: "respawn" | "wall";
   /** What red ink does to a hero piece: destroys it, or sends it back to its start. */
   readonly red: "destroys" | "sendsBack";
-  /** Whether red ink stays where drawn, or chases the nearest hero piece. */
-  readonly redMoves: "stays" | "chases";
+  /**
+   * How red ink moves: stays where drawn; chases the nearest hero piece,
+   * gliding through the air; or patrols, walking back and forth on the
+   * ground (in Jump) and running at a hero piece it can see straight
+   * across.
+   */
+  readonly redMoves: RedMoves;
   /** What purple things do at the start, unless set per thing. */
   readonly purple: "falls" | "staysPut";
 }
+
+export type RedMoves = "stays" | "chases" | "patrols";
 
 export const JUMP_RULES: Rules = {
   controls: "jump",
@@ -77,7 +84,7 @@ const CHOICES: { readonly [K in keyof Rules]: readonly Rules[K][] } = {
   controls: ["jump", "steer"],
   bottomEdge: ["respawn", "wall"],
   red: ["destroys", "sendsBack"],
-  redMoves: ["stays", "chases"],
+  redMoves: ["stays", "chases", "patrols"],
   purple: ["falls", "staysPut"],
 };
 
@@ -93,7 +100,8 @@ export function stepRule(rules: Rules, toggle: keyof Rules): Rules {
     return { ...rules, red: rules.red === "destroys" ? "sendsBack" : "destroys" };
   }
   if (toggle === "redMoves") {
-    return { ...rules, redMoves: rules.redMoves === "stays" ? "chases" : "stays" };
+    const next = { stays: "chases", chases: "patrols", patrols: "stays" } as const;
+    return { ...rules, redMoves: next[rules.redMoves] };
   }
   return { ...rules, purple: rules.purple === "falls" ? "staysPut" : "falls" };
 }

@@ -7,6 +7,7 @@ import {
   propsOf,
   resizeCells,
   hasProps,
+  movesOf,
   setPropsOf,
   type UndoStep,
   undoStroke,
@@ -99,7 +100,7 @@ const RULE_LABELS: Readonly<Record<keyof Rules, Readonly<Record<string, string>>
   controls: { jump: "Moves: jump", steer: "Moves: steer" },
   bottomEdge: { respawn: "Bottom: fall off", wall: "Bottom: wall" },
   red: { destroys: "Red: destroys", sendsBack: "Red: sends back" },
-  redMoves: { stays: "Red: stays", chases: "Red: chases" },
+  redMoves: { stays: "Red: stays", chases: "Red: chases", patrols: "Red: patrols" },
   purple: { falls: "Purple: falls", staysPut: "Purple: stays put" },
 };
 
@@ -679,12 +680,13 @@ export function showEditScreen(
         const rules = session.rules ?? JUMP_RULES;
         const props = propsOf(entityEdits, current.cells);
         const sendsBack = props.sendsBack ?? rules.red === "sendsBack";
-        const chases = props.chases ?? rules.redMoves === "chases";
+        const moves = movesOf(props) ?? rules.redMoves;
         const choices = [
           ["Destroys", { sendsBack: false }, !sendsBack],
           ["Sends back", { sendsBack: true }, sendsBack],
-          ["Stays", { chases: false }, !chases],
-          ["Chases", { chases: true }, chases],
+          ["Stays", { moves: "stays" }, moves === "stays"],
+          ["Chases", { moves: "chases" }, moves === "chases"],
+          ["Patrols", { moves: "patrols" }, moves === "patrols"],
         ] as const;
         for (const [label, change, pressed] of choices) {
           const choice = toolButton(label, label, () => {
