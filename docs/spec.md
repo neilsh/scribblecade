@@ -414,9 +414,13 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   that walks into one sets its sideways speed to walking speed times
   `0.01 / (0.01 + area)`, with its ink area in page long edges squared: a
   square a tenth of the page across goes at half speed, smaller ones nearly
-  at walking speed, much bigger ones barely move. The hero follows it. A
-  hero piece standing on a pushable rides along as it slides or sinks. A
-  pushable that lands on a hero piece rests on it. A black stroke across a
+  at walking speed, much bigger ones barely move. The hero follows it
+  ([ADR 0008](adr/0008-heroes-push-by-setting-speed.md)). A pushed box is
+  lifted onto a step up of at most 1% of the page's long edge, so it doesn't
+  stop dead at a wobble in a drawn floor. A hero piece standing on a
+  pushable rides along as it slides or sinks. A pushable that lands on a
+  hero piece rests just above it, and the hero can still walk out from
+  under it. A black stroke across a
   purple object (the cart's wheels) splits it into separate entities.
 - A red entity within 2 cells of a hero piece's start box (a red mark on
   the hero, or a red floor under it) is drawn but not deadly, so the level
