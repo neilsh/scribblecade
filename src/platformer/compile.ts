@@ -1,6 +1,6 @@
 import { mergeCellRects } from "../level/cell-rects";
 import type { CellRect } from "../level/cell-rects";
-import { type EntityProps, propsOf } from "../level/edits";
+import { type EntityProps, movesOf, propsOf } from "../level/edits";
 import { JUMP_RULES, type Rules } from "./rules";
 import { type Entity, findEntities } from "../level/entities";
 import { EMPTY_CELL, type KeyColor, keyColorCode, type LevelMap } from "../level/level-map";
@@ -141,7 +141,7 @@ export function compilePlatformer(
     sendsBack: propsOf(entityEdits, entity.cells).sendsBack ?? rules.red === "sendsBack",
   }));
   const moves = deadlyRed.map(
-    (entity) => propsOf(entityEdits, entity.cells).moves ?? rules.redMoves,
+    (entity) => movesOf(propsOf(entityEdits, entity.cells)) ?? rules.redMoves,
   );
   const purple = findEntities(map, "purple");
   const hooks = purple.map((entity) => findHook(map, entity));

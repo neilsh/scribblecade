@@ -338,10 +338,18 @@ describe("red that patrols", () => {
       "k".repeat(32),
     ];
     const sim = await simulate(rows, PATROL);
-    const events = run(sim, IDLE, 900);
-    expect(events.some((e) => e.type === "destroyed")).toBe(false);
-    // The wall's right side is at x = 5.5.
-    expect(sim.chaserPosition(0).x).toBeGreaterThan(5.5);
+    const xs: number[] = [];
+    for (let i = 0; i < 900; i++) {
+      sim.step(IDLE);
+      expect(sim.events.some((e) => e.type === "destroyed")).toBe(false);
+      xs.push(sim.chaserPosition(0).x);
+    }
+    // It walked up to the wall (right side at x = 5.5) without passing it,
+    // then turned and walked right again.
+    const nearest = Math.min(...xs);
+    expect(nearest).toBeGreaterThan(5.5);
+    expect(nearest).toBeLessThan(7);
+    expect(xs.at(-1)).toBeGreaterThan(nearest + 1);
   });
 
   it("comes back where it was drawn after falling off the bottom", async () => {
@@ -355,5 +363,22 @@ describe("red that patrols", () => {
       back = i > 10 && at.x === start.x && at.y === start.y;
     }
     expect(back).toBe(true);
+  });
+});
+
+describe("red that patrols in Maze", () => {
+  it("walks left and right without falling", async () => {
+    const rows = ["", "", "", "...........rr", "...........rr", "", "", "", "gg", "gg", "", ""];
+    const sim = await simulate(rows, { ...MAZE_RULES, redMoves: "patrols" });
+    const start = sim.chaserPosition(0);
+    const xs: number[] = [];
+    for (let i = 0; i < 2000; i++) {
+      sim.step(IDLE);
+      xs.push(sim.chaserPosition(0).x);
+    }
+    expect(sim.chaserPosition(0).y).toBe(start.y);
+    // From wall to wall: the page is 16 units wide.
+    expect(Math.max(...xs)).toBeGreaterThan(15);
+    expect(Math.min(...xs)).toBeLessThan(1);
   });
 });

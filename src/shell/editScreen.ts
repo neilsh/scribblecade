@@ -7,6 +7,7 @@ import {
   propsOf,
   resizeCells,
   hasProps,
+  movesOf,
   setPropsOf,
   type UndoStep,
   undoStroke,
@@ -679,7 +680,7 @@ export function showEditScreen(
         const rules = session.rules ?? JUMP_RULES;
         const props = propsOf(entityEdits, current.cells);
         const sendsBack = props.sendsBack ?? rules.red === "sendsBack";
-        const moves = props.moves ?? rules.redMoves;
+        const moves = movesOf(props) ?? rules.redMoves;
         const choices = [
           ["Destroys", { sendsBack: false }, !sendsBack],
           ["Sends back", { sendsBack: true }, sendsBack],

@@ -216,7 +216,7 @@ function isProps(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const fields = value as Partial<Record<keyof EntityProps, unknown>>;
   return (
-    [fields.staysPut, fields.sendsBack].every(
+    [fields.staysPut, fields.sendsBack, fields.chases].every(
       (field) => field === undefined || typeof field === "boolean",
     ) && [undefined, "stays", "chases", "patrols"].some((moves) => moves === fields.moves)
   );

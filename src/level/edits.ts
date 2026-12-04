@@ -109,6 +109,15 @@ export interface EntityProps {
   readonly sendsBack?: boolean;
   /** Red ink: how it moves (see `Rules.redMoves`). */
   readonly moves?: RedMoves;
+  /** Red ink, as saved before `moves`: true chases, false stays. Read by `movesOf`. */
+  readonly chases?: boolean;
+}
+
+/** How a red thing moves by its own setting, reading the older `chases` too. */
+export function movesOf(props: EntityProps): RedMoves | undefined {
+  if (props.moves !== undefined) return props.moves;
+  if (props.chases === undefined) return undefined;
+  return props.chases ? "chases" : "stays";
 }
 
 /**

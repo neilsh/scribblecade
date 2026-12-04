@@ -692,12 +692,19 @@ export async function createPlatformerSimulation(
       if (Math.abs(y - at.y) > chaser.halfHeight + hero.halfHeight) continue;
       const gap = Math.abs(x - at.x);
       if (seen !== undefined && gap >= Math.abs(seen - at.x)) continue;
-      const hit = world.castRay(
-        new Ray({ x: at.x, y }, { x: Math.sign(x - at.x) || 1, y: 0 }),
-        gap,
-        true,
-        SOLID_FIXED,
-      );
+      // From just outside its own bounds, which may overlap black traced
+      // beside it.
+      const side = Math.sign(x - at.x) || 1;
+      const from = chaser.halfWidth + CONTACT_GAP;
+      const hit =
+        gap <= from
+          ? null
+          : world.castRay(
+              new Ray({ x: at.x + side * from, y }, { x: side, y: 0 }),
+              gap - from,
+              true,
+              SOLID_FIXED,
+            );
       if (hit === null) seen = x;
     }
     return seen;
@@ -724,8 +731,7 @@ export async function createPlatformerSimulation(
       chaser.fallSpeed = Math.min(chaser.fallSpeed + GRAVITY * DT, MAX_FALL_SPEED * PAGE_LONG_EDGE);
     }
     const wanted = { x: chaser.direction * speed * DT, y: chaser.fallSpeed * DT };
-    const grounded = !topDown && chaser.fallSpeed > 0 && ledgeAhead(chaser, at, 0) !== "open";
-    if (grounded && ledgeAhead(chaser, at, wanted.x) === "open") {
+    if (chaser.grounded && ledgeAhead(chaser, at, wanted.x) === "open") {
       // Turn back at a ledge; facing a hero it sees, wait at the edge.
       wanted.x = 0;
       if (seen === undefined) chaser.direction = -chaser.direction;
@@ -734,7 +740,9 @@ export async function createPlatformerSimulation(
     if (wanted.x !== 0 && Math.abs(moved.x) < Math.abs(wanted.x) * 0.5 && seen === undefined) {
       chaser.direction = -chaser.direction;
     }
-    if (!topDown && moved.y < wanted.y * 0.5) chaser.fallSpeed = 0;
+    // Landed, or standing: the ground stopped its fall this step.
+    chaser.grounded = !topDown && moved.y < wanted.y * 0.5;
+    if (chaser.grounded) chaser.fallSpeed = 0;
     chaser.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
   };
 
@@ -975,6 +983,8 @@ interface Chaser {
   direction: number;
   /** A patroller's vertical speed in Jump, positive downwards. */
   fallSpeed: number;
+  /** Whether a patroller in Jump stood on something at the end of its last step. */
+  grounded: boolean;
   readonly body: RigidBody;
   /** Its ink boxes, deadly sensors that the chase controller moves. */
   readonly boxes: readonly Collider[];
@@ -1020,6 +1030,7 @@ function createChaser(
     halfHeight: bounds.height / 2,
     direction: 1,
     fallSpeed: 0,
+    grounded: false,
   };
 }
 
@@ -1027,6 +1038,7 @@ function createChaser(
 function putChaserBack(chaser: Chaser): void {
   chaser.direction = 1;
   chaser.fallSpeed = 0;
+  chaser.grounded = false;
   chaser.body.setTranslation(chaser.start, true);
   chaser.body.setNextKinematicTranslation(chaser.start);
 }
