@@ -35,6 +35,8 @@ import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../s
 import { showGalleryScreen } from "./galleryScreen";
 import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
+import { collectStickers } from "../level/stickers";
+import { dressSticker } from "./dress-sticker";
 
 /** How long after the kid's last change the level is saved, in milliseconds. */
 const SAVE_DELAY = 800;
@@ -163,7 +165,20 @@ export function mountSnapScreen(root: HTMLElement): void {
       await levelStore.put(level);
       if (!source.stickersKept) {
         await changeShelf((shelf) =>
-          keepLevelStickers(shelf, session.read, source.id, level.savedAt),
+          keepLevelStickers(
+            shelf,
+            collectStickers(session.read).map((sticker) =>
+              dressSticker(
+                sticker,
+                session.read.width,
+                session.page,
+                session.entityEdits,
+                session.rules,
+              ),
+            ),
+            source.id,
+            level.savedAt,
+          ),
         );
         source.stickersKept = true;
       }

@@ -28,3 +28,12 @@ export async function encodePicture(image: RgbaImage): Promise<Blob> {
 export function decodePicture(file: Blob): Promise<RgbaImage> {
   return loadPhoto(file, Number.POSITIVE_INFINITY);
 }
+
+/** Encodes a small picture as a JPEG data URL, to keep in plain data. */
+export function pictureUrl(image: RgbaImage): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext("2d")?.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
+  return canvas.toDataURL("image/jpeg", QUALITY);
+}

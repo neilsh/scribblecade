@@ -144,7 +144,7 @@ function readLevel(record: unknown): SavedLevel | undefined {
 function readSticker(record: unknown): ShelfSticker | undefined {
   if (typeof record !== "object" || record === null) return undefined;
   const fields = record as Partial<Record<keyof ShelfSticker, unknown>>;
-  const { color, box, cells, size, level, savedAt, starred, hidden } = fields;
+  const { color, box, cells, size, level, savedAt, starred, hidden, staysPut, picture } = fields;
   const colorName = KEY_COLORS.find((key) => key === color);
   if (!colorName || colorName === "black" || typeof box !== "object" || box === null) {
     return undefined;
@@ -168,7 +168,14 @@ function readSticker(record: unknown): ShelfSticker | undefined {
     savedAt,
     starred,
     ...(hidden === true ? { hidden } : {}),
+    ...(staysPut === true && colorName === "purple" ? { staysPut } : {}),
+    ...(isPictureUrl(picture) ? { picture } : {}),
   };
+}
+
+/** Whether `value` is a sticker's picture: an image data URL. */
+function isPictureUrl(value: unknown): value is string {
+  return typeof value === "string" && /^data:image\/(?:jpeg|png|webp);base64,/u.test(value);
 }
 
 /** Cell values: empty plus the five key colors. */

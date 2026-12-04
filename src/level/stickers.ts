@@ -22,6 +22,26 @@ export interface Sticker {
   readonly cells: Uint8Array;
   /** Its longer side as a share of the page's long edge. */
   readonly size: number;
+  /** A purple thing set to "stay put until touched": stamping it sets that on the stamp. */
+  readonly staysPut?: true;
+  /**
+   * Its box cropped from the flattened page, about 128 px on the long side,
+   * as a JPEG data URL; missing when there was no photo (the shelf then draws
+   * its cells).
+   */
+  readonly picture?: string;
+}
+
+/** The level map cells, in a map `mapWidth` wide, where `sticker` was inked. */
+export function stickerCells(sticker: Sticker, mapWidth: number): number[] {
+  const { box, cells } = sticker;
+  const out: number[] = [];
+  cells.forEach((value, i) => {
+    if (value === EMPTY_CELL) return;
+    const x = i % box.width;
+    out.push((box.y + (i - x) / box.width) * mapWidth + box.x + x);
+  });
+  return out;
 }
 
 /**

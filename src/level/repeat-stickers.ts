@@ -1,5 +1,4 @@
-import type { LevelMap } from "./level-map";
-import { collectStickers, type Sticker } from "./stickers";
+import type { Sticker } from "./stickers";
 import { EMPTY_CELL } from "./level-map";
 
 /** Stickers are compared shrunk to this many cells across and down. */
@@ -144,17 +143,17 @@ function shrink({ box, cells }: Sticker): Uint8Array {
 
 /**
  * The shelf with a level's stickers added (repeats replaced, a star kept)
- * and capped. Stickers come from the map as read, so what the kid stamps
- * or paints isn't collected again.
+ * and capped. Collect them from the map as read (see `collectStickers`), so
+ * what the kid stamps or paints isn't collected again.
  */
 export function keepLevelStickers(
   shelf: readonly ShelfSticker[],
-  read: LevelMap,
+  stickers: readonly Sticker[],
   level: string,
   savedAt: number,
 ): ShelfSticker[] {
   let next = [...shelf];
-  for (const sticker of collectStickers(read)) {
+  for (const sticker of stickers) {
     next = addToShelf(next, { ...sticker, level, savedAt, starred: false });
   }
   return capShelf(next);

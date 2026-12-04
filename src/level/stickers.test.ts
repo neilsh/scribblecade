@@ -5,7 +5,7 @@ import { findPageCorners } from "../vision/find-page";
 import { flattenPage } from "../vision/flatten";
 import { readLevelMap } from "../vision/read-level";
 import { EMPTY_CELL, keyColorCode, type LevelMap, levelMapFromRows } from "./level-map";
-import { collectStickers, cutSticker } from "./stickers";
+import { collectStickers, cutSticker, stickerCells } from "./stickers";
 
 /** A `size` by `size` map, empty but for what `draw` puts in it. */
 function page(size: number, draw: (set: (x: number, y: number, letter: string) => void) => void) {
@@ -115,5 +115,17 @@ describe("cutSticker", () => {
     const g = keyColorCode("green");
     expect([...sticker.cells]).toEqual([g, EMPTY_CELL, EMPTY_CELL, g]);
     expect(sticker.size).toBe(0.5);
+  });
+});
+
+describe("stickerCells", () => {
+  it("gives the map cells the sticker was inked on", () => {
+    const sticker = {
+      color: "purple" as const,
+      box: { x: 2, y: 1, width: 2, height: 2 },
+      cells: new Uint8Array([5, 0, 0, 5]),
+      size: 0.1,
+    };
+    expect(stickerCells(sticker, 10)).toEqual([12, 23]);
   });
 });
