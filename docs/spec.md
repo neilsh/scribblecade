@@ -193,6 +193,7 @@ that match no preset show on the game button as "My rules".
 | Moves       | jump (side view, gravity) or steer (top-down) | jump     | steer      |
 | Bottom edge | fall off (respawn at start) or wall           | fall off | wall       |
 | Red         | destroys the hero piece, or sends it back     | destroys | sends back |
+| Red moves   | stays where drawn, or chases                  | stays    | stays      |
 | Purple      | falls at start, or stays put until touched    | falls    | falls      |
 
 - **Steer** is seen from above: nothing falls, and the hero pieces move in
@@ -202,11 +203,18 @@ that match no preset show on the game button as "My rules".
   Pushables slide when pushed and slow to a stop; dominoes don't topple.
 - **Sends back** puts the hero piece at its start, still in play, with the
   same puff and sound as destroying it. The level never restarts from red.
-- **Purple** per thing: the editor's Falls and Stays put buttons on a picked
-  purple thing override the level's value for that thing.
+- **Chases**: each red thing (but red touching a hero piece's start, which
+  stays harmless and still) glides towards the nearest hero piece in play,
+  slower than a hero runs (0.12 page long edges per second), through the
+  air even in Jump. It slides along black ink and the page edges and passes
+  through everything else. A restart puts it back where it was drawn; a
+  hero piece sent back does not.
+- **Per thing**: picking a purple thing shows Falls and Stays put; picking
+  a red thing shows Destroys / Sends back and Stays / Chases. Each
+  overrides the level's value for that thing only. A hero piece touching
+  red that destroys and red that sends back at once is destroyed. Moves and
+  the bottom edge are level-wide only: they don't make sense per thing.
 - Gravity is not a toggle of its own: it goes with Moves (steering has none).
-- Not built yet: red that chases the player, and per-thing overrides of the
-  other toggles.
 
 ## Platformer rules table
 
