@@ -6,7 +6,13 @@ import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
 import type { PageColors } from "../vision/read-level";
 import { button, el } from "./dom";
 import { type CheckSession, showCheckScreen } from "./checkScreen";
-import { createEditSession, type EditSession, setShelf, showEditScreen } from "./editScreen";
+import {
+  createEditSession,
+  type EditSession,
+  saveShelfWith,
+  setShelf,
+  showEditScreen,
+} from "./editScreen";
 import { addToShelf, capShelf, keepLevelStickers } from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
@@ -69,6 +75,13 @@ export function mountSnapScreen(root: HTMLElement): void {
     setShelf(await (await store).getShelf());
   })().catch((error: unknown) => {
     console.error("Couldn't load stickers:", error);
+  });
+  saveShelfWith((stickers) => {
+    void (async () => {
+      await (await store).putShelf(capShelf(stickers));
+    })().catch((error: unknown) => {
+      console.error("Couldn't keep stickers:", error);
+    });
   });
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   /** A change waiting to be saved. */

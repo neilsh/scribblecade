@@ -5,7 +5,7 @@ import { findPageCorners } from "../vision/find-page";
 import { flattenPage } from "../vision/flatten";
 import { readLevelMap } from "../vision/read-level";
 import { EMPTY_CELL, keyColorCode, type LevelMap, levelMapFromRows } from "./level-map";
-import { collectStickers } from "./stickers";
+import { collectStickers, cutSticker } from "./stickers";
 
 /** A `size` by `size` map, empty but for what `draw` puts in it. */
 function page(size: number, draw: (set: (x: number, y: number, letter: string) => void) => void) {
@@ -100,5 +100,20 @@ describe("collectStickers", () => {
       "purple",
     ]);
     for (const { cells } of stickers) expect(cells.includes(keyColorCode("black"))).toBe(false);
+  });
+});
+
+describe("cutSticker", () => {
+  it("cuts out a thing of any size, and only its own cells", () => {
+    // Two green cells kept; the red cell inside the box stays empty.
+    const map = levelMapFromRows(["....", ".gr.", "..g.", "...."]);
+    const sticker = cutSticker(map, {
+      color: "green",
+      bounds: { x: 1, y: 1, width: 2, height: 2 },
+      cells: [5, 10],
+    });
+    const g = keyColorCode("green");
+    expect([...sticker.cells]).toEqual([g, EMPTY_CELL, EMPTY_CELL, g]);
+    expect(sticker.size).toBe(0.5);
   });
 });

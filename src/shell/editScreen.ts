@@ -13,9 +13,9 @@ import {
 import { boundsOf, type Entity, entityAt, findEntities } from "../level/entities";
 import type { EntityProps } from "../level/edits";
 import { toLevelFile } from "../level/level-file";
-import type { ShelfSticker } from "../level/repeat-stickers";
+import { addToShelf, changeSticker, type ShelfSticker } from "../level/repeat-stickers";
 import { type StampSize, stampCells } from "../level/stamp";
-import type { Sticker } from "../level/stickers";
+import { cutSticker, type Sticker } from "../level/stickers";
 import {
   EMPTY_CELL,
   KEY_COLORS,
@@ -83,8 +83,10 @@ const STICKER_HINT = "Pick one of your objects, then tap the page.";
 const NO_STICKERS_HINT = "No objects yet. Big drawn things show up here!";
 /** Stickers shown on the shelf at once, so the row fits. */
 const SHELF_SHOWN = 4;
-/** The stickers shown on the shelf, as the app last loaded or saved them (see `setShelf`). */
+/** The whole shelf, hidden stickers too, as the app last loaded or saved it (see `setShelf`). */
 let shelf: ShelfSticker[] = [];
+/** How long a tapped Hide waits for the second tap that confirms it. */
+const DISARM_MS = 4000;
 
 /** The hint with the Pick tool, when nothing is wrong. */
 const PICK_HINT = "Tap a thing to change it.";
@@ -162,7 +164,7 @@ export function showEditScreen(
       kind !== "ok"
         ? HINTS[kind]
         : tool === "stickers"
-          ? shelf.length > 0
+          ? visibleShelf().length > 0
             ? STICKER_HINT
             : NO_STICKERS_HINT
           : tool !== "pick"
@@ -347,7 +349,7 @@ export function showEditScreen(
     toolsRow.hidden = open || picked !== undefined;
     buttons.hidden = open || picked !== undefined;
     if (!open) return;
-    const shown = shelfOrder(shelf).slice(0, SHELF_SHOWN);
+    const shown = shelfOrder(visibleShelf()).slice(0, SHELF_SHOWN);
     if (chosen && !shown.includes(chosen)) chosen = undefined;
     chosen ??= shown[0];
     stickerRow.replaceChildren();
@@ -361,6 +363,32 @@ export function showEditScreen(
       thumb.setAttribute("aria-pressed", String(sticker === chosen));
       stickerRow.append(thumb);
     });
+    const current = chosen;
+    if (current) {
+      // Starred stickers come first and are never hidden by the cap.
+      const star = toolButton("Star", current.starred ? "\u2605" : "\u2606", () => {
+        chosen = editShelf(current, { starred: !current.starred });
+        showStickers();
+      });
+      star.setAttribute("aria-pressed", String(current.starred));
+      // Hiding takes a second tap, so a slip doesn't lose a sticker.
+      const hide = toolButton("Hide", "Hide", () => {
+        if (hide.dataset["armed"] === "yes") {
+          editShelf(current, { hidden: true });
+          chosen = undefined;
+          showStickers();
+          showHint();
+          return;
+        }
+        hide.dataset["armed"] = "yes";
+        hide.textContent = "Sure?";
+        setTimeout(() => {
+          delete hide.dataset["armed"];
+          hide.textContent = "Hide";
+        }, DISARM_MS);
+      });
+      stickerRow.append(star, hide);
+    }
     for (const [s, label, text] of [
       ["small", "Small", "S"],
       ["drawn", "As drawn", "M"],
@@ -591,6 +619,16 @@ export function showEditScreen(
           repaintPicked(EMPTY_CELL);
         }),
       );
+      // Black is always terrain, never a sticker.
+      if (current.color !== "black") {
+        const keep = toolButton("Keep it", "Keep it", () => {
+          if (resize) return;
+          keepSticker(cutSticker(applyEdits(read, edits), current));
+          keep.textContent = "Kept!";
+          keep.disabled = true;
+        });
+        pickedRow.append(keep);
+      }
       if (current.color === "purple") {
         const staysPut = propsOf(entityEdits, current.cells).staysPut === true;
         for (const [label, stays] of [
@@ -867,8 +905,44 @@ function playButton(onClick: () => void): HTMLButtonElement {
 
 /** Shows `stickers` on the shelf from now on (the ones not hidden). */
 export function setShelf(stickers: readonly ShelfSticker[]): void {
-  shelf = stickers.filter((sticker) => sticker.hidden !== true);
+  shelf = [...stickers];
   shelfChanged?.();
+}
+
+/** Keeps the shelf after the kid stars, hides or keeps a sticker. */
+export function saveShelfWith(save: (stickers: readonly ShelfSticker[]) => void): void {
+  saveShelf = save;
+}
+let saveShelf: ((stickers: readonly ShelfSticker[]) => void) | undefined;
+
+function visibleShelf(): ShelfSticker[] {
+  return shelf.filter((sticker) => sticker.hidden !== true);
+}
+
+/** Stars or hides `target`, keeps the shelf, and returns `target` as it is now. */
+function editShelf(
+  target: ShelfSticker,
+  change: Partial<Pick<ShelfSticker, "starred" | "hidden">>,
+): ShelfSticker | undefined {
+  const at = shelf.indexOf(target);
+  shelf = changeSticker(shelf, target, change);
+  saveShelf?.(shelf);
+  return shelf[at];
+}
+
+/**
+ * Adds a thing the kid kept by hand to the shelf, starred, since the kid
+ * chose it: it shows first and the cap never hides it.
+ */
+function keepSticker(sticker: Sticker): void {
+  const kept: ShelfSticker = {
+    ...sticker,
+    level: `kept-${String(Date.now())}`,
+    savedAt: Date.now(),
+    starred: true,
+  };
+  shelf = addToShelf(shelf, kept);
+  saveShelf?.(shelf);
 }
 
 /** Redraws the open editor's shelf when it changes, say once a save added a page's stickers. */

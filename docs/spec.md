@@ -592,7 +592,7 @@ is the same drawn thing, keeping the old one's star:
 The editor's **My objects** tool (★; the kid-facing name for stickers,
 Neil, 2026-12-04; code and glossary say Sticker) opens the shelf in place
 of the tools:
-up to four stickers, starred first (starring comes with issue 55), then
+up to four stickers, starred first, then
 newest by when their page was first opened; three sizes (small is half
 as drawn, big one and a half times, where "as drawn" keeps its longer side
 the same share of the page's long edge); and Flip. The kid taps or drags on
@@ -603,7 +603,11 @@ shelf is kept on the device (IndexedDB store `stickers`, one record), and a
 level's stickers are collected once, when it is first saved, so a reopened
 level's stamps never come back as copies. Beyond 100 unstarred stickers the
 oldest are hidden, not deleted. Export all carries the shelf, and Import
-merges it in. The shelf is not a brush:
+merges it in. Star (☆/★) and Hide act on the chosen sticker:
+a starred one comes first and the cap never hides it; Hide takes a second
+tap ("Sure?", undone after 4 s). On the Pick tool, **Keep it** puts the
+picked thing on the shelf, starred, whatever its size; it is not offered
+for black. Star, hide and kept stickers are saved at once. The shelf is not a brush:
 Done, or leaving the editor, goes back to the tool used before it.
 
 ## Fixtures and tests

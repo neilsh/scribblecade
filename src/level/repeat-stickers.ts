@@ -40,6 +40,15 @@ export function capShelf(
   return shelf.map((sticker) => (oldest.has(sticker) ? { ...sticker, hidden: true } : sticker));
 }
 
+/** `shelf` with `target` changed by `change`; the others as they were. */
+export function changeSticker(
+  shelf: readonly ShelfSticker[],
+  target: ShelfSticker,
+  change: Partial<Pick<ShelfSticker, "starred" | "hidden">>,
+): ShelfSticker[] {
+  return shelf.map((sticker) => (sticker === target ? { ...sticker, ...change } : sticker));
+}
+
 /**
  * Whether `a` and `b` are the same drawn thing: the same level re-saved
  * with a thing of the same color where it was, or the same drawing in a new photo, which
