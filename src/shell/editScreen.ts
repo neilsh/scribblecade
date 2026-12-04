@@ -28,7 +28,7 @@ const MAX_UNDO = 30;
 /** How opaque read ink is drawn over the faded page, 0 to 255. */
 const INK_ALPHA = 230;
 /** How far around a marked cell the mark spreads, in cells, so a small mark shows. */
-const MARK_SPREAD = 4;
+const MARK_SPREAD = 6;
 /** The color of a mark: what the kid should look at. */
 const MARK_RGB = [255, 210, 63] as const;
 
@@ -269,11 +269,13 @@ export function showEditScreen(
 
 /**
  * Draws a glow on `canvas`, one pixel per cell, around each of `cells`, so
- * the kid sees what to fix. Clears it when there is nothing to mark.
+ * the kid sees what to fix. Hides it when there is nothing to mark.
  */
 function drawMarks(canvas: HTMLCanvasElement, cells: readonly number[]): void {
+  canvas.hidden = cells.length === 0;
   const context = canvas.getContext("2d");
-  if (!context) return;
+  // A hidden mark keeps its old pixels; they are redrawn when it shows again.
+  if (!context || canvas.hidden) return;
   const { width, height } = canvas;
   const pixels = context.createImageData(width, height);
   for (const index of cells) {
@@ -294,7 +296,6 @@ function drawMarks(canvas: HTMLCanvasElement, cells: readonly number[]): void {
     }
   }
   context.putImageData(pixels, 0, 0);
-  canvas.hidden = cells.length === 0;
 }
 
 /** Writes a level map's ink into `pixels`, one pixel per cell. */

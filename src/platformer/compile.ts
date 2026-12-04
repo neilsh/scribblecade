@@ -67,7 +67,7 @@ export interface InkShape {
  *
  * A red entity that touches a hero piece where it starts is drawn but not
  * deadly, or the level would restart forever (docs/spec.md, open question
- * 4). The editor will later mark it for the kid to move or erase.
+ * 4). The editor marks it for the kid to move or erase (see `checkLevel`).
  */
 export function compilePlatformer(map: LevelMap): PlatformerLevel {
   const cellSize = cellSizeOf(map);

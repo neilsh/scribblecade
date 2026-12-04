@@ -101,7 +101,17 @@ body.playing {
   cursor: pointer;
 }
 
-/* Back and Restart, side by side in the top-left corner. */
+/* Back and Restart, side by side in a strip above the page, so they never
+   cover it. */
+body.playing #app .play-layout {
+  --corner: 64px;
+  --corner-strip: calc(var(--corner) + 2 * var(--gap) + env(safe-area-inset-top));
+}
+
+body.playing #app .stage {
+  margin-top: var(--corner-strip);
+}
+
 body.playing #app .corner-buttons {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
@@ -110,9 +120,42 @@ body.playing #app .corner-buttons {
   gap: 12px;
 }
 
-body.playing #app .corner-buttons .back-button {
-  position: static;
-  touch-action: manipulation;
+body.playing #app .corner-buttons[hidden] {
+  display: none;
+}
+
+body.playing #app .corner-button {
+  min-width: 64px;
+  min-height: 64px;
+  padding: 8px 16px;
+  border: 3px solid #222;
+  border-radius: 16px;
+  background: #fff;
+  font:
+    600 1.25rem system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+/* Sideways touch screens have little height to spare: the buttons stack at
+   the top of the left pad's column instead, above the arrows. */
+@media (orientation: landscape) {
+  body.playing.touch #app .stage {
+    margin-top: 0;
+  }
+
+  body.playing.touch #app .corner-buttons {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Narrow upright phones: smaller words, so the buttons clear the goal counter. */
+@media (max-width: 360px) {
+  body.playing #app .corner-button {
+    padding: 8px 12px;
+    font-size: 1rem;
+  }
 }
 
 #app .oops {

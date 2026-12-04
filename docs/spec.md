@@ -195,17 +195,17 @@ A climb. Two stick figures stand on a ground line above a red band; nine
 black-topped red triangles step up and to the right toward a blue raindrop
 at the top; a purple square sits on the triangle at the far right.
 
-| Element                                               | Becomes                              | Plays well?                                                                                                                                                                                                                                  |
-| ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Red scribbled band along the bottom, past the frame   | Hazard                               | Yes. A hero piece that falls in is destroyed before it reaches the bottom edge.                                                                                                                                                              |
-| Long black ground line above the red band             | Terrain                              | Yes. The start floor. Its left end sits under the red side of the bottom-left triangle.                                                                                                                                                      |
-| Short black line at the far left                      | Terrain                              | Yes. Unused, harmless.                                                                                                                                                                                                                       |
-| Nine triangles: black top, red sides                  | Terrain ledge on top of a red hazard | Yes, and it is the point of the level. Standing on a ledge is safe; touching a side or a corner is not. The four-sided one's red left side pokes up past its ledge on the side the hero lands from.                                          |
-| Two green stick figures (one with a curl by its head) | Two hero pieces                      | Mostly. The right one's head is 30 to 50 px under a triangle's red side, so jumping before walking left destroys it. The level goes on with one.                                                                                             |
-| Purple square on the right triangle                   | Pushable, resting on the ledge       | Yes, carefully. It is the step up to the top triangle. Its right edge is flush with the ledge end and only about 50 px of ledge is free, so landing hard pushes it off. Without it the level can't be won until a restart (open question 3). |
-| Dark strokes inside the purple square                 | Part of the square, or terrain       | Yes. As purple, nothing changes. As black, they pin the square in place, and it is still a step. As blue, they'd be a stray goal.                                                                                                            |
-| Blue raindrop above the top triangle                  | Goal                                 | Yes. Reached from the top ledge.                                                                                                                                                                                                             |
-| Small specks in the middle of the page                | Dropped                              | Yes.                                                                                                                                                                                                                                         |
+| Element                                               | Becomes                              | Plays well?                                                                                                                                                                                                                                                |
+| ----------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red scribbled band along the bottom, past the frame   | Hazard                               | Yes. A hero piece that falls in is destroyed before it reaches the bottom edge.                                                                                                                                                                            |
+| Long black ground line above the red band             | Terrain                              | Yes. The start floor. Its left end sits under the red side of the bottom-left triangle.                                                                                                                                                                    |
+| Short black line at the far left                      | Terrain                              | Yes. Unused, harmless.                                                                                                                                                                                                                                     |
+| Nine triangles: black top, red sides                  | Terrain ledge on top of a red hazard | Yes, and it is the point of the level. Standing on a ledge is safe; touching a side or a corner is not. The four-sided one's red left side pokes up past its ledge on the side the hero lands from.                                                        |
+| Two green stick figures (one with a curl by its head) | Two hero pieces                      | Mostly. The right one's head is 30 to 50 px under a triangle's red side, so jumping before walking left destroys it. The level goes on with one.                                                                                                           |
+| Purple square on the right triangle                   | Pushable, resting on the ledge       | Yes, carefully. It is the step up to the top triangle. Its right edge is flush with the ledge end and only about 50 px of ledge is free, so landing hard pushes it off. Without it the level can't be won until the kid presses Restart (open question 5). |
+| Dark strokes inside the purple square                 | Part of the square, or terrain       | Yes. As purple, nothing changes. As black, they pin the square in place, and it is still a step. As blue, they'd be a stray goal.                                                                                                                          |
+| Blue raindrop above the top triangle                  | Goal                                 | Yes. Reached from the top ledge.                                                                                                                                                                                                                           |
+| Small specks in the middle of the page                | Dropped                              | Yes.                                                                                                                                                                                                                                                       |
 
 Route: ground, bottom-left triangle, the one above it, the four-sided one,
 the one to its right, the purple square's ledge, the top of the square, the
@@ -278,7 +278,7 @@ post. See open question 1.
    through, so a pushable falls through the red band and off the page; open
    for Neil to confirm._
 4. **Hero piece starting on red.** If every hero piece starts touching red,
-   the level restarts forever. Lean: the editor marks the piece and asks the
+   the level restarts forever. Lean: the editor marks the red and asks the
    kid to move or erase it, and the capsule is never grown into red ink.
    Built in step 2: the red stays drawn but harmless, and the editor marks
    it and asks the kid to fix it (see v1 simplifications).
@@ -428,7 +428,10 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   can't restart forever. The edit step marks it with a blinking glow and
   asks the kid to erase it or move the hero.
 - The play screen has a Restart button beside Back that puts hero pieces,
-  goals and pushables back to their start at any time.
+  goals and pushables back to their start at any time. Both sit in a strip
+  above the page, or stacked at the top of the left buttons' column on a
+  sideways touch screen, so they never cover the page. They hide while
+  "You win!" shows, which has its own Play again and Back.
 - The same sound plays at most once in 0.15 s, and the last goal plays only
   the win sound.
 - Build only the platformer. Extract a game-mode interface when the second
