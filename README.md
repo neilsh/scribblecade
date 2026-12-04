@@ -30,7 +30,7 @@ issues for what is being built next.
 
 ## Development
 
-Requires Node 22.12 or newer.
+Requires Node 26 or newer.
 
 ```sh
 npm install

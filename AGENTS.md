@@ -28,7 +28,7 @@ type-aware rules (`.oxlintrc.json`), oxfmt (`.oxfmtrc.json`), knip for unused
 files, exports and dependencies (`knip.json`), Vitest. A husky pre-commit hook
 formats and lints staged files.
 
-Node 22.12 or newer (see `.nvmrc`).
+Node 26 or newer (see `.nvmrc`).
 
 ## Rules
 
