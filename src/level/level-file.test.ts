@@ -32,6 +32,8 @@ describe("level files", () => {
     expect(() => fromLevelFile({ ...good, rows: ["4.3z", "7.", "7."] })).toThrow("Unknown cell");
     expect(() => fromLevelFile({ ...good, rows: ["8.", "7.", "7."] })).toThrow("too long");
     expect(() => fromLevelFile({ ...good, rows: ["6.", "7.", "7."] })).toThrow("expected 7");
+    expect(() => fromLevelFile({ ...good, unstable: false })).toThrow("Not a level file");
+    expect(() => fromLevelFile({ ...good, rows: ["0k4.3k", "7.", "7."] })).toThrow("Unknown cell");
     expect(() => fromLevelFile({ ...good, edits: [[21, 1]] })).toThrow("bad edit");
     expect(() => fromLevelFile({ ...good, edits: [[0, 6]] })).toThrow("bad edit");
   });

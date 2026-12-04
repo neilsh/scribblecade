@@ -688,10 +688,13 @@ function saveLevel(map: LevelMap, edits: Edits): void {
   const text = `${JSON.stringify(toLevelFile({ map, edits }), null, 2)}\n`;
   const link = el("a", {
     href: URL.createObjectURL(new Blob([text], { type: "application/json" })),
+    // Rename it to <fixture>.level.json in fixtures/goldens/.
     download: "level.level.json",
   });
   link.click();
-  URL.revokeObjectURL(link.href);
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+  }, 1000);
 }
 
 function playButton(onClick: () => void): HTMLButtonElement {

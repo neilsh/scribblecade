@@ -63,10 +63,11 @@ export function toLevelFile({ map, edits }: Level): LevelFile {
 /** Reads a level file back into a level. Throws on a malformed file. */
 export function fromLevelFile(file: unknown): Level {
   if (typeof file !== "object" || file === null) throw new Error("Not a level file.");
-  const { format, version, width, height, rows, edits } = file as Partial<
+  const { format, version, unstable, width, height, rows, edits } = file as Partial<
     Record<keyof LevelFile, unknown>
   >;
-  if (format !== "scribblecade-level" || version !== 0) throw new Error("Not a level file.");
+  if (format !== "scribblecade-level" || version !== 0 || unstable !== true)
+    throw new Error("Not a level file.");
   if (typeof width !== "number" || typeof height !== "number" || !Array.isArray(rows)) {
     throw new Error("A level file needs width, height and rows.");
   }
@@ -78,7 +79,7 @@ export function fromLevelFile(file: unknown): Level {
   rows.forEach((row: unknown, y) => {
     if (typeof row !== "string") throw new Error(`Row ${String(y)} is not text.`);
     let x = 0;
-    for (const [, count, letter] of row.matchAll(/(\d*)(.)/gu)) {
+    for (const [, count, letter] of row.matchAll(/([1-9]\d*)?(.)/gu)) {
       const value = letterValue(letter ?? "");
       if (value === undefined)
         throw new Error(`Unknown cell "${letter ?? ""}" in row ${String(y)}.`);

@@ -149,10 +149,12 @@ describe("the fire-boat lamp", () => {
 });
 
 /**
- * Golden levels: each platformer fixture's read, with the fixes a careful
- * person would make in the editor, saved in `fixtures/goldens/`. Run with
- * `UPDATE_GOLDENS=1` to write a missing golden from today's read, then fix
- * it by eye in the editor (`?dev-save`) and save it over.
+ * Golden levels: each platformer fixture's read, checked by eye against the
+ * photo, with the fixes a careful person would make in the editor, saved in
+ * `fixtures/goldens/`. The first four needed no fixes when made. Run with
+ * `UPDATE_GOLDENS=1` to write a missing golden from today's read (the test
+ * then fails until it is checked), and fix it in the editor (`?dev-save`).
+ * Entity counts must match exactly: a split or merged thing changes play.
  */
 const MIN_AGREEMENT: Readonly<Record<KeyColor, number>> = {
   black: 0.9,
@@ -186,6 +188,7 @@ describe("reads against the golden levels", () => {
           url,
           `${JSON.stringify(toLevelFile({ map: read, edits: new Map() }), null, 2)}\n`,
         );
+        throw new Error(`Wrote ${name}; check it by eye, then run again.`);
       }
       const golden = fromLevelFile(JSON.parse(readFileSync(url, "utf8")));
       const fixed = applyEdits(golden.map, golden.edits);

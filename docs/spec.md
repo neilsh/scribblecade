@@ -565,7 +565,8 @@ is the same drawn thing, keeping the old one's star:
   the edits. A test checks each fresh read's per-color agreement and entity
   counts against its golden, and a scripted input wins one golden level.
   Save a new golden from the editor in development with `?dev-save` in the
-  address, or write a missing one from today's read with `UPDATE_GOLDENS=1`.
+  address, or write a missing one from today's read with `UPDATE_GOLDENS=1`
+  (the test fails until it is checked by eye).
 - A **holdout** set is never tuned on: another phone, daylight, a hand
   shadow, plain paper.
 - Game tests use small synthetic levels and scripted inputs.
