@@ -286,7 +286,7 @@ export async function createPlatformerSimulation(
       hero.fallSpeed = -JUMP_SPEED;
       hero.bufferedJumpTicks = 0;
       hero.coyoteTicks = 0;
-    } else if (jumpPressed && hero.canDoubleJump) {
+    } else if (jumpPressed && hero.canDoubleJump && !landingSoon(hero)) {
       // In the air, too late for a jump from the ground. A double jump
       // starts afresh, whether the hero was rising or falling.
       hero.fallSpeed = -DOUBLE_JUMP_SPEED;
@@ -350,6 +350,28 @@ export async function createPlatformerSimulation(
         y: at.y + moved.y + hero.halfHeight,
       });
     }
+  };
+
+  /**
+   * Whether a falling hero piece will touch down within the jump buffer's
+   * time, so a press now should be a full jump on landing, not a double jump.
+   */
+  const landingSoon = (hero: HeroPiece): boolean => {
+    if (hero.fallSpeed <= 0) return false;
+    const reach = hero.fallSpeed * JUMP_BUFFER_TICKS * DT;
+    const hit = world.castShape(
+      hero.collider.translation(),
+      hero.collider.rotation(),
+      { x: 0, y: 1 },
+      hero.collider.shape,
+      0,
+      reach,
+      true,
+      MOVE_FILTER,
+      undefined,
+      hero.collider,
+    );
+    return hit !== null;
   };
 
   /**

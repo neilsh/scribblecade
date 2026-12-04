@@ -20,8 +20,8 @@ export const RUN_SPEED = 0.35;
 export const MAX_FALL_SPEED = 1.2;
 
 /**
- * Highest double jump, from where it starts. A hero piece gets one double
- * jump, a jump in the air, each time it leaves the ground.
+ * Highest double jump, from where it starts. A hero piece has one double
+ * jump, a jump in the air, given back each time it lands or starts again.
  */
 export const DOUBLE_JUMP_HEIGHT = 0.12;
 

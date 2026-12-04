@@ -90,8 +90,8 @@ In the platformer, one green **Entity** moved by the player's controls.
 _Avoid_: Player, avatar, character
 
 **Double jump**:
-In the platformer, a second jump a **Hero piece** makes in the air. It gets
-one each time it leaves the ground.
+In the platformer, a second jump a **Hero piece** makes in the air. It has
+one ready, given back each time it lands or starts again.
 _Avoid_: Air jump
 
 **Terrain**:

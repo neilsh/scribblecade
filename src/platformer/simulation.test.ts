@@ -206,27 +206,21 @@ describe("platformer simulation", () => {
   });
 
   it("jumps on landing when jump was pressed just before", async () => {
-    // Drop from a little height, spending the double jump at once so a late
-    // press can't use it, and find the tick the hero lands.
-    const drop = ["", "", "", "", "..gg", "..gg", "..gg", "", "", "", "", "", "k".repeat(32)].map(
-      pad,
-    );
-    const doubleJumpAtOnce: Script = [
-      [2, IDLE],
-      [1, JUMP],
-    ];
-    const dry = await play(drop, [...doubleJumpAtOnce, [90, IDLE]]);
+    // Drop from a little height and find the tick the hero lands.
+    const drop = ["..gg", "..gg", "..gg", "", "", "", "", "", "k".repeat(32)].map(pad);
+    const dry = await play(drop, [[60, IDLE]]);
     const floorY = dry.path.at(-1)?.y ?? 0;
-    const landed = dry.path.findIndex((p, i) => i > 3 && Math.abs(p.y - floorY) < 0.001);
-    expect(landed).toBeGreaterThan(20);
+    const landed = dry.path.findIndex((p) => Math.abs(p.y - floorY) < 0.001);
+    expect(landed).toBeGreaterThan(5);
 
-    const { path } = await play(drop, [
-      ...doubleJumpAtOnce,
-      [landed - 6, IDLE],
+    const { path, events } = await play(drop, [
+      [landed - 3, IDLE],
       [1, JUMP],
       [40, IDLE],
     ]);
-    expect(Math.min(...path.slice(landed).map((p) => p.y))).toBeLessThan(floorY - 1);
+    // A full jump from the floor, not a double jump just above it.
+    expect(events.some((e) => e.type === "doubleJumped")).toBe(false);
+    expect(Math.min(...path.slice(landed).map((p) => p.y))).toBeLessThan(floorY - 2.3);
   });
 
   it("falls back down at once after bumping a ceiling", async () => {
@@ -521,6 +515,26 @@ describe("platformer double jump", () => {
     // So the double jump is still there for the next press.
     const twice = await play(STEP_DOWN, [...lateJump, [1, RIGHT_JUMP], [20, RIGHT]]);
     expect(twice.events.filter((e) => e.type === "doubleJumped")).toHaveLength(1);
+  });
+
+  it("gives each hero piece its own double jump", async () => {
+    // One piece on a floor, one over a pit, both pressing the same jump.
+    const rows = [
+      "",
+      "..gg..........gg",
+      "..gg..........gg",
+      "..gg..........gg",
+      "kkkkkk",
+      "",
+      "",
+      "",
+      "",
+    ].map(pad);
+    const { events } = await play(rows, [
+      [10, IDLE],
+      [1, JUMP],
+    ]);
+    expect(events.flatMap((e) => (e.type === "doubleJumped" ? [e.piece] : []))).toEqual([1]);
   });
 
   it("can double jump again after it respawns", async () => {
