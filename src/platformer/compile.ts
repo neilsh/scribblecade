@@ -70,24 +70,15 @@ export interface InkShape {
  * 4). The editor will later mark it for the kid to move or erase.
  */
 export function compilePlatformer(map: LevelMap): PlatformerLevel {
-  const cellSize = PAGE_LONG_EDGE / Math.max(map.width, map.height);
+  const cellSize = cellSizeOf(map);
   const toBox = (rect: CellRect): Box => ({
     x: rect.x * cellSize,
     y: rect.y * cellSize,
     width: rect.width * cellSize,
     height: rect.height * cellSize,
   });
-  const heroStarts = findEntities(map, "green").map((entity) => heroBox(toBox(entity.bounds)));
-  const deadly: number[] = [];
-  const harmless: number[] = [];
-  const clearance = START_CLEARANCE * cellSize;
-  for (const entity of findEntities(map, "red")) {
-    const touchesStart = entity.cells.some((i) => {
-      const cell = toBox({ x: i % map.width, y: Math.floor(i / map.width), width: 1, height: 1 });
-      return heroStarts.some((start) => overlaps(cell, start, clearance));
-    });
-    (touchesStart ? harmless : deadly).push(...entity.cells);
-  }
+  const heroStarts = findHeroStarts(map);
+  const { deadly, harmless } = splitRed(map, heroStarts);
   const shapes = (color: KeyColor): InkShape[] =>
     findEntities(map, color).map((entity) => ({
       bounds: toBox(entity.bounds),
@@ -103,6 +94,60 @@ export function compilePlatformer(map: LevelMap): PlatformerLevel {
     hazards: mergeCellRects(onlyCells(map, deadly), "red").map(toBox),
     harmlessRed: mergeCellRects(onlyCells(map, harmless), "red").map(toBox),
   };
+}
+
+/**
+ * The red cells that touch a hero piece where it starts, so they are drawn
+ * but not deadly (see `compilePlatformer`). The editor marks them for the
+ * kid to move or erase.
+ */
+export function redAtHeroStarts(map: LevelMap): number[] {
+  return splitRed(map, findHeroStarts(map)).harmless;
+}
+
+/** Where each hero piece's collision box starts, in world units. */
+function findHeroStarts(map: LevelMap): Box[] {
+  const cellSize = cellSizeOf(map);
+  return findEntities(map, "green").map(({ bounds }) =>
+    heroBox({
+      x: bounds.x * cellSize,
+      y: bounds.y * cellSize,
+      width: bounds.width * cellSize,
+      height: bounds.height * cellSize,
+    }),
+  );
+}
+
+/**
+ * Splits the red cells into deadly ones and those of red entities that
+ * touch a hero piece's start box.
+ */
+function splitRed(
+  map: LevelMap,
+  heroStarts: readonly Box[],
+): { deadly: number[]; harmless: number[] } {
+  const cellSize = cellSizeOf(map);
+  const clearance = START_CLEARANCE * cellSize;
+  const deadly: number[] = [];
+  const harmless: number[] = [];
+  for (const entity of findEntities(map, "red")) {
+    const touchesStart = entity.cells.some((i) => {
+      const cell = {
+        x: (i % map.width) * cellSize,
+        y: Math.floor(i / map.width) * cellSize,
+        width: cellSize,
+        height: cellSize,
+      };
+      return heroStarts.some((start) => overlaps(cell, start, clearance));
+    });
+    (touchesStart ? harmless : deadly).push(...entity.cells);
+  }
+  return { deadly, harmless };
+}
+
+/** The size of one cell in world units. */
+function cellSizeOf(map: LevelMap): number {
+  return PAGE_LONG_EDGE / Math.max(map.width, map.height);
 }
 
 /** Whether two boxes overlap or come within `margin` of each other. */

@@ -7,6 +7,7 @@ import {
   keyColorCode,
   type LevelMap,
 } from "../level/level-map";
+import { checkLevel, type LevelProblem } from "../platformer/check";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
 import { button, el } from "./dom";
@@ -26,6 +27,18 @@ const MIN_BRUSH_CELLS = 0.75;
 const MAX_UNDO = 30;
 /** How opaque read ink is drawn over the faded page, 0 to 255. */
 const INK_ALPHA = 230;
+/** How far around a marked cell the mark spreads, in cells, so a small mark shows. */
+const MARK_SPREAD = 4;
+/** The color of a mark: what the kid should look at. */
+const MARK_RGB = [255, 210, 63] as const;
+
+/** What the hint says for the most important problem with the level. */
+const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
+  "no-hero": "I can't find a green hero. Paint one in green!",
+  "no-goal": "No blue goal yet. Draw one so you can win!",
+  "red-at-start": "Red is touching your hero. Erase it or move your hero!",
+  ok: "Fix any wrong colors, then play!",
+};
 
 const COLOR_NAMES: Readonly<Record<KeyColor, string>> = {
   black: "Black",
@@ -69,10 +82,15 @@ export function showEditScreen(
   let size: BrushSize = session.brush?.size ?? "thick";
 
   const hint = el("p", { className: "hint" });
+  const markCanvas = el("canvas", { className: "edit-mark" });
+  markCanvas.width = read.width;
+  markCanvas.height = read.height;
+  /** Says what's wrong with the level, if anything, and marks where. */
   const showHint = (): void => {
-    hint.textContent = hasHero()
-      ? "Fix any wrong colors, then play!"
-      : "I can't find a green hero. Paint one in green!";
+    const problems = checkLevel(applyEdits(read, edits));
+    hint.textContent = HINTS[problems[0]?.kind ?? "ok"];
+    const red = problems.find((problem) => problem.kind === "red-at-start");
+    drawMarks(markCanvas, red?.kind === "red-at-start" ? red.cells : []);
   };
 
   const pageCanvas = el("canvas", { className: "edit-page" });
@@ -87,7 +105,7 @@ export function showEditScreen(
   const ink = inkCanvas.getContext("2d");
   const pixels = new ImageData(read.width, read.height);
   fillInk(pixels, applyEdits(read, edits));
-  const board = el("div", { className: "edit-board" }, [pageCanvas, inkCanvas]);
+  const board = el("div", { className: "edit-board" }, [pageCanvas, markCanvas, inkCanvas]);
 
   // Painting changes single pixels of the ink layer; a frame puts them on screen.
   const setPixel = (index: number, value: number): void => {
@@ -247,6 +265,36 @@ export function showEditScreen(
   showHint();
   undoButton.disabled = undo.length === 0;
   draw();
+}
+
+/**
+ * Draws a glow on `canvas`, one pixel per cell, around each of `cells`, so
+ * the kid sees what to fix. Clears it when there is nothing to mark.
+ */
+function drawMarks(canvas: HTMLCanvasElement, cells: readonly number[]): void {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const { width, height } = canvas;
+  const pixels = context.createImageData(width, height);
+  for (const index of cells) {
+    const x = index % width;
+    const y = (index - x) / width;
+    for (let my = Math.max(0, y - MARK_SPREAD); my <= Math.min(height - 1, y + MARK_SPREAD); my++) {
+      for (
+        let mx = Math.max(0, x - MARK_SPREAD);
+        mx <= Math.min(width - 1, x + MARK_SPREAD);
+        mx++
+      ) {
+        const offset = (my * width + mx) * 4;
+        pixels.data[offset] = MARK_RGB[0];
+        pixels.data[offset + 1] = MARK_RGB[1];
+        pixels.data[offset + 2] = MARK_RGB[2];
+        pixels.data[offset + 3] = 255;
+      }
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+  canvas.hidden = cells.length === 0;
 }
 
 /** Writes a level map's ink into `pixels`, one pixel per cell. */

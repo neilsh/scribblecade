@@ -280,12 +280,12 @@ post. See open question 1.
 4. **Hero piece starting on red.** If every hero piece starts touching red,
    the level restarts forever. Lean: the editor marks the piece and asks the
    kid to move or erase it, and the capsule is never grown into red ink.
-   Until the editor marks it, a red entity that touches a hero piece where
-   it starts is drawn but harmless (see v1 simplifications).
+   Built in step 2: the red stays drawn but harmless, and the editor marks
+   it and asks the kid to fix it (see v1 simplifications).
 5. **Restart button.** If a pushable the route needs falls off the page, the
    only way to restart is to lose every hero piece, and with no red in reach
-   there is no way at all, since falling off the bottom respawns. Lean: a
-   restart button on the play screen.
+   there is no way at all, since falling off the bottom respawns. Built in
+   step 2: a Restart button on the play screen.
 
 ## Level format
 
@@ -392,7 +392,8 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   the edit step. Back from play returns to the edit step with the edits
   kept; Fix corners there reads the page again and drops them. With no
   green on the page, the edit step asks the kid to paint a green hero, and
-  Play waits until there is one.
+  Play waits until there is one. With no blue, it says there is no goal to
+  win yet, but Play still works.
 - The v1 editor shows the read colors over the faded page, with a paint
   brush for each key color, an eraser, a thin and a thick brush (sized in
   screen pixels, so they feel the same on any screen, but never more than
@@ -424,7 +425,10 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   purple object (the cart's wheels) splits it into separate entities.
 - A red entity within 2 cells of a hero piece's start box (a red mark on
   the hero, or a red floor under it) is drawn but not deadly, so the level
-  can't restart forever. The editor will mark it for the kid instead.
+  can't restart forever. The edit step marks it with a blinking glow and
+  asks the kid to erase it or move the hero.
+- The play screen has a Restart button beside Back that puts hero pieces,
+  goals and pushables back to their start at any time.
 - The same sound plays at most once in 0.15 s, and the last goal plays only
   the win sound.
 - Build only the platformer. Extract a game-mode interface when the second

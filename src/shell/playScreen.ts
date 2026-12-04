@@ -20,8 +20,9 @@ const MAX_STEPS_PER_FRAME = 5;
 
 /**
  * Plays a level map in the platformer, filling `root`, with a goal counter,
- * a "You win!" message, and on touch screens left, right and jump buttons
- * beside the page. With `onBack`, a Back button stops the game and calls it.
+ * a "You win!" message, a Restart button, and on touch screens left, right
+ * and jump buttons beside the page. With `onBack`, a Back button stops the
+ * game and calls it.
  */
 export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () => void) {
   document.body.classList.add("playing");
@@ -46,7 +47,9 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     document.body.classList.remove("playing");
     onBack?.();
   };
-  if (onBack) root.append(button("Back", "back-button", goBack));
+  const cornerButtons = el("div", "corner-buttons");
+  if (onBack) cornerButtons.append(button("Back", "back-button", goBack));
+  root.append(cornerButtons);
 
   const level = compilePlatformer(map);
   const simulation = await createPlatformerSimulation(level);
@@ -83,7 +86,12 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
     showEverything(renderer, level);
     showGoalsLeft();
     win.hidden = true;
+    // Space is jump: it mustn't press a button that kept the focus.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
+  // Starts the level over at any time, say when a box the way up needs fell
+  // off the page (docs/spec.md, open question 5).
+  cornerButtons.append(button("Restart", "back-button", playAgain));
   win.append(
     el("p", "win-title", "You win!"),
     button("Play again", "big-button", playAgain),

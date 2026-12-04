@@ -101,6 +101,20 @@ body.playing {
   cursor: pointer;
 }
 
+/* Back and Restart, side by side in the top-left corner. */
+body.playing #app .corner-buttons {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  gap: 12px;
+}
+
+body.playing #app .corner-buttons .back-button {
+  position: static;
+  touch-action: manipulation;
+}
+
 #app .oops {
   margin: 96px 16px 0;
   font:
