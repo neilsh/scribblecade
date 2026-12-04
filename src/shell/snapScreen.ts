@@ -1,3 +1,4 @@
+import type { EntityProps } from "../level/edits";
 import type { LevelMap } from "../level/level-map";
 import { cornersArea, type Corners, orderCorners } from "../vision/flatten";
 import type { Point, RgbaImage } from "../vision/image";
@@ -141,20 +142,24 @@ export function mountSnapScreen(root: HTMLElement): void {
   function showEdit(session: EditSession): void {
     view++;
     showEditScreen(root, session, {
-      onPlay: (map) => {
-        play(map, session);
+      onPlay: (map, entityEdits) => {
+        play(map, entityEdits, session);
       },
       onBack: backToCorners,
     });
   }
 
   /** Plays the fixed map; Back returns to the edit step with the edits kept. */
-  function play(map: LevelMap, session: EditSession): void {
+  function play(
+    map: LevelMap,
+    entityEdits: ReadonlyMap<number, EntityProps>,
+    session: EditSession,
+  ): void {
     const shown = ++view;
     const back = (): void => {
       showEdit(session);
     };
-    playLevel(root, map, back).catch((error: unknown) => {
+    playLevel(root, map, back, entityEdits).catch((error: unknown) => {
       // Back was tapped before the game failed to start: stay where we are.
       if (shown === view) showOops(root, error, back);
       else console.error(error);

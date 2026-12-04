@@ -71,7 +71,11 @@ describe("compilePlatformer", () => {
     ]);
     expect(inked.hazards).toEqual([{ x: 3, y: 0, width: 1, height: 2 }]);
     expect(inked.pushables).toEqual([
-      { bounds: { x: 0, y: 2, width: 4, height: 1 }, boxes: [{ x: 0, y: 2, width: 4, height: 1 }] },
+      {
+        bounds: { x: 0, y: 2, width: 4, height: 1 },
+        boxes: [{ x: 0, y: 2, width: 4, height: 1 }],
+        staysPut: false,
+      },
     ]);
   });
 
@@ -120,5 +124,12 @@ describe("compilePlatformer", () => {
   it("makes one goal per blue entity", () => {
     const twoGoals = compilePlatformer(levelMapFromRows(["b...b" + ".".repeat(11)]));
     expect(twoGoals.goals).toHaveLength(2);
+  });
+
+  it("marks a pushable that stays put from a property anchored to any of its cells", () => {
+    const map = levelMapFromRows(["pp......pp......", "pp......pp......"]);
+    // Anchored to the second box's bottom-right cell.
+    const marked = compilePlatformer(map, new Map([[16 + 9, { staysPut: true }]]));
+    expect(marked.pushables.map((p) => p.staysPut)).toEqual([false, true]);
   });
 });

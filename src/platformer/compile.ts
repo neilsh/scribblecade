@@ -1,5 +1,6 @@
 import { mergeCellRects } from "../level/cell-rects";
 import type { CellRect } from "../level/cell-rects";
+import { type EntityProps, propsOf } from "../level/edits";
 import { findEntities } from "../level/entities";
 import type { KeyColor, LevelMap } from "../level/level-map";
 import {
@@ -34,7 +35,7 @@ export interface PlatformerLevel {
   /** One goal per blue entity. */
   readonly goals: readonly InkShape[];
   /** One pushable per purple entity. */
-  readonly pushables: readonly InkShape[];
+  readonly pushables: readonly Pushable[];
   /** Red cells, merged into rectangles: only the ink is deadly. */
   readonly hazards: readonly Box[];
   /**
@@ -52,7 +53,7 @@ export interface PlatformerLevel {
 const START_CLEARANCE = 2;
 
 /** One entity's shape: a hero piece's drawing, a goal to collect, or a pushable. */
-export interface InkShape {
+interface InkShape {
   /** The smallest box holding all of it. */
   readonly bounds: Box;
   /**
@@ -63,6 +64,15 @@ export interface InkShape {
   readonly boxes: readonly Box[];
 }
 
+/** A purple entity's shape, and how it starts. */
+export interface Pushable extends InkShape {
+  /**
+   * Hangs where it was drawn until something touches it, instead of falling
+   * at the start (set per object in the editor).
+   */
+  readonly staysPut: boolean;
+}
+
 /**
  * Compiles a level map for the platformer: black is terrain, each green
  * entity is a hero piece, each blue entity a goal, red ink a hazard and
@@ -71,8 +81,14 @@ export interface InkShape {
  * A red entity that touches a hero piece where it starts is drawn but not
  * deadly, or the level would restart forever (docs/spec.md, open question
  * 4). The editor marks it for the kid to move or erase (see `checkLevel`).
+ *
+ * `entityEdits` holds what the kid set per entity in the editor, such as a
+ * pushable that stays put.
  */
-export function compilePlatformer(map: LevelMap): PlatformerLevel {
+export function compilePlatformer(
+  map: LevelMap,
+  entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
+): PlatformerLevel {
   const cellSize = cellSizeOf(map);
   const toBox = (rect: CellRect): Box => ({
     x: rect.x * cellSize,
@@ -96,7 +112,11 @@ export function compilePlatformer(map: LevelMap): PlatformerLevel {
     heroStarts,
     heroLooks,
     goals: shapes("blue"),
-    pushables: shapes("purple"),
+    pushables: findEntities(map, "purple").map((entity) => ({
+      bounds: toBox(entity.bounds),
+      boxes: mergeCellRects(onlyCells(map, entity.cells), "purple").map(toBox),
+      staysPut: propsOf(entityEdits, entity.cells).staysPut === true,
+    })),
     hazards: mergeCellRects(onlyCells(map, deadly), "red").map(toBox),
     harmlessRed: mergeCellRects(onlyCells(map, harmless), "red").map(toBox),
   };

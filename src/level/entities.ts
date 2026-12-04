@@ -1,5 +1,5 @@
 import type { CellRect } from "./cell-rects";
-import { type KeyColor, keyColorCode, type LevelMap } from "./level-map";
+import { EMPTY_CELL, KEY_COLORS, type KeyColor, keyColorCode, type LevelMap } from "./level-map";
 
 /**
  * Same-color cells this many cells apart or closer belong to one entity, so
@@ -67,4 +67,31 @@ export function findEntities(map: LevelMap, color: KeyColor, gap: number = MERGE
     });
   }
   return entities;
+}
+
+/**
+ * The entity holding the cell at `index`, or, when that cell is empty, the
+ * one with a cell nearest it within `reach` cells, so a tap beside a thin
+ * line still finds it. Undefined when there is none.
+ */
+export function entityAt(map: LevelMap, index: number, reach = 0): Entity | undefined {
+  const { width, height, cells } = map;
+  const x0 = index % width;
+  const y0 = (index - x0) / width;
+  let best: number | undefined;
+  let bestDistance = Infinity;
+  for (let y = Math.max(0, y0 - reach); y <= Math.min(height - 1, y0 + reach); y++) {
+    for (let x = Math.max(0, x0 - reach); x <= Math.min(width - 1, x0 + reach); x++) {
+      const i = y * width + x;
+      const distance = (x - x0) ** 2 + (y - y0) ** 2;
+      if ((cells[i] ?? EMPTY_CELL) !== EMPTY_CELL && distance < bestDistance) {
+        best = i;
+        bestDistance = distance;
+      }
+    }
+  }
+  if (best === undefined || bestDistance > reach * reach) return undefined;
+  const color = KEY_COLORS[(cells[best] ?? 0) - 1];
+  if (!color) return undefined;
+  return findEntities(map, color).find((entity) => entity.cells.includes(best));
 }

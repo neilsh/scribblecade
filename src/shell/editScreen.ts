@@ -1,5 +1,16 @@
-import { type Edits, applyEdits, paintStroke, type UndoStep, undoStroke } from "../level/edits";
-import { findEntities } from "../level/entities";
+import {
+  type EntityEdits,
+  type Edits,
+  applyEdits,
+  paintCells,
+  paintStroke,
+  propsOf,
+  setPropsOf,
+  type UndoStep,
+  undoStroke,
+} from "../level/edits";
+import { type Entity, entityAt, findEntities } from "../level/entities";
+import type { EntityProps } from "../level/edits";
 import {
   EMPTY_CELL,
   KEY_COLORS,
@@ -31,6 +42,10 @@ const INK_ALPHA = 230;
 const MARK_SPREAD = 6;
 /** The color of a mark: what the kid should look at. */
 const MARK_RGB = [255, 210, 63] as const;
+/** The color around the thing the kid picked. */
+const PICK_RGB = [64, 196, 255] as const;
+/** A tap this close to a thing, in CSS pixels, picks it. */
+const PICK_REACH = 16;
 
 /** What the hint says for the most important problem with the level. */
 const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
@@ -39,6 +54,8 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   "red-at-start": "Red is touching your hero. Erase it or move your hero!",
   ok: "Fix any wrong colors, then play!",
 };
+/** The hint with the Pick tool, when nothing is wrong. */
+const PICK_HINT = "Tap a thing to change it.";
 
 const COLOR_NAMES: Readonly<Record<KeyColor, string>> = {
   black: "Black",
@@ -53,6 +70,8 @@ export interface EditSession {
   readonly page: RgbaImage;
   readonly read: LevelMap;
   readonly edits: Edits;
+  /** Properties the kid set per entity, such as a box that stays put. */
+  readonly entityEdits: EntityEdits;
   /** What each stroke changed, newest last, for Undo. */
   readonly undo: UndoStep[];
   /** The tool and brush size last picked, kept when coming back from play. */
@@ -60,23 +79,27 @@ export interface EditSession {
 }
 
 export function createEditSession(page: RgbaImage, read: LevelMap): EditSession {
-  return { page, read, edits: new Map(), undo: [] };
+  return { page, read, edits: new Map(), entityEdits: new Map(), undo: [] };
 }
 
-type Tool = KeyColor | "eraser";
+type Tool = KeyColor | "eraser" | "pick";
 type BrushSize = keyof typeof BRUSH_RADIUS;
 
 /**
  * The edit step: the read colors drawn over the faded page, where the kid
- * paints with a key color or erases to fix misreads, then plays. Edits stay
- * in `session`, so coming back from play keeps them.
+ * paints with a key color or erases to fix misreads, or picks a whole thing
+ * to recolor, erase or (for purple) set how it starts, then plays. Edits
+ * stay in `session`, so coming back from play keeps them.
  */
 export function showEditScreen(
   root: HTMLElement,
   session: EditSession,
-  actions: { readonly onPlay: (map: LevelMap) => void; readonly onBack: () => void },
+  actions: {
+    readonly onPlay: (map: LevelMap, entityEdits: ReadonlyMap<number, EntityProps>) => void;
+    readonly onBack: () => void;
+  },
 ): void {
-  const { page, read, edits, undo } = session;
+  const { page, read, edits, entityEdits, undo } = session;
   const hasHero = (): boolean => findEntities(applyEdits(read, edits), "green").length > 0;
   let tool: Tool = hasHero() ? (session.brush?.tool ?? "eraser") : "green";
   let size: BrushSize = session.brush?.size ?? "thick";
@@ -85,12 +108,21 @@ export function showEditScreen(
   const markCanvas = el("canvas", { className: "edit-mark" });
   markCanvas.width = read.width;
   markCanvas.height = read.height;
-  /** Says what's wrong with the level, if anything, and marks where. */
+  /** The thing picked with the Pick tool, if any. */
+  let picked: Entity | undefined;
+  /**
+   * Says what's wrong with the level, if anything, and marks where, and
+   * what is picked.
+   */
   const showHint = (): void => {
     const problems = checkLevel(applyEdits(read, edits));
-    hint.textContent = HINTS[problems[0]?.kind ?? "ok"];
+    const kind = problems[0]?.kind ?? "ok";
+    hint.textContent = kind === "ok" && tool === "pick" ? PICK_HINT : HINTS[kind];
     const red = problems.find((problem) => problem.kind === "red-at-start");
-    drawMarks(markCanvas, red?.kind === "red-at-start" ? red.cells : []);
+    drawMarks(markCanvas, [
+      { cells: red?.kind === "red-at-start" ? red.cells : [], rgb: MARK_RGB },
+      { cells: picked?.cells ?? [], rgb: PICK_RGB },
+    ]);
   };
 
   const pageCanvas = el("canvas", { className: "edit-page" });
@@ -138,7 +170,7 @@ export function showEditScreen(
     };
   };
   const paintTo = (event: PointerEvent): void => {
-    if (!painter) return;
+    if (!painter || tool === "pick") return;
     const { point, radius } = toCells(event);
     const value = tool === "eraser" ? EMPTY_CELL : keyColorCode(tool);
     if (paintStroke(read, edits, painter.last, point, radius, value, painter.step, setPixel)) {
@@ -149,6 +181,10 @@ export function showEditScreen(
   board.addEventListener("pointerdown", (event) => {
     if (painter || event.button !== 0) return;
     event.preventDefault();
+    if (tool === "pick") {
+      pickAt(event);
+      return;
+    }
     board.setPointerCapture(event.pointerId);
     painter = { id: event.pointerId, last: toCells(event).point, step: new Map() };
     paintTo(event);
@@ -173,10 +209,81 @@ export function showEditScreen(
     event.preventDefault();
   });
 
+  // The Pick tool: tap a thing, then change all of it at once.
+  const pickedRow = el("div", { className: "tools picked" });
+  const pickAt = (event: PointerEvent): void => {
+    const box = inkCanvas.getBoundingClientRect();
+    const x = Math.floor(((event.clientX - box.left) * read.width) / box.width);
+    const y = Math.floor(((event.clientY - box.top) * read.height) / box.height);
+    if (x < 0 || y < 0 || x >= read.width || y >= read.height) return;
+    const reach = Math.ceil((PICK_REACH * read.width) / box.width);
+    picked = entityAt(applyEdits(read, edits), y * read.width + x, reach);
+    showPicked();
+  };
+  /** Changes every cell of the picked thing to `value`, as one Undo step. */
+  const repaintPicked = (value: number): void => {
+    if (!picked) return;
+    const step: UndoStep = new Map();
+    if (!paintCells(read, edits, picked.cells, value, step, setPixel)) return;
+    undo.push(step);
+    if (undo.length > MAX_UNDO) undo.shift();
+    undoButton.disabled = false;
+    // Its color changed, so it may have joined a neighbor; erased, it's gone.
+    const first = picked.cells[0];
+    picked =
+      value === EMPTY_CELL || first === undefined
+        ? undefined
+        : entityAt(applyEdits(read, edits), first);
+    redraw();
+    showPicked();
+  };
+  /** Shows what can be done to the picked thing, under the tools. */
+  const showPicked = (): void => {
+    pickedRow.hidden = picked === undefined;
+    pickedRow.replaceChildren();
+    if (picked) {
+      const current = picked;
+      for (const color of KEY_COLORS) {
+        if (color === current.color) continue;
+        const swatch = toolButton(`Make it ${COLOR_NAMES[color].toLowerCase()}`, "", () => {
+          repaintPicked(keyColorCode(color));
+        });
+        swatch.classList.add("swatch");
+        swatch.style.background = cssColor(INK_COLORS[color]);
+        pickedRow.append(swatch);
+      }
+      pickedRow.append(
+        toolButton("Erase it", "Erase it", () => {
+          repaintPicked(EMPTY_CELL);
+        }),
+      );
+      if (current.color === "purple") {
+        const staysPut = propsOf(entityEdits, current.cells).staysPut === true;
+        for (const [label, stays] of [
+          ["Falls", false],
+          ["Stays put", true],
+        ] as const) {
+          const choice = toolButton(label, label, () => {
+            setPropsOf(entityEdits, current.cells, { staysPut: stays });
+            showPicked();
+          });
+          choice.setAttribute("aria-pressed", String(stays === staysPut));
+          pickedRow.append(choice);
+        }
+      }
+    }
+    showHint();
+  };
+
   const toolButtons = new Map<Tool, HTMLButtonElement>();
   const sizeButtons = new Map<BrushSize, HTMLButtonElement>();
   const showChoices = (): void => {
     session.brush = { tool, size };
+    board.classList.toggle("picking", tool === "pick");
+    if (tool !== "pick" && picked) {
+      picked = undefined;
+      showPicked();
+    }
     for (const [t, b] of toolButtons) b.setAttribute("aria-pressed", String(t === tool));
     for (const [s, b] of sizeButtons) b.setAttribute("aria-pressed", String(s === size));
   };
@@ -196,6 +303,14 @@ export function showEditScreen(
       showChoices();
     }),
   );
+  toolButtons.set(
+    "pick",
+    toolButton("Pick a thing", "Pick", () => {
+      tool = "pick";
+      showChoices();
+      showHint();
+    }),
+  );
   for (const s of ["thin", "thick"] as const) {
     const sizeButton = toolButton(s === "thin" ? "Thin brush" : "Thick brush", "", () => {
       size = s;
@@ -212,6 +327,8 @@ export function showEditScreen(
     if (!step) return;
     undoStroke(read, edits, step, setPixel);
     undoButton.disabled = undo.length === 0;
+    picked = undefined;
+    showPicked();
     showHint();
     redraw();
   });
@@ -224,7 +341,7 @@ export function showEditScreen(
       showChoices();
       return;
     }
-    actions.onPlay(map);
+    actions.onPlay(map, entityEdits);
   };
 
   // Fixing the corners reads the page again, so ask first when there is
@@ -258,43 +375,53 @@ export function showEditScreen(
         ...sizeButtons.values(),
         undoButton,
       ]),
+      pickedRow,
       buttons,
     ]),
   );
   showChoices();
-  showHint();
+  showPicked();
   undoButton.disabled = undo.length === 0;
   draw();
 }
 
 /**
- * Draws a glow on `canvas`, one pixel per cell, around each of `cells`, so
- * the kid sees what to fix. Hides it when there is nothing to mark.
+ * Draws a glow on `canvas`, one pixel per cell, around each cell of each
+ * group in its color, so the kid sees what to fix or what is picked. Hides
+ * it when there is nothing to mark.
  */
-function drawMarks(canvas: HTMLCanvasElement, cells: readonly number[]): void {
-  canvas.hidden = cells.length === 0;
+function drawMarks(
+  canvas: HTMLCanvasElement,
+  groups: readonly { readonly cells: readonly number[]; readonly rgb: readonly number[] }[],
+): void {
+  canvas.hidden = groups.every(({ cells }) => cells.length === 0);
   const context = canvas.getContext("2d");
   // A hidden mark keeps its old pixels; they are redrawn when it shows again.
   if (!context || canvas.hidden) return;
   const { width, height } = canvas;
   const pixels = context.createImageData(width, height);
-  for (const index of cells) {
-    const x = index % width;
-    const y = (index - x) / width;
-    for (let my = Math.max(0, y - MARK_SPREAD); my <= Math.min(height - 1, y + MARK_SPREAD); my++) {
+  for (const { cells, rgb } of groups)
+    for (const index of cells) {
+      const x = index % width;
+      const y = (index - x) / width;
       for (
-        let mx = Math.max(0, x - MARK_SPREAD);
-        mx <= Math.min(width - 1, x + MARK_SPREAD);
-        mx++
+        let my = Math.max(0, y - MARK_SPREAD);
+        my <= Math.min(height - 1, y + MARK_SPREAD);
+        my++
       ) {
-        const offset = (my * width + mx) * 4;
-        pixels.data[offset] = MARK_RGB[0];
-        pixels.data[offset + 1] = MARK_RGB[1];
-        pixels.data[offset + 2] = MARK_RGB[2];
-        pixels.data[offset + 3] = 255;
+        for (
+          let mx = Math.max(0, x - MARK_SPREAD);
+          mx <= Math.min(width - 1, x + MARK_SPREAD);
+          mx++
+        ) {
+          const offset = (my * width + mx) * 4;
+          pixels.data[offset] = rgb[0] ?? 0;
+          pixels.data[offset + 1] = rgb[1] ?? 0;
+          pixels.data[offset + 2] = rgb[2] ?? 0;
+          pixels.data[offset + 3] = 255;
+        }
       }
     }
-  }
   context.putImageData(pixels, 0, 0);
 }
 

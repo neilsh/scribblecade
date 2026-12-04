@@ -273,6 +273,10 @@ post. See open question 1.
    them; drawn without it, neither existing choice would keep them there.
 2. **What "touched" means.** Does "stay put until touched" wake on a hero
    piece only, or on any body, such as the cart landing on the lamp?
+   _Proposed with step 2 and built: it wakes when a hero piece touches it,
+   or when a pushable moving faster than 2% of the page's long edge a second
+   comes into contact (the cart landing on the lamp). A pushable resting
+   against it doesn't wake it. Open for Neil to confirm._
 3. **Pushables against red and blue.** Do pushables collide with red and
    blue, or pass through? If red is solid to purple, a purple square on the
    red band becomes a safe step. _Proposed with step 2 and built: they pass
@@ -406,8 +410,13 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   screen pixels, so they feel the same on any screen, but never more than
   1% or 3% of the page's width) and Undo, one stroke
   at a time. One finger paints at a time. Fix corners asks first when there
-  is painting to lose. The entity tool and per-object toggles come in
-  step 2.
+  is painting to lose.
+- The editor's Pick tool (the entity tool) picks one thing, an entity, and
+  shows it with a light blue glow. The picked thing can be recolored or
+  erased as one Undo step, and a purple one switched between "Falls" (the
+  default) and "Stays put". A property is anchored to the entity's first
+  cell, and the entity keeps it while any anchor lies among its cells; a
+  thing painted apart from its anchor falls again.
 - Controls: arrow keys, WASD and Space, plus on touch screens (a finger
   as the main pointer, or from the first touch) big left and right buttons
   beside the page on the left and a jump button on the right, never over
