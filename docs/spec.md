@@ -439,7 +439,10 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   when a piece of black ink inside its bounds has its purple straight below
   the black's middle and on both sides, like a hook through a ring, that
   black is a hook. The pushable hangs from a hinge at the hook's center and
-  passes through the hook, which stays terrain for heroes. A hung pushable
+  passes through the hook, which stays terrain for heroes; other purple
+  things pass through hooks too. Black detail on solid purple, like a car's
+  window, is no hook: the hook needs the ring's empty hole under it. A
+  fallen domino only slides, and a hero can step up onto it. A hung pushable
   hangs still until touched, like one set to stay put; then it swings, and
   its turning dies down over time. A hero piece
   that walks into one sets its sideways speed to walking speed times

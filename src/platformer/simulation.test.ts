@@ -661,11 +661,14 @@ describe("platformer pushables", () => {
       "..gg..pp",
       "k".repeat(32),
     ];
-    const { sim, box } = await pushRight(tall, 90);
+    const { sim, box, rose } = await pushRight(tall, 90);
     expect(box).toBeGreaterThan(1);
-    // It fell over to the right; still pushed, it may roll on a little.
+    // It fell over to the right and lies about flat, without rolling on.
     expect(sim.pushableAngle(0)).toBeGreaterThan(1.2);
-    expect(sim.pushableAngle(0)).toBeLessThan(Math.PI);
+    expect(sim.pushableAngle(0)).toBeLessThan(2.2);
+    // The hero may step up onto the fallen domino (2 cells, 1 unit, thick),
+    // but isn't launched over it.
+    expect(rose).toBeLessThan(1.2);
   });
 
   it("keeps a box shorter than twice its width upright", async () => {
@@ -694,7 +697,12 @@ describe("platformer pushables", () => {
     const rows = Array.from({ length: 32 }, (_row, y) =>
       Array.from({ length: 32 }, (_cell, x) => {
         if (x >= 25 && x < 28 && y >= 2 && y < 6) return "g";
-        if (x >= 10 && x < 13 && y >= 5 && y < 8) return x === 11 && y === 6 ? "k" : "p";
+        // The ring: 5 by 4, the hook on its upper row, the hole under it.
+        if (x >= 9 && x < 14 && y >= 4 && y < 8) {
+          if (y === 5 && x > 9 && x < 13) return "k";
+          if (y === 6 && x > 9 && x < 13) return ".";
+          return "p";
+        }
         if (x >= 11 && x < 13 && y >= 8 && y < 14) return "p";
         if (x >= 11 && x < 29 && y >= 14 && y < 16) return "p";
         return y >= 30 ? "k" : ".";
@@ -717,8 +725,25 @@ describe("platformer pushables", () => {
     expect(sim.pushableInPlay(0)).toBe(true);
   });
 
+  it("makes no hook of black detail on solid purple, like a car's window", () => {
+    const rows = ["", "...ppppp", "...pkkpp", "...ppppp", "...ppppp", "", "k".repeat(16)];
+    const level = compilePlatformer(levelMapFromRows(rows.map(pad)));
+    expect(level.pushables[0]?.pivot).toBeUndefined();
+    expect(level.hooks).toEqual([]);
+  });
+
   it("leaves a ring on a hook hanging still until something touches it", async () => {
-    const rows = ["", "...ppp", "...pkp", "...ppp", "....p.", "....p.", "", "", "k".repeat(16)];
+    const rows = [
+      "",
+      "...ppppp",
+      "...pkkkp",
+      "...p...p",
+      "...ppppp",
+      ".....p",
+      ".....p",
+      "",
+      "k".repeat(16),
+    ];
     const level = compilePlatformer(levelMapFromRows(rows.map(pad)));
     const sim = await simulate(level);
     const start = sim.pushablePosition(0);

@@ -2,7 +2,7 @@ import { mergeCellRects } from "../level/cell-rects";
 import type { CellRect } from "../level/cell-rects";
 import { type EntityProps, propsOf } from "../level/edits";
 import { type Entity, findEntities } from "../level/entities";
-import { type KeyColor, keyColorCode, type LevelMap } from "../level/level-map";
+import { EMPTY_CELL, type KeyColor, keyColorCode, type LevelMap } from "../level/level-map";
 import {
   HERO_MAX_HEIGHT,
   HERO_MAX_WIDTH,
@@ -148,8 +148,10 @@ export function compilePlatformer(
 /**
  * The black piece a purple entity hangs on, if any: the topmost piece of
  * black ink (cells side by side) inside the entity's bounds with the
- * entity's own ink straight below its middle and to both sides of it, like a
- * hook through a ring.
+ * entity's own ink to both sides of its middle, and straight below it past
+ * an empty gap: a hook through a ring, with the ring's hole under it. Black
+ * detail drawn on solid purple, like a car's window, has purple right
+ * under it, so it is no hook.
  * Its center is where the entity swings from.
  */
 function findHook(
@@ -163,13 +165,16 @@ function findHook(
     b.y >= bounds.y &&
     b.x + b.width < bounds.x + bounds.width &&
     b.y + b.height < bounds.y + bounds.height;
-  const hits = (x: number, y: number, dx: number, dy: number): boolean => {
+  const hits = (x: number, y: number, dx: number, dy: number, gap = false): boolean => {
+    let empty = false;
     for (
       ;
       x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.width && y < bounds.y + bounds.height;
       x += dx, y += dy
     ) {
-      if (own.has(y * map.width + x)) return true;
+      const index = y * map.width + x;
+      if (own.has(index)) return !gap || empty;
+      if (map.cells[index] === EMPTY_CELL) empty = true;
     }
     return false;
   };
@@ -179,7 +184,7 @@ function findHook(
     if (!inside(b)) continue;
     const cx = b.x + Math.floor(b.width / 2);
     const cy = b.y + Math.floor(b.height / 2);
-    const wrapped = hits(cx, cy, 0, 1) && hits(cx, cy, -1, 0) && hits(cx, cy, 1, 0);
+    const wrapped = hits(cx, cy, 0, 1, true) && hits(cx, cy, -1, 0) && hits(cx, cy, 1, 0);
     if (!wrapped || (best && best.top <= b.y)) continue;
     best = {
       cells: piece.cells,

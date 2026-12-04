@@ -128,6 +128,8 @@ const LIP_CLEARANCE = 0.00025 * PAGE_LONG_EDGE;
 const LIP_PROBE = 0.0005 * PAGE_LONG_EDGE;
 /** A pushable moving faster than this wakes one that stays put by touching it. */
 const WAKING_SPEED = 0.02 * PAGE_LONG_EDGE;
+/** Within this many radians of lying down, a domino counts as fallen. */
+const TIPPED = 0.2;
 /** A contact counts as a sideways push when its normal is at most about 45° off level. */
 const SIDEWAYS = Math.SQRT1_2;
 
@@ -346,7 +348,8 @@ export async function createPlatformerSimulation(
       }
       // Pushed partway up, a domino tips over instead of only sliding. With
       // y pointing down, a positive turn tips the top to the right.
-      if (pushable.topples) {
+      // Once it lies down, it only slides, like any box.
+      if (pushable.topples && Math.abs(pushable.body.rotation()) < Math.PI / 2 - TIPPED) {
         const tip = (direction * pushable.pushSpeed) / pushable.halfHeight;
         if (Math.abs(pushable.body.angvel()) < Math.abs(tip)) pushable.body.setAngvel(tip, true);
       }
