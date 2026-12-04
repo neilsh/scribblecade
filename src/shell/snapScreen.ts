@@ -119,7 +119,6 @@ export function mountSnapScreen(root: HTMLElement): void {
       const levelStore = await store;
       await levelStore.put(level);
       if (!source.stickersKept) {
-        source.stickersKept = true;
         const shelf = keepLevelStickers(
           await levelStore.getShelf(),
           session.read,
@@ -127,6 +126,7 @@ export function mountSnapScreen(root: HTMLElement): void {
           level.savedAt,
         );
         await levelStore.putShelf(shelf);
+        source.stickersKept = true;
         setShelf(shelf);
       }
     } catch (error) {
@@ -263,7 +263,16 @@ export function mountSnapScreen(root: HTMLElement): void {
           await Promise.all(fresh.map((level) => levelStore.put(level)));
           if (read.stickers.length > 0) {
             let shelf = await levelStore.getShelf();
-            for (const sticker of read.stickers) shelf = addToShelf(shelf, sticker);
+            // withFreshIds keeps order, so a renamed level's stickers follow it.
+            const renamed = new Map(
+              incoming.map((level, at) => [level.id, fresh[at]?.id ?? level.id]),
+            );
+            for (const sticker of read.stickers) {
+              shelf = addToShelf(shelf, {
+                ...sticker,
+                level: renamed.get(sticker.level) ?? sticker.level,
+              });
+            }
             shelf = capShelf(shelf);
             await levelStore.putShelf(shelf);
             setShelf(shelf);
