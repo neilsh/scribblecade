@@ -526,6 +526,22 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 
+## Stickers
+
+A kid's big drawn things are collected as **Stickers** onto a **Shelf**, to
+stamp onto other pages (issue 50; Neil chose "auto-collect, kid curates").
+A sticker is picked from the level map with the edits applied: each
+non-black entity of at least 500 cells that doesn't touch the page's edge
+and is at most 40% of the page wide and tall. It holds that one entity only,
+cut out to its box, with its key color where the entity is and empty
+elsewhere, plus its size as a share of the page's long edge. Black is never
+a sticker and never part of one: it is always its own entity and always
+terrain (Neil, 2026-12-04). On the no-flash fixtures this picks the two
+stick figures, the raindrop, one red triangle side (502 cells) and the
+purple square in `platformer-triangles`, and the stick figure, the
+raindrop, the fire, the boat, the cart and the lamp with its dock in
+`platformer-fire-boat`.
+
 ## Fixtures and tests
 
 - Test photos live in `fixtures/`: downscaled to 2048 px wide, EXIF and GPS
