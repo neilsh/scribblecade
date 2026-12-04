@@ -25,7 +25,8 @@ play it.
   black, green, blue, red, purple. The color key is customizable.
 - **First game mode:** platformer. Later: maze, slingshot (physics
   launcher), pinball.
-- **License:** MIT OR Apache-2.0 (dual), public repo.
+- **License:** code is MIT OR Apache-2.0 (dual); photos in `fixtures/` and
+  screenshots in `docs/images/` are CC BY 4.0. Public repo.
 
 ## Color rules
 
@@ -338,7 +339,8 @@ Layers, each testable on its own:
 4. **Presentation.** Renderer, input-to-actions, audio. The renderer gets a
    plain scene description: a per-level setup call (textures, outlines,
    sprites with stable ids), a reused per-frame numeric transform array
-   (id, x, y, angle), and calls to show or hide a sprite. The play screen turns the
+   (id, x, y, angle), calls to show or hide a sprite, and calls to start an
+   effect (a burst of particles) at a point. The play screen turns the
    simulation's events into sounds (synthesized with Web Audio, so there
    are no sound files), hidden sprites, the goal counter and the win
    message.
@@ -446,6 +448,11 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   strip above the page when there is room.
 - The same sound plays at most once in 0.15 s, and the last goal plays only
   the win sound.
+- Juice: a sparkle where a goal is collected, a puff where a hero piece is
+  destroyed, a little dust when one lands from a fall or jump, and on a win
+  confetti over the page before "You win!" pops in. Effects come from a
+  fixed pool of particles in the renderer, driven by the simulation's
+  events.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 
@@ -453,7 +460,7 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 
 - Test photos live in `fixtures/`: downscaled to 2048 px wide, EXIF and GPS
   stripped, printed sheet text painted out. Full-resolution originals stay in
-  the gitignored `fixtures/originals/`.
+  the gitignored `fixtures/originals/`. Fixture photos are CC BY 4.0.
 - Golden tests on fixtures use editor-corrected levels as ground truth.
 - A **holdout** set is never tuned on: another phone, daylight, a hand
   shadow, plain paper.
