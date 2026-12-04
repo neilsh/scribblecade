@@ -31,7 +31,7 @@ import {
 import { checkLevel, type LevelProblem } from "../platformer/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
-import { JUMP_RULES, MAZE_RULES, presetOf, type Rules, stepRule } from "../platformer/rules";
+import { JUMP_RULES, nextGame, presetOf, type Rules, stepRule } from "../platformer/rules";
 import type { Feel } from "../platformer/simulation";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
@@ -558,8 +558,10 @@ export function showEditScreen(
     picked = first === undefined ? undefined : entityAt(applyEdits(read, edits), first);
     const props = propsOf(entityEdits, base.cells);
     const anchor = picked?.cells[0];
-    if (picked && anchor !== undefined && props.staysPut === true) {
-      if (propsOf(entityEdits, picked.cells).staysPut !== true) entityEdits.set(anchor, props);
+    if (picked && anchor !== undefined && props.staysPut !== undefined) {
+      if (propsOf(entityEdits, picked.cells).staysPut === undefined) {
+        entityEdits.set(anchor, props);
+      }
     }
     showPicked();
   };
@@ -811,14 +813,9 @@ export function showEditScreen(
     // Maze and Throw. Jump and Maze are presets of the rule toggles.
     const name = gameName(session.mode, session.rules);
     const game = button(name, () => {
-      if (session.mode === "slingshot") {
-        session.mode = "platformer";
-        session.rules = JUMP_RULES;
-      } else if (name === "Maze") {
-        session.mode = "slingshot";
-      } else {
-        session.rules = MAZE_RULES;
-      }
+      const next = nextGame(session.mode, session.rules);
+      session.mode = next.mode;
+      if (next.rules) session.rules = next.rules;
       actions.onChange?.();
       showButtons();
       showHint();

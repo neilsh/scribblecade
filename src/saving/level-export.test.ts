@@ -1,3 +1,4 @@
+import { MAZE_RULES } from "../platformer/rules";
 import { describe, expect, it } from "vitest";
 import { levelMapFromRows } from "../level/level-map";
 import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
@@ -26,9 +27,13 @@ function level(id: string, savedAt: number): SavedLevel {
     colorKey: DEFAULT_COLOR_KEY,
     map: levelMapFromRows(["k.g", "rbp"]),
     edits: [[1, 2]],
-    entityEdits: [[5, { staysPut: true }]],
+    entityEdits: [
+      [5, { staysPut: true }],
+      [4, { staysPut: false }],
+    ],
     feel: { jump: 2, speed: 0 },
     mode: "slingshot",
+    rules: MAZE_RULES,
   };
 }
 
@@ -45,7 +50,11 @@ describe("exporting and importing levels", () => {
     const [a] = back;
     expect(a?.map).toEqual(levels[0]?.map);
     expect(a?.edits).toEqual([[1, 2]]);
-    expect(a?.entityEdits).toEqual([[5, { staysPut: true }]]);
+    expect(a?.entityEdits).toEqual([
+      [5, { staysPut: true }],
+      [4, { staysPut: false }],
+    ]);
+    expect(a?.rules).toEqual(MAZE_RULES);
     expect(a?.feel).toEqual({ jump: 2, speed: 0 });
     expect(a?.mode).toBe("slingshot");
     expect(a && (await bytes(a.page))).toEqual([2, 255, 0, 128]);

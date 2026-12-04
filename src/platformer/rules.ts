@@ -31,6 +31,22 @@ export const MAZE_RULES: Rules = {
   purple: "falls",
 };
 
+import type { GameMode } from "../level/game-mode";
+
+/**
+ * The game after `mode` and `rules` on the editor's game button: Jump, then
+ * Maze, then Throw, then Jump again. Rules that match no preset go on to
+ * Maze, replacing them. `rules` is left out when it doesn't change.
+ */
+export function nextGame(
+  mode: GameMode | undefined,
+  rules: Rules | undefined,
+): { readonly mode: GameMode; readonly rules?: Rules } {
+  if (mode === "slingshot") return { mode: "platformer", rules: JUMP_RULES };
+  if (presetOf(rules ?? JUMP_RULES) === "maze") return { mode: "slingshot" };
+  return { mode: "platformer", rules: MAZE_RULES };
+}
+
 /** A named set of rules, shown to the kid as a game. */
 export type Preset = "jump" | "maze";
 

@@ -183,7 +183,8 @@ The platformer's world rules above are the **Jump** preset of a few rule
 toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
 saved with the level (`rules`; Jump when missing). A named preset is shown
 to the kid as a game: the editor's game button steps through Jump, Maze and
-Throw (the slingshot, a separate game on its own engine). In Detailed mode
+Throw (the slingshot, a separate game on its own engine); "My rules" goes
+on to Maze, replacing them. In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
 
@@ -196,7 +197,8 @@ that match no preset show on the game button as "My rules".
 
 - **Steer** is seen from above: nothing falls, and the hero pieces move in
   four directions at running speed (arrow keys or WASD; on touch screens,
-  left and right on the left, up and down on the right). There is no jump.
+  left and right on the left, up and down on the right). There is no jump:
+  the jump keys (up arrow, W, Space) move up.
   Pushables slide when pushed and slow to a stop; dominoes don't topple.
 - **Sends back** puts the hero piece at its start, still in play, with the
   same puff and sound as destroying it. The level never restarts from red.

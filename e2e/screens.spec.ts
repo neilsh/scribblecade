@@ -374,6 +374,8 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
   await openPhoto(page, false);
   const game = page.getByRole("button", { name: "Game: Jump" });
   await game.click();
+  // Maze comes between Jump and Throw.
+  await page.getByRole("button", { name: "Game: Maze" }).click();
   await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
   await page.getByRole("button", { name: "Play!" }).click();
