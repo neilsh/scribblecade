@@ -28,6 +28,7 @@ function level(id: string, savedAt: number): SavedLevel {
     edits: [[1, 2]],
     entityEdits: [[5, { staysPut: true }]],
     feel: { jump: 2, speed: 0 },
+    mode: "slingshot",
   };
 }
 
@@ -46,6 +47,7 @@ describe("exporting and importing levels", () => {
     expect(a?.edits).toEqual([[1, 2]]);
     expect(a?.entityEdits).toEqual([[5, { staysPut: true }]]);
     expect(a?.feel).toEqual({ jump: 2, speed: 0 });
+    expect(a?.mode).toBe("slingshot");
     expect(a && (await bytes(a.page))).toEqual([2, 255, 0, 128]);
     expect(a?.page.type).toBe("image/jpeg");
   });
