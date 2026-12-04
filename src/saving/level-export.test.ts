@@ -84,6 +84,27 @@ describe("exporting and importing levels", () => {
     expect(importLevels(JSON.stringify(file)).stickers).toHaveLength(2);
   });
 
+  it("keeps a sticker's photo picture and stay put", async () => {
+    const purple = 5;
+    const sticker = {
+      color: "purple" as const,
+      box: { x: 0, y: 0, width: 1, height: 1 },
+      cells: new Uint8Array([purple]),
+      size: 0.1,
+      level: "a",
+      savedAt: 1,
+      starred: false,
+      staysPut: true as const,
+      picture: "data:image/jpeg;base64,AAAA",
+    };
+    expect(importLevels(await exportLevels([], [sticker])).stickers).toEqual([sticker]);
+    const odd = { ...sticker, picture: "javascript:alert(1)", staysPut: "yes" };
+    const file = JSON.stringify({ ...JSON.parse(await exportLevels([], [])), stickers: [odd] });
+    const [back] = importLevels(file).stickers;
+    expect(back?.picture).toBeUndefined();
+    expect(back?.staysPut).toBeUndefined();
+  });
+
   it("brings back a level with no photo, and the backgrounds", async () => {
     const { photo: _photo, corners: _corners, ...rest } = level("w", 4);
     const fromWorld: SavedLevel = { ...rest, background: "world-1" };

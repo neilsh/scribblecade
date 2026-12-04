@@ -719,6 +719,13 @@ picked thing on the shelf, starred, whatever its size; it is not offered
 for black. Star, hide and kept stickers are saved at once. The shelf is not a brush:
 Done, or leaving the editor, goes back to the tool used before it.
 
+A purple sticker kept from a thing set to "stay put until touched"
+remembers it, and stamping it sets "stay put" on the thing stamped. A
+sticker collected or kept from a photo also keeps its box cropped from the
+flattened page, about 128 px on the long side (a JPEG data URL), and the
+shelf shows that picture; one without (from before) shows its cells.
+Export and import keep both.
+
 ## Worlds
 
 Each saved level's black is kept whole as a **Background**, to start new

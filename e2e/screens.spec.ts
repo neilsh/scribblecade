@@ -450,6 +450,7 @@ test("Keep it shelves a small thing, starred; Star and Hide are kept", async ({
   await page.mouse.up();
   await page.getByRole("button", { name: "Pick" }).click();
   await page.mouse.click(at(0.42, 0.55).x, at(0.42, 0.55).y);
+  await page.getByRole("button", { name: "Stays put" }).click();
   const keep = page.getByRole("button", { name: "Keep it" });
   await keep.click();
   await expect(keep).toBeDisabled();
@@ -460,6 +461,25 @@ test("Keep it shelves a small thing, starred; Star and Hide are kept", async ({
   const star = page.getByRole("button", { name: "Star" });
   // The kept thing is starred, so it comes first and is chosen.
   await expect(star).toHaveAttribute("aria-pressed", "true");
+  // Its shelf picture is cropped from the photo.
+  await expect(page.locator(".stickers img.thumb-picture").first()).toBeVisible();
+  // Stamped, it stays put like the thing it was kept from.
+  // The board moves as the rows below it change, so find it each time.
+  const tapBoard = async (x: number, y: number): Promise<void> => {
+    const box = await page.locator(".edit-board").boundingBox();
+    if (!box) throw new Error("The board has no box");
+    await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+  };
+  await tapBoard(0.7, 0.3);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Pick" }).click();
+  await tapBoard(0.7, 0.3);
+  await expect(page.getByRole("button", { name: "Stays put" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "My objects" }).click();
   await expectFits(page, { picture: ".edit-board" });
   await expect.poll(async () => (await storedShelf(page)).starred).toBe(1);
   await star.click();

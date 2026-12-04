@@ -23,6 +23,7 @@ import {
 } from "../level/repeat-stickers";
 import { type StampSize, stampCells } from "../level/stamp";
 import { cutSticker, type Sticker } from "../level/stickers";
+import { dressSticker } from "./dress-sticker";
 import {
   EMPTY_CELL,
   KEY_COLORS,
@@ -383,8 +384,18 @@ export function showEditScreen(
     showPreview([]);
     if (event.type === "pointercancel" || !chosen) return;
     const step: UndoStep = new Map();
-    if (paintCells(read, edits, stampAt(event), keyColorCode(chosen.color), step, setPixel)) {
+    const stamped = stampAt(event);
+    if (paintCells(read, edits, stamped, keyColorCode(chosen.color), step, setPixel)) {
       addUndo(step);
+      // A sticker kept from a thing set to stay put makes its stamp stay put.
+      const first = stamped[0];
+      const thing =
+        chosen.staysPut && first !== undefined && entityAt(applyEdits(read, edits), first);
+      if (thing)
+        setPropsOf(entityEdits, thing.cells, {
+          ...propsOf(entityEdits, thing.cells),
+          staysPut: true,
+        });
       redraw();
       showHint();
     }
@@ -674,7 +685,16 @@ export function showEditScreen(
       if (current.color !== "black") {
         const keep = toolButton("Keep it", "Keep it", () => {
           if (resize) return;
-          keepSticker(cutSticker(applyEdits(read, edits), current));
+          keepSticker(
+            dressSticker(
+              cutSticker(applyEdits(read, edits), current),
+              read.width,
+              // A level with no photo leaves out back's "Fix colors": its page is blank paper.
+              actions.backLabel === undefined ? page : undefined,
+              entityEdits,
+              session.rules,
+            ),
+          );
           keep.textContent = "Kept!";
           keep.disabled = true;
         });
@@ -1092,8 +1112,14 @@ function shelfOrder(stickers: readonly ShelfSticker[]): ShelfSticker[] {
   );
 }
 
-/** A sticker drawn one pixel per cell, for its shelf button. */
-function stickerPicture(sticker: Sticker): HTMLCanvasElement {
+/** A sticker's shelf picture: cropped from its photo, or else drawn one pixel per cell. */
+function stickerPicture(sticker: Sticker): HTMLElement {
+  if (sticker.picture) {
+    const image = el("img", { className: "thumb-picture" });
+    image.src = sticker.picture;
+    image.alt = "";
+    return image;
+  }
   const { width, height } = sticker.box;
   const canvas = el("canvas", { className: "thumb-picture" });
   canvas.width = width;
