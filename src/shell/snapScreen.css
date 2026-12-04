@@ -165,3 +165,37 @@
     padding: 12px 14px;
   }
 }
+
+/* The gallery: big level pictures in a grid that scrolls when there are many. */
+.snap.gallery-screen {
+  gap: 12px;
+}
+
+.gallery-screen .gallery {
+  flex: 1 1 0;
+  min-height: 0;
+  align-self: stretch;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  align-content: start;
+  gap: 16px;
+  padding: 4px;
+}
+
+.gallery-screen .level-card {
+  padding: 0;
+  border: 3px solid #222;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.gallery-screen .level-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}

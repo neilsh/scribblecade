@@ -315,8 +315,10 @@ Saving is automatic: a level is saved when the check step hands it to the
 editor, a moment after each change, before play, and when the app is hidden.
 One photo is one saved level: going back to the corners or check step and
 on again saves over it. Undo history is not saved. The start screen's
-**Keep going** reopens the last level saved, until the gallery lists them
-all. Each saved level is one record (version 1, `src/saving/saved-level.ts`)
+**My levels** opens the gallery: each saved level as its evened page with
+its ink, last saved first. Tapping one plays it (or opens the editor if it
+has no hero yet), and Back from play goes on to edit it (Back from the editor goes to the
+check step, as for a new photo). Each saved level is one record (version 1, `src/saving/saved-level.ts`)
 with the photo (downscaled as loaded), page and evened page as JPEG files
 (quality 0.9, so a reopened level's pictures are close to, not exactly, the
 originals), the corners, teach taps,

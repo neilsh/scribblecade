@@ -78,6 +78,11 @@ Where a kid's **Stickers** are kept, across **Levels**: they star favorites
 and hide junk there.
 _Avoid_: Library, gallery
 
+**Gallery**:
+The screen listing a kid's saved **Levels**, shown to them as "My levels".
+Not where **Stickers** are kept; that is the **Shelf**.
+_Avoid_: Level list, library
+
 **Edit**:
 A kid's correction stored as a sparse **Cell** override or a property on an
 **Entity**, kept separate from what the vision pipeline read.
