@@ -46,11 +46,13 @@ export function mountSnapScreen(root: HTMLElement): void {
       if (file) void open(file);
     };
     root.replaceChildren(
-      el("div", { className: "snap" }, [
+      el("div", { className: "snap start" }, [
         el("h1", {}, "Scribblecade"),
         el("p", { className: "hint" }, "Snap a photo of your drawing."),
-        fileButton("Take a photo", true, onFile),
-        fileButton("Pick a photo", false, onFile),
+        el("div", { className: "buttons" }, [
+          fileButton("Take a photo", true, onFile),
+          fileButton("Pick a photo", false, onFile),
+        ]),
         message,
       ]),
     );
@@ -62,6 +64,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     const canvas = el("canvas", { className: "photo" });
     canvas.width = current.width;
     canvas.height = current.height;
+    canvas.style.setProperty("--ratio", String(current.width / current.height));
     const ctx = canvas.getContext("2d");
     const pixels = new ImageData(current.data, current.width, current.height);
     const hint = el("p", { className: "hint" }, hintText);
@@ -124,9 +127,9 @@ export function mountSnapScreen(root: HTMLElement): void {
     }
 
     root.replaceChildren(
-      el("div", { className: "snap" }, [
+      el("div", { className: "snap corners" }, [
         hint,
-        frame,
+        el("div", { className: "photo-stage" }, [frame]),
         el("div", { className: "buttons" }, [
           undo,
           button("New photo", () => {

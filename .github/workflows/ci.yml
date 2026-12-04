@@ -51,10 +51,25 @@ jobs:
         with:
           path: dist
 
+  browser:
+    # Every screen at phone, tablet and desktop sizes (e2e/).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run test:e2e
+
   deploy:
     # Publish main to GitHub Pages once every check above has passed.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, browser]
     runs-on: ubuntu-latest
     permissions:
       contents: read

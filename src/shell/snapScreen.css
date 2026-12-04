@@ -1,7 +1,9 @@
 .snap {
   box-sizing: border-box;
   min-height: 100dvh;
-  padding: 16px;
+  /* Clear of a phone's notch and rounded corners (viewport-fit=cover). */
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -66,16 +68,81 @@
   pointer-events: none;
 }
 
+/* The start screen sits in the middle; its two buttons go side by side
+   when there is room. */
+.snap.start {
+  justify-content: center;
+}
+
+/* The photo (or the page, on the edit step) takes all the room the hint and
+   buttons leave, keeping its shape. A stage is a size container, so its
+   picture can be as big as fits: `--ratio` is the picture's width over its
+   height, set by the screen. */
+.snap .photo-stage {
+  flex: 1 1 0;
+  align-self: stretch;
+  /* On a tiny screen, keep the photo big enough to tap and scroll instead. */
+  min-height: 160px;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The padded frame around the photo also takes taps, so a corner right at
+   the photo's edge is easy to hit with a finger. 16px is the screen's own
+   padding, so the frame never reaches past the screen's edge. */
 .snap .photo-frame {
-  padding: 24px;
-  margin: -24px;
-  max-width: 100%;
+  padding: 16px;
+  margin: -16px;
   touch-action: none;
 }
 
 .snap .photo {
   display: block;
-  max-width: 100%;
-  max-height: calc(100dvh - 200px);
+  /* 4px: the border on both sides. */
+  width: min(100cqw - 4px, (100cqh - 4px) * var(--ratio));
+  height: auto;
   border: 2px solid #222;
+}
+
+/* Phones held sideways: the buttons in a column beside the photo, so the
+   photo keeps most of the height for tapping corners. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .snap.corners {
+    display: grid;
+    grid-template:
+      "hint hint" auto
+      "photo buttons" minmax(0, 1fr) / minmax(0, 1fr) auto;
+    height: 100dvh;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    gap: 8px 16px;
+  }
+
+  .snap.corners .hint {
+    grid-area: hint;
+    font-size: 1.25rem;
+  }
+
+  .snap.corners .photo-stage {
+    grid-area: photo;
+    min-height: 0;
+  }
+
+  /* Less tap room above and below, to match the screen's smaller padding. */
+  .snap.corners .photo-frame {
+    padding: 8px 16px;
+    margin: -8px -16px;
+  }
+
+  .snap.corners .buttons {
+    grid-area: buttons;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .snap.corners .big-button {
+    min-width: 160px;
+  }
 }

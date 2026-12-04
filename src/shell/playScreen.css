@@ -228,3 +228,33 @@ body.playing #app .win .big-button {
     sans-serif;
   cursor: pointer;
 }
+
+/* Which keys play, in the strip above the page, on screens without the
+   touch buttons. Hidden where it would crowd the corner buttons and the goal
+   counter. */
+body.playing #app .key-hint {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  height: var(--corner, 64px);
+  margin: 0;
+  font:
+    600 1.25rem system-ui,
+    sans-serif;
+  white-space: pre;
+  color: #3a3a3a;
+  pointer-events: none;
+}
+
+body.playing.touch #app .key-hint {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  body.playing #app .key-hint {
+    display: none;
+  }
+}

@@ -31,11 +31,13 @@ export async function playLevel(root: HTMLElement, map: LevelMap, onBack?: () =>
   const rightPad = el("div", "pad right-pad");
   const counter = el("div", "goal-counter");
   counter.setAttribute("aria-label", "Goals left");
+  // Says which keys play, for a keyboard; CSS hides it on touch screens.
+  const keyHint = el("p", "key-hint", "\u2190 \u2192 move   \u2191 or Space jump");
   const win = el("div", "win");
   win.hidden = true;
   const layout = el("div", "play-layout");
   layout.append(leftPad, stage, rightPad);
-  root.replaceChildren(layout, counter, win);
+  root.replaceChildren(layout, keyHint, counter, win);
   let stopped = false;
   // A function, so checks after each await see a Back tap made meanwhile.
   const isStopped = (): boolean => stopped;
