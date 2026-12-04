@@ -5,7 +5,14 @@ import { findPageCorners } from "../vision/find-page";
 import { flattenPage } from "../vision/flatten";
 import { readLevelMap } from "../vision/read-level";
 import { keyColorCode } from "./level-map";
-import { addToShelf, capShelf, isRepeat, sameShape, type ShelfSticker } from "./repeat-stickers";
+import {
+  addToShelf,
+  capShelf,
+  changeSticker,
+  isRepeat,
+  sameShape,
+  type ShelfSticker,
+} from "./repeat-stickers";
 import { collectStickers, type Sticker } from "./stickers";
 
 function stickersOf(name: string): Sticker[] {
@@ -146,5 +153,16 @@ describe("capping the shelf", () => {
     const capped = capShelf(shelf, 2);
     expect(capped.map((s) => s.hidden === true)).toEqual([false, true, false, false]);
     expect(capShelf(capped, 2)).toEqual(capped);
+  });
+});
+
+describe("changing a sticker", () => {
+  it("stars or hides only the one asked for", () => {
+    const shelf = [solid("a", 0, 0, 4, 4), solid("b", 0, 0, 4, 4)];
+    const [first, second] = shelf;
+    if (!first || !second) throw new Error("no stickers");
+    const changed = changeSticker(shelf, second, { starred: true, hidden: true });
+    expect(changed[0]).toBe(first);
+    expect(changed[1]).toEqual({ ...second, starred: true, hidden: true });
   });
 });

@@ -368,6 +368,77 @@ test("a sticker stamps from the open shelf, and Undo takes it back", async ({ pa
   await expectFits(page, { picture: ".edit-board" });
 });
 
+/** The stickers kept on the device: how many, and how many are starred and hidden. */
+async function storedShelf(page: Page): Promise<{ all: number; starred: number; hidden: number }> {
+  return page.evaluate(
+    () =>
+      new Promise<{ all: number; starred: number; hidden: number }>((resolve) => {
+        const open = indexedDB.open("scribblecade");
+        open.addEventListener("success", () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains("stickers")) {
+            resolve({ all: 0, starred: 0, hidden: 0 });
+            return;
+          }
+          const reading = db.transaction("stickers").objectStore("stickers").get("shelf");
+          reading.addEventListener("success", () => {
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the app wrote this record; a test only counts it
+            const shelf = (reading.result ?? []) as { starred: boolean; hidden?: boolean }[];
+            resolve({
+              all: shelf.length,
+              starred: shelf.filter((sticker) => sticker.starred).length,
+              hidden: shelf.filter((sticker) => sticker.hidden === true).length,
+            });
+            db.close();
+          });
+        });
+      }),
+  );
+}
+
+test("Keep it shelves a small thing, starred; Star and Hide are kept", async ({
+  page,
+  hasTouch,
+}) => {
+  await openPhoto(page, hasTouch);
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  const at = (x: number, y: number) => ({
+    x: board.x + board.width * x,
+    y: board.y + board.height * y,
+  });
+  // A short purple stroke: too small to be shelved on its own.
+  await page.getByRole("button", { name: "Purple" }).click();
+  await page.mouse.move(at(0.4, 0.55).x, at(0.4, 0.55).y);
+  await page.mouse.down();
+  await page.mouse.move(at(0.45, 0.55).x, at(0.45, 0.55).y, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Pick" }).click();
+  await page.mouse.click(at(0.42, 0.55).x, at(0.42, 0.55).y);
+  const keep = page.getByRole("button", { name: "Keep it" });
+  await keep.click();
+  await expect(keep).toBeDisabled();
+  await expectFits(page, { picture: ".edit-board" });
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("button", { name: "My objects" }).click();
+  const star = page.getByRole("button", { name: "Star" });
+  // The kept thing is starred, so it comes first and is chosen.
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await expectFits(page, { picture: ".edit-board" });
+  await expect.poll(async () => (await storedShelf(page)).starred).toBe(1);
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(async () => (await storedShelf(page)).starred).toBe(0);
+
+  const before = await storedShelf(page);
+  const hide = page.getByRole("button", { name: "Hide" });
+  await hide.click();
+  await expect(hide).toHaveText("Sure?");
+  await hide.click();
+  await expect.poll(async () => (await storedShelf(page)).hidden).toBe(before.hidden + 1);
+});
+
 test("a level is saved, and the gallery brings it back after a reload", async ({ page }) => {
   await openPhoto(page, false);
   const board = await page.locator(".edit-board").boundingBox();

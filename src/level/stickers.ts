@@ -36,7 +36,6 @@ export function collectStickers(map: LevelMap): Sticker[] {
   const stickers: Sticker[] = [];
   for (const color of KEY_COLORS) {
     if (color === "black") continue;
-    const code = keyColorCode(color);
     for (const { bounds: box, cells: members } of findEntities(map, color)) {
       if (members.length < MIN_STICKER_CELLS) continue;
       const touchesEdge =
@@ -44,19 +43,28 @@ export function collectStickers(map: LevelMap): Sticker[] {
       const tooBig =
         box.width > MAX_STICKER_SHARE * width || box.height > MAX_STICKER_SHARE * height;
       if (touchesEdge || tooBig) continue;
-      const cells = new Uint8Array(box.width * box.height).fill(EMPTY_CELL);
-      for (const i of members) {
-        const x = i % width;
-        const y = (i - x) / width;
-        cells[(y - box.y) * box.width + (x - box.x)] = code;
-      }
-      stickers.push({
-        color,
-        box,
-        cells,
-        size: Math.max(box.width, box.height) / Math.max(width, height),
-      });
+      stickers.push(cutSticker(map, { color, bounds: box, cells: members }));
     }
   }
   return stickers;
+}
+
+/**
+ * One thing cut out of `map` as a sticker, whatever its size: how
+ * `collectStickers` cuts each, and how the kid keeps a small thing by hand.
+ */
+export function cutSticker(
+  map: LevelMap,
+  thing: { readonly color: KeyColor; readonly bounds: CellRect; readonly cells: readonly number[] },
+): Sticker {
+  const { width, height } = map;
+  const { color, bounds: box } = thing;
+  const code = keyColorCode(color);
+  const cells = new Uint8Array(box.width * box.height).fill(EMPTY_CELL);
+  for (const i of thing.cells) {
+    const x = i % width;
+    const y = (i - x) / width;
+    cells[(y - box.y) * box.width + (x - box.x)] = code;
+  }
+  return { color, box, cells, size: Math.max(box.width, box.height) / Math.max(width, height) };
 }

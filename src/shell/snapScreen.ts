@@ -6,8 +6,19 @@ import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
 import type { PageColors } from "../vision/read-level";
 import { button, el } from "./dom";
 import { type CheckSession, showCheckScreen } from "./checkScreen";
-import { createEditSession, type EditSession, setShelf, showEditScreen } from "./editScreen";
-import { addToShelf, capShelf, keepLevelStickers } from "../level/repeat-stickers";
+import {
+  createEditSession,
+  type EditSession,
+  saveShelfWith,
+  setShelf,
+  showEditScreen,
+} from "./editScreen";
+import {
+  addToShelf,
+  capShelf,
+  keepLevelStickers,
+  type ShelfSticker,
+} from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
 import { DEFAULT_FEEL, type Feel } from "../platformer/simulation";
@@ -70,6 +81,33 @@ export function mountSnapScreen(root: HTMLElement): void {
   })().catch((error: unknown) => {
     console.error("Couldn't load stickers:", error);
   });
+  /** The last shelf change in line: changes run one at a time, so none is lost. */
+  let shelfQueue: Promise<void> = Promise.resolve();
+  /**
+   * Changes the shelf kept on the device: reads it fresh, applies `change`,
+   * caps it, writes it back and shows it. Every shelf write goes through
+   * here, in order, so a save, an import and the kid's stars never overwrite
+   * each other.
+   */
+  const changeShelf = (
+    change: (stickers: readonly ShelfSticker[]) => ShelfSticker[],
+  ): Promise<void> => {
+    const run = (async () => {
+      await shelfQueue;
+      const levelStore = await store;
+      const shelf = capShelf(change(await levelStore.getShelf()));
+      await levelStore.putShelf(shelf);
+      setShelf(shelf);
+    })();
+    // A failed change doesn't stop the ones after it.
+    shelfQueue = run.catch(() => undefined);
+    return run;
+  };
+  saveShelfWith((change) => {
+    changeShelf(change).catch((error: unknown) => {
+      console.error("Couldn't keep stickers:", error);
+    });
+  });
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   /** A change waiting to be saved. */
   let pending: { session: EditSession; check: CheckSession } | undefined;
@@ -119,15 +157,10 @@ export function mountSnapScreen(root: HTMLElement): void {
       const levelStore = await store;
       await levelStore.put(level);
       if (!source.stickersKept) {
-        const shelf = keepLevelStickers(
-          await levelStore.getShelf(),
-          session.read,
-          source.id,
-          level.savedAt,
+        await changeShelf((shelf) =>
+          keepLevelStickers(shelf, session.read, source.id, level.savedAt),
         );
-        await levelStore.putShelf(shelf);
         source.stickersKept = true;
-        setShelf(shelf);
       }
     } catch (error) {
       source.pictures = undefined;
@@ -262,20 +295,20 @@ export function mountSnapScreen(root: HTMLElement): void {
           const fresh = withFreshIds(incoming, kept, () => crypto.randomUUID());
           await Promise.all(fresh.map((level) => levelStore.put(level)));
           if (read.stickers.length > 0) {
-            let shelf = await levelStore.getShelf();
             // withFreshIds keeps order, so a renamed level's stickers follow it.
             const renamed = new Map(
               incoming.map((level, at) => [level.id, fresh[at]?.id ?? level.id]),
             );
-            for (const sticker of read.stickers) {
-              shelf = addToShelf(shelf, {
-                ...sticker,
-                level: renamed.get(sticker.level) ?? sticker.level,
-              });
-            }
-            shelf = capShelf(shelf);
-            await levelStore.putShelf(shelf);
-            setShelf(shelf);
+            await changeShelf((stored) => {
+              let shelf = [...stored];
+              for (const sticker of read.stickers) {
+                shelf = addToShelf(shelf, {
+                  ...sticker,
+                  level: renamed.get(sticker.level) ?? sticker.level,
+                });
+              }
+              return shelf;
+            });
           }
           const shownAgain = await showGallery();
           const added = `Added ${String(fresh.length)} level${fresh.length === 1 ? "" : "s"}.`;
