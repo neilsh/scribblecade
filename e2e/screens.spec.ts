@@ -388,6 +388,32 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
   await page.mouse.up();
   await expect(page.locator(".aim")).toBeHidden();
   // Back keeps the game chosen.
+  // TEMP diagnostics for CI
+  console.log(
+    "DIAG",
+    await page.evaluate(() => {
+      const corner = document.querySelector(".corner-buttons");
+      const back = corner?.querySelector("button");
+      const r = back?.getBoundingClientRect();
+      const t0 = performance.now();
+      return JSON.stringify({
+        cornerHidden: corner?.hasAttribute("hidden"),
+        rect: r && [r.x, r.y, r.width, r.height],
+        endHidden: document.querySelector(".win")?.hasAttribute("hidden"),
+        endText: document.querySelector(".win")?.textContent,
+        body: document.body.className,
+        t: performance.now() - t0,
+      });
+    }),
+  );
+  const frameTime = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const t0 = performance.now();
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - t0)));
+      }),
+  );
+  console.log("DIAG frames", frameTime);
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
 });
