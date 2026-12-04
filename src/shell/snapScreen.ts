@@ -21,6 +21,8 @@ import {
 } from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
+import { playSlingshot } from "./slingshotScreen";
+import { isGameMode } from "../level/game-mode";
 import { DEFAULT_FEEL, type Feel } from "../platformer/simulation";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
@@ -153,6 +155,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         edits: [...session.edits],
         entityEdits: [...session.entityEdits],
         ...(session.feel ? { feel: session.feel } : {}),
+        ...(session.mode ? { mode: session.mode } : {}),
       };
       const levelStore = await store;
       await levelStore.put(level);
@@ -203,6 +206,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     for (const [index, value] of level.edits) session.edits.set(index, value);
     for (const [index, props] of level.entityEdits) session.entityEdits.set(index, props);
     if (level.feel) session.feel = validFeel(level.feel);
+    if (isGameMode(level.mode)) session.mode = level.mode;
     sources.set(session, {
       id: level.id,
       photo: shownPhoto,
@@ -596,6 +600,15 @@ export function mountSnapScreen(root: HTMLElement): void {
       showEdit(session, check);
     };
     const look = { evenPage: session.evenPage, read: session.read };
+    const fail = (error: unknown): void => {
+      // Back was tapped before the game failed to start: stay where we are.
+      if (shown === view) showOops(root, error, back);
+      else console.error(error);
+    };
+    if (session.mode === "slingshot") {
+      playSlingshot(root, map, back, look).catch(fail);
+      return;
+    }
     const tweak = {
       feel: session.feel ?? DEFAULT_FEEL,
       onChange: (feel: Feel) => {
@@ -603,11 +616,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         saveSoon(session, check);
       },
     };
-    playLevel(root, map, back, entityEdits, look, tweak).catch((error: unknown) => {
-      // Back was tapped before the game failed to start: stay where we are.
-      if (shown === view) showOops(root, error, back);
-      else console.error(error);
-    });
+    playLevel(root, map, back, entityEdits, look, tweak).catch(fail);
   }
 
   /** The corners again, to fix them or pick a new photo. */

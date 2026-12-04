@@ -368,6 +368,35 @@ test("a sticker stamps from the open shelf, and Undo takes it back", async ({ pa
   await expectFits(page, { picture: ".edit-board" });
 });
 
+test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
+  // Reading the photo, then a throw played out, take a while on CI's tablet size.
+  test.slow();
+  await openPhoto(page, false);
+  const game = page.getByRole("button", { name: "Game: Jump" });
+  await game.click();
+  await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+  await page.getByRole("button", { name: "Play!" }).click();
+  const stage = page.locator(".stage");
+  await expect(stage.locator("canvas")).toBeVisible();
+  await expect(page.getByLabel("Targets left")).toBeVisible();
+  // Drag back and let go: a throw.
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("The stage has no box");
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6, { steps: 4 });
+  await expect(page.locator(".aim")).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator(".aim")).toBeHidden();
+  // Back keeps the game chosen.
+  // This drawing has one shot, so the game ends ("Try again!" or "You win!"),
+  // whose own Back hides the corner's: take whichever Back is showing.
+  await expect(page.getByText(/Try again!|You win!/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
+});
+
 /** The stickers kept on the device: how many, and how many are starred and hidden. */
 async function storedShelf(page: Page): Promise<{ all: number; starred: number; hidden: number }> {
   return page.evaluate(
@@ -465,7 +494,9 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   await expectFits(page, { picture: ".gallery-screen .hint", anySize: true });
   // A level opens to play; Back goes on to edit it.
   await level.click();
-  await expect(page.locator("canvas").first()).toBeVisible();
+  // The play screen's own canvas: the gallery's cards are canvases too, and
+  // its Back would go to the start screen instead.
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Back" }).first().click();
   await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
   // The red stroke is back: Undo is empty, but the stroke is in the ink.

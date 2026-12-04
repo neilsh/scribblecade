@@ -1,3 +1,4 @@
+import { isGameMode } from "../level/game-mode";
 import { KEY_COLORS, type LevelMap } from "../level/level-map";
 import type { Feel } from "../platformer/simulation";
 import type { ShelfSticker } from "../level/repeat-stickers";
@@ -132,6 +133,7 @@ function readLevel(record: unknown): SavedLevel | undefined {
     edits,
     entityEdits,
     ...(isFeel(fields.feel) ? { feel: fields.feel } : {}),
+    ...(isGameMode(fields.mode) ? { mode: fields.mode } : {}),
   };
   return level;
 }

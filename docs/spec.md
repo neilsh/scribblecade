@@ -326,8 +326,14 @@ Side-on with gravity. These are the first rules; tune them on the
 A drawing with no green is over at once ("Try again"); one with no blue is
 free play, never lost.
 
+The editor's **Jump** / **Throw** button, beside Play, swaps the game the
+drawing plays as, and its hints follow (for Throw: something green to
+throw, then a blue target). The slingshot's play screen has Back and
+Restart, a targets-left counter, the aim drawn as a dashed line while the
+kid pulls, and "You win!" or "Try again!" at the end.
+
 Aiming: the kid drags back from the waiting shot, like pulling a sling, and
-lets go; it flies the other way, faster the farther it was pulled, up to a
+lets go (a drag can start anywhere on the page); it flies the other way, faster the farther it was pulled, up to a
 pull of a fifth of the page's long edge. A full pull throws about one and a
 half page widths on flat ground. On a keyboard, the arrows aim and Space
 throws.
@@ -375,7 +381,9 @@ check step, as for a new photo). Each saved level is one record (version 1, `src
 with the photo (downscaled as loaded), page and evened page as JPEG files
 (quality 0.9, so a reopened level's pictures are close to, not exactly, the
 originals), the corners, teach taps,
-color key, read level map, edits and per-entity properties. The entity list
+color key, read level map, edits and per-entity properties, the kid's jump
+and speed tweak, and the **game mode** (`platformer` or `slingshot`; the
+platformer when missing). The entity list
 is not stored: it is found again from the map, which is not reread.
 Golden test levels use a separate, smaller version 0 file.
 

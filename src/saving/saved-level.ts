@@ -1,3 +1,4 @@
+import type { GameMode } from "../level/game-mode";
 import type { EntityProps } from "../level/edits";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import type { Feel } from "../platformer/simulation";
@@ -41,6 +42,8 @@ export interface SavedLevel {
   readonly entityEdits: readonly (readonly [number, EntityProps])[];
   /** The kid's jump and speed tweak; the tuned feel when missing. */
   readonly feel?: Feel;
+  /** The game it is played as; the platformer when missing. */
+  readonly mode?: GameMode;
 }
 
 /** Where saved levels are kept. */

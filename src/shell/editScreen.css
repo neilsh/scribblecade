@@ -247,6 +247,30 @@
   }
 }
 
+/* Short sideways screens: Fix colors and the game side by side, Play below,
+   so three buttons take two rows. Only with the tools beside the page. */
+@media (orientation: landscape) and (max-height: 560px) and (min-aspect-ratio: 5/4) {
+  .snap.edit .buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .edit .buttons .go {
+    grid-column: 1 / -1;
+  }
+
+  .snap.edit .buttons {
+    gap: 4px;
+  }
+
+  .edit .buttons .big-button {
+    min-height: 44px;
+    padding: 4px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+}
+
 /* A glow under the ink around what the kid should fix, blinking gently. */
 .edit .edit-mark {
   position: absolute;
