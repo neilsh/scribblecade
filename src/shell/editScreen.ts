@@ -77,9 +77,9 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   ok: "Fix any wrong colors, then play!",
 };
 /** The hint with the Stickers tool, when nothing is wrong. */
-const STICKER_HINT = "Pick a sticker, then tap the page.";
+const STICKER_HINT = "Pick one of your objects, then tap the page.";
 /** The hint with the Stickers tool when there are none yet. */
-const NO_STICKERS_HINT = "No stickers yet. Big drawn things become stickers!";
+const NO_STICKERS_HINT = "No objects yet. Big drawn things show up here!";
 /** Stickers shown on the shelf at once, so the row fits. */
 const SHELF_SHOWN = 4;
 /**
@@ -355,7 +355,7 @@ export function showEditScreen(
     chosen ??= shown[0];
     stickerRow.replaceChildren();
     shown.forEach((sticker, n) => {
-      const thumb = toolButton(`Sticker ${String(n + 1)}`, "", () => {
+      const thumb = toolButton(`Object ${String(n + 1)}`, "", () => {
         chosen = sticker;
         showStickers();
       });
@@ -658,7 +658,7 @@ export function showEditScreen(
   );
   toolButtons.set(
     "stickers",
-    toolButton("Stickers", "★", () => {
+    toolButton("My objects", "★", () => {
       if (tool !== "stickers") beforeStickers = tool;
       tool = "stickers";
       showChoices();
