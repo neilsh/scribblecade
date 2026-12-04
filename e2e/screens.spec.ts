@@ -8,6 +8,9 @@ import { expect, type Page, test } from "@playwright/test";
  */
 
 const PHOTO = fileURLToPath(new URL("../fixtures/platformer-fire-boat-flash.jpg", import.meta.url));
+/** The photo's size in pixels. */
+const PHOTO_SIZE = { width: 2048, height: 1542 };
+
 /** Smallest control a finger can hit, in CSS pixels (Apple asks for 44). */
 const MIN_TARGET = 44;
 /** Smallest share of the window the photo or page should fill. */
@@ -110,6 +113,32 @@ async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   // Reading the page takes a few seconds on a slow machine.
   await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
 }
+
+test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
+  // A mouse drag stands in for a finger; touch drags need a real device.
+  test.skip(hasTouch, "Mouse only");
+  await page.goto("./");
+  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeEnabled({ timeout: 30_000 });
+  const box = await page.locator("canvas.photo").boundingBox();
+  if (!box) throw new Error("The photo has no box");
+  // The page's top-left corner, where the handle was put, is near the
+  // photo's own; drag it over to the bottom right, then Done.
+  const at = (x: number, y: number) => ({
+    x: box.x + (x / PHOTO_SIZE.width) * box.width,
+    y: box.y + (y / PHOTO_SIZE.height) * box.height,
+  });
+  const from = at(135, 18);
+  const to = at(1950, 1450);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await page.mouse.up();
+  await done.click();
+  // Corners that make no page shape get a friendly nudge, not a read.
+  await expect(page.getByText("that's not a page shape")).toBeVisible();
+});
 
 test("the start screen fits", async ({ page }) => {
   await page.goto("./");

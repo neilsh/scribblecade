@@ -192,7 +192,12 @@ export function mountSnapScreen(root: HTMLElement): void {
         console.error(error);
       }
       if (shown !== view) return;
-      corners = [...(found ?? insetCorners(current))];
+      // A frame running off the photo can put a corner outside it, where a
+      // finger can't reach it: keep the handles on the photo, as a drag does.
+      corners = (found ?? insetCorners(current)).map(({ x, y }) => ({
+        x: clamp(x, 0, current.width),
+        y: clamp(y, 0, current.height),
+      }));
       hint.textContent = found ? DRAG_HINT : "Drag the corners to your page's corners.";
       busy = false;
       draw();
@@ -212,6 +217,11 @@ export function mountSnapScreen(root: HTMLElement): void {
     );
     draw();
     if (!start) void find();
+    // Handles are drawn at a fixed size on screen, so redraw them when the
+    // photo's shown size changes, such as when a tablet is turned.
+    new ResizeObserver(() => {
+      if (shown === view) draw();
+    }).observe(canvas);
   }
 
   function showEdit(session: EditSession): void {
