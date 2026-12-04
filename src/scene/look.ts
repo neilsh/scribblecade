@@ -12,6 +12,18 @@ import { INK_COLORS } from "./palette";
 const OPAQUE_BELOW_WHITE = 128;
 
 /**
+ * A picture of the ink spread over the whole page, and the level map's cell
+ * grid it was made over, so that pieces cut from it (see `cutLook`) split
+ * pixels between cells exactly as it did.
+ */
+export interface Look {
+  readonly image: RgbaImage;
+  /** Cells across and down the level map. */
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/**
  * How the ink looks, as the kid drew it: a picture of the whole page, the
  * same size as `page`, holding the marker's own pixels from the photo
  * wherever `map` has ink.
@@ -27,7 +39,7 @@ const OPAQUE_BELOW_WHITE = 128;
  * Photo pixels fade to clear as they get closer to white paper (see
  * `OPAQUE_BELOW_WHITE`), keeping exactly the photo's shade over white.
  */
-export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): RgbaImage {
+export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look {
   if (read.width !== map.width || read.height !== map.height) {
     throw new Error("The read map and the played map must be the same size.");
   }
@@ -62,7 +74,7 @@ export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): RgbaI
       out[i + 3] = alpha * 255;
     }
   }
-  return { width, height, data: out };
+  return { image: { width, height, data: out }, columns: map.width, rows: map.height };
 }
 
 /**
@@ -89,12 +101,13 @@ interface Rect {
 }
 
 /**
- * Cuts the pixels of `look`, a picture spread over the whole `pageWidth` x
- * `pageHeight` page, whose centers fall inside `rects`, all in world units.
- * The piece is placed relative to `at`. Undefined when no pixel falls inside.
+ * Cuts the pixels of `look`, spread over the whole `pageWidth` x
+ * `pageHeight` page, that fall in the cells under `rects`, all in world
+ * units. The rectangles' edges lie on cell edges, as merged cells' do. The
+ * piece is placed relative to `at`. Undefined when no pixel falls inside.
  */
 export function cutLook(
-  look: RgbaImage,
+  { image: look, columns, rows }: Look,
   pageWidth: number,
   pageHeight: number,
   rects: readonly Rect[],
@@ -102,12 +115,16 @@ export function cutLook(
 ): LookPiece | undefined {
   const sx = look.width / pageWidth;
   const sy = look.height / pageHeight;
-  // Pixel ranges [start, end) whose centers fall inside each rectangle.
+  // Each rectangle's cells, then the pixels in them, in whole numbers so
+  // that pixels split between cells exactly as in `photoLook`.
+  const across = (x: number) =>
+    firstPixel(Math.round((x * columns) / pageWidth), columns, look.width);
+  const down = (y: number) => firstPixel(Math.round((y * rows) / pageHeight), rows, look.height);
   const spans = rects.map((rect) => ({
-    x0: Math.max(0, Math.ceil(rect.x * sx - 0.5)),
-    x1: Math.min(look.width, Math.ceil((rect.x + rect.width) * sx - 0.5)),
-    y0: Math.max(0, Math.ceil(rect.y * sy - 0.5)),
-    y1: Math.min(look.height, Math.ceil((rect.y + rect.height) * sy - 0.5)),
+    x0: across(rect.x),
+    x1: across(rect.x + rect.width),
+    y0: down(rect.y),
+    y1: down(rect.y + rect.height),
   }));
   const shown = spans.filter((span) => span.x0 < span.x1 && span.y0 < span.y1);
   if (shown.length === 0) return undefined;
@@ -136,12 +153,23 @@ export function cutLook(
 
 /**
  * The cell each of `pixels` pixels along one axis falls in, with `cells`
- * cells spread evenly over them, by the pixel's center.
+ * cells spread evenly over them, by the pixel's center. Whole-number math,
+ * so it agrees exactly with `firstPixel`.
  */
 function cellIndexes(pixels: number, cells: number): Uint32Array {
   const out = new Uint32Array(pixels);
   for (let p = 0; p < pixels; p++) {
-    out[p] = Math.min(cells - 1, Math.floor(((p + 0.5) * cells) / pixels));
+    out[p] = Math.min(cells - 1, Math.floor(((2 * p + 1) * cells) / (2 * pixels)));
   }
   return out;
+}
+
+/**
+ * The first of `pixels` pixels along one axis that falls in `cell` or a
+ * later one (see `cellIndexes`); `pixels` when none does.
+ */
+function firstPixel(cell: number, cells: number, pixels: number): number {
+  if (cell <= 0) return 0;
+  if (cell >= cells) return pixels;
+  return Math.max(0, Math.ceil((2 * cell * pixels - cells) / (2 * cells)));
 }

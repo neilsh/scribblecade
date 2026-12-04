@@ -1,5 +1,5 @@
 import type { KeyColor } from "../level/level-map";
-import type { RgbaImage } from "../vision/image";
+import type { Look } from "./look";
 
 /**
  * The plain scene description a renderer draws (docs/adr/0002). Everything is
@@ -19,7 +19,7 @@ export interface SceneSetup {
    * the place it was drawn. Without it, ink is drawn flat in its key
    * color's ink, as for a hand-made level.
    */
-  readonly look?: RgbaImage;
+  readonly look?: Look;
 }
 
 /** A rectangle, from its top-left corner. */

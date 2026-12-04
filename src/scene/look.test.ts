@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { levelMapFromRows } from "../level/level-map";
 import type { RgbaImage } from "../vision/image";
-import { cutLook, photoLook } from "./look";
+import { cutLook, type Look, photoLook } from "./look";
 import { INK_COLORS } from "./palette";
 
 /** An image from one RGB triple per pixel, rows top to bottom, all opaque. */
@@ -35,19 +35,19 @@ describe("photoLook", () => {
   it("keeps the photo's own shades where the ink was read", () => {
     const page = image([[GREEN, [40, 100, 50]]]);
     const map = levelMapFromRows(["gg"]);
-    const look = photoLook(page, map, map);
+    const look = photoLook(page, map, map).image;
     expect(pixel(look, 0, 0)).toEqual([...GREEN, 255]);
     expect(pixel(look, 1, 0)).toEqual([40, 100, 50, 255]);
   });
 
   it("leaves paper and empty cells clear", () => {
     const page = image([[GREEN, WHITE, GREEN]]);
-    const look = photoLook(page, levelMapFromRows(["g.g"]), levelMapFromRows(["ggg"]));
+    const look = photoLook(page, levelMapFromRows(["g.g"]), levelMapFromRows(["ggg"])).image;
     // The middle cell was painted, so it is drawn flat; with nothing painted
     // it would be clear.
     expect(pixel(look, 1, 0)).toEqual([...rgb(INK_COLORS.green), 255]);
     const read = levelMapFromRows(["gg."]);
-    const unpainted = photoLook(page, read, read);
+    const unpainted = photoLook(page, read, read).image;
     expect(pixel(unpainted, 1, 0)[3]).toBe(0);
     expect(pixel(unpainted, 2, 0)).toEqual([0, 0, 0, 0]);
   });
@@ -55,7 +55,7 @@ describe("photoLook", () => {
   it("draws pale ink see-through, so it looks the same over white", () => {
     const page = image([[PALE]]);
     const map = levelMapFromRows(["p"]);
-    const [r = 0, g = 0, b = 0, a = 0] = pixel(photoLook(page, map, map), 0, 0);
+    const [r = 0, g = 0, b = 0, a = 0] = pixel(photoLook(page, map, map).image, 0, 0);
     expect(a).toBeGreaterThan(100);
     expect(a).toBeLessThan(255);
     // Blended over white paper, it gives back the photo's shade.
@@ -68,7 +68,7 @@ describe("photoLook", () => {
   it("draws painted cells flat and erased cells not at all", () => {
     const page = image([[GREEN, GREEN, WHITE]]);
     const read = levelMapFromRows(["gg."]);
-    const look = photoLook(page, read, levelMapFromRows(["r.k"]));
+    const look = photoLook(page, read, levelMapFromRows(["r.k"])).image;
     expect(pixel(look, 0, 0)).toEqual([...rgb(INK_COLORS.red), 255]);
     expect(pixel(look, 1, 0)).toEqual([0, 0, 0, 0]);
     expect(pixel(look, 2, 0)).toEqual([...rgb(INK_COLORS.black), 255]);
@@ -78,7 +78,7 @@ describe("photoLook", () => {
     // Two cells over four pixels: each cell covers two.
     const page = image([[GREEN, GREEN, GREEN, GREEN]]);
     const map = levelMapFromRows(["g."]);
-    const look = photoLook(page, map, map);
+    const look = photoLook(page, map, map).image;
     expect([0, 1, 2, 3].map((x) => pixel(look, x, 0)[3])).toEqual([255, 255, 0, 0]);
   });
 
@@ -91,12 +91,17 @@ describe("photoLook", () => {
 });
 
 describe("cutLook", () => {
-  // A 4 x 2 picture spread over a page 8 x 4 world units, so each pixel is
-  // 2 x 2 world units; each pixel's red channel is its index.
-  const look: RgbaImage = {
-    width: 4,
-    height: 2,
-    data: new Uint8ClampedArray(Array.from({ length: 8 }, (_, i) => [i, 0, 0, 255]).flat()),
+  // A 4 x 2 picture spread over a page 8 x 4 world units, one pixel per
+  // cell, so each is 2 x 2 world units; each pixel's red channel is its
+  // index.
+  const look: Look = {
+    image: {
+      width: 4,
+      height: 2,
+      data: new Uint8ClampedArray(Array.from({ length: 8 }, (_, i) => [i, 0, 0, 255]).flat()),
+    },
+    columns: 4,
+    rows: 2,
   };
 
   it("cuts the pixels inside the rectangles, placed relative to a point", () => {
@@ -125,17 +130,36 @@ describe("cutLook", () => {
     expect(alphas).toEqual([255, 0, 0, 0, 0, 0, 0, 255]);
   });
 
-  it("takes a pixel only when its center is inside", () => {
-    // From x 1 to 3 covers only pixel 0's center (x 1); pixel 1's is at 3.
-    const piece = cutLook(look, 8, 4, [{ x: 1, y: 0, width: 2, height: 2 }], { x: 0, y: 0 });
-    expect(piece?.image.width).toBe(1);
-    expect(piece?.x).toBe(0);
-  });
-
   it("gives nothing when no pixel is inside", () => {
     expect(cutLook(look, 8, 4, [], { x: 0, y: 0 })).toBeUndefined();
-    expect(
-      cutLook(look, 8, 4, [{ x: 0.2, y: 0.2, width: 0.5, height: 0.5 }], { x: 0, y: 0 }),
-    ).toBeUndefined();
+  });
+
+  it.each([
+    [315, 314],
+    [1853, 512],
+    [1449, 400],
+    [7, 3],
+  ])("splits %i pixels between %i cells exactly as photoLook does", (pixels, cells) => {
+    // Every other cell green as read, the rest painted black; a cut of the
+    // green cells must hold every photo-green pixel and no flat black one.
+    const row = Array.from({ length: cells }, (_, c) => (c % 2 === 0 ? "g" : "k")).join("");
+    const page = image([Array.from({ length: pixels }, () => GREEN)]);
+    const made = photoLook(page, levelMapFromRows(["g".repeat(cells)]), levelMapFromRows([row]));
+    const greens = Array.from({ length: Math.ceil(cells / 2) }, (_, i) => ({
+      x: i * 2,
+      y: 0,
+      width: 1,
+      height: 1,
+    }));
+    const piece = cutLook(made, cells, 1, greens, { x: 0, y: 0 });
+    const shown = [...(piece?.image.data ?? [])].filter(
+      (value, i) => i % 4 === 3 && value > 0,
+    ).length;
+    const photoGreen = [...made.image.data].filter((v, i) => i % 4 === 1 && v === GREEN[1]);
+    expect(shown).toBe(photoGreen.length);
+    const shownGreens = [...(piece?.image.data ?? [])].filter(
+      (_, i, data) => i % 4 === 1 && (data[i + 2] ?? 0) > 0,
+    );
+    expect(new Set(shownGreens)).toEqual(new Set([GREEN[1]]));
   });
 });

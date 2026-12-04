@@ -136,13 +136,21 @@ export async function createPixiRenderer(host: HTMLElement, scene: SceneSetup): 
 
 /** A piece of the drawing's look, as a sprite placed in world units. */
 function pieceSprite(piece: LookPiece): Sprite {
+  // Blending needs premultiplied pixels. Done here, not on upload, since
+  // WebGPU uploads buffers as they are. The piece's pixels are its own.
+  const { data } = piece.image;
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = (data[i + 3] ?? 0) / 255;
+    data[i] = (data[i] ?? 0) * alpha;
+    data[i + 1] = (data[i + 1] ?? 0) * alpha;
+    data[i + 2] = (data[i + 2] ?? 0) * alpha;
+  }
   const source = new BufferImageSource({
-    resource: piece.image.data,
+    resource: data,
     width: piece.image.width,
     height: piece.image.height,
     format: "rgba8unorm",
-    // The look's pixels are not premultiplied; blending needs them to be.
-    alphaMode: "premultiply-alpha-on-upload",
+    alphaMode: "premultiplied-alpha",
   });
   const sprite = new Sprite(new Texture({ source }));
   sprite.position.set(piece.x, piece.y);
