@@ -3,33 +3,135 @@ import type { SavedLevel } from "../saving/saved-level";
 import { button, el } from "./dom";
 import { fillInk } from "./editScreen";
 
+/** How long a grown-up holds the Grown-ups button to turn Detailed mode on. */
+const HOLD_MS = 1500;
+
+/** How long a tapped Delete waits for the second tap that confirms it. */
+const DISARM_MS = 4000;
+
+/** Detailed mode lasts until the app closes. */
+let detailed = false;
+
+/** What the gallery can do with levels; the grown-up ones show in Detailed mode. */
+export interface GalleryActions {
+  readonly onOpen: (level: SavedLevel) => void;
+  readonly onBack: () => void;
+  readonly onDelete: (level: SavedLevel) => void;
+  readonly onCorners: (level: SavedLevel) => void;
+  readonly onExport: (levels: readonly SavedLevel[]) => void;
+  readonly onImport: (file: File) => void;
+}
+
 /**
  * The gallery: every saved level as a big picture, last saved first. Tapping
- * one opens it. Returns a way to tell the kid how opening went.
+ * one opens it. Detailed mode, for grown-ups, adds delete, export, import
+ * and moving a level's corners. Returns a way to tell the kid how things went.
  */
 export function showGalleryScreen(
   root: HTMLElement,
   levels: readonly SavedLevel[],
-  actions: { readonly onOpen: (level: SavedLevel) => void; readonly onBack: () => void },
+  actions: GalleryActions,
 ): { readonly say: (text: string) => void } {
-  const hint = el("p", { className: "hint" }, "Pick a level to play!");
+  const hint = el("p", { className: "hint" });
   const grid = el("div", { className: "gallery" });
-  levels.forEach((level, n) => {
-    const card = el("button", { type: "button", className: "level-card" });
-    card.setAttribute("aria-label", `Level ${String(n + 1)}`);
-    card.append(levelPicture(level));
-    card.addEventListener("click", () => {
-      actions.onOpen(level);
+  const bottom = el("div", { className: "buttons" });
+  const render = (): void => {
+    hint.textContent = detailed
+      ? "Detailed mode: delete, move corners, export and import."
+      : levels.length > 0
+        ? "Pick a level to play!"
+        : "No levels yet. Snap a photo!";
+    grid.replaceChildren(
+      ...levels.map((level, n) => {
+        const card = el("button", { type: "button", className: "level-card" });
+        card.setAttribute("aria-label", `Level ${String(n + 1)}`);
+        card.append(levelPicture(level));
+        card.addEventListener("click", () => {
+          actions.onOpen(level);
+        });
+        if (!detailed) return card;
+        const sure = button("Delete", () => {
+          // A second tap, on a button that now says so, deletes.
+          if (sure.dataset["armed"] === "yes") {
+            actions.onDelete(level);
+            return;
+          }
+          sure.dataset["armed"] = "yes";
+          sure.textContent = "Sure? Delete";
+          // Unasked, it goes back to plain Delete after a few seconds.
+          setTimeout(() => {
+            delete sure.dataset["armed"];
+            sure.textContent = "Delete";
+          }, DISARM_MS);
+        });
+        sure.setAttribute("aria-label", `Delete level ${String(n + 1)}`);
+        const corners = button("Corners", () => {
+          actions.onCorners(level);
+        });
+        corners.setAttribute("aria-label", `Move the corners of level ${String(n + 1)}`);
+        const one = button("Export", () => {
+          actions.onExport([level]);
+        });
+        one.setAttribute("aria-label", `Export level ${String(n + 1)}`);
+        return el("div", { className: "level-slot" }, [
+          card,
+          el("div", { className: "level-tools" }, [sure, corners, one]),
+        ]);
+      }),
+    );
+    const back = button("Back", actions.onBack);
+    if (!detailed) {
+      bottom.replaceChildren(back, grownUps());
+      return;
+    }
+    const picker = el("input", { type: "file", accept: ".json,application/json" });
+    picker.hidden = true;
+    picker.addEventListener("change", () => {
+      const file = picker.files?.[0];
+      picker.value = "";
+      if (file) actions.onImport(file);
     });
-    grid.append(card);
-  });
-  root.replaceChildren(
-    el("div", { className: "snap gallery-screen" }, [
-      hint,
-      grid,
-      el("div", { className: "buttons" }, [button("Back", actions.onBack)]),
-    ]),
-  );
+    bottom.replaceChildren(
+      back,
+      button("Export all", () => {
+        actions.onExport(levels);
+      }),
+      button("Import", () => {
+        picker.click();
+      }),
+      button("Done", () => {
+        detailed = false;
+        render();
+      }),
+      picker,
+    );
+  };
+  /** Turns Detailed mode on when held, so a kid's tap does nothing. */
+  const grownUps = (): HTMLButtonElement => {
+    const hold = button("Grown-ups", () => {
+      hint.textContent = "Grown-ups: press and hold.";
+    });
+    hold.classList.add("small-button", "hold-button");
+    // A long press must not open the browser's own menu instead.
+    hold.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    hold.addEventListener("pointerdown", () => {
+      timer = setTimeout(() => {
+        detailed = true;
+        render();
+      }, HOLD_MS);
+    });
+    for (const end of ["pointerup", "pointerleave", "pointercancel"] as const) {
+      hold.addEventListener(end, () => {
+        clearTimeout(timer);
+      });
+    }
+    return hold;
+  };
+  render();
+  root.replaceChildren(el("div", { className: "snap gallery-screen" }, [hint, grid, bottom]));
   return {
     say: (text) => {
       hint.textContent = text;

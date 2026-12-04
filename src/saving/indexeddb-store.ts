@@ -49,5 +49,9 @@ export async function openLevelStore(): Promise<LevelStore> {
       return level;
     },
     list: async () => newestFirst(await done(levels("readonly").getAll())),
+    delete: async (id: string) => {
+      await done(levels("readwrite").delete(id));
+    },
+    ids: async () => (await done(levels("readonly").getAllKeys())).map(String),
   };
 }

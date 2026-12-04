@@ -48,6 +48,9 @@ export interface LevelStore {
   get(id: string): Promise<SavedLevel | undefined>;
   /** Every saved level, last saved first. */
   list(): Promise<SavedLevel[]>;
+  delete(id: string): Promise<void>;
+  /** Every id kept, including levels this version can't open. */
+  ids(): Promise<string[]>;
 }
 
 /** Whether a stored record is a level this version can open. */
@@ -84,5 +87,10 @@ export function memoryLevelStore(): LevelStore {
       return Promise.resolve(level && structuredClone(level));
     },
     list: () => Promise.resolve(newestFirst([...levels.values()].map((l) => structuredClone(l)))),
+    delete: (id) => {
+      levels.delete(id);
+      return Promise.resolve();
+    },
+    ids: () => Promise.resolve([...levels.keys()]),
   };
 }

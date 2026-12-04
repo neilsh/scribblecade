@@ -100,6 +100,37 @@ async function expectFits(page: Page, options: FitOptions): Promise<void> {
   expect(await misfits(page, options)).toEqual([]);
 }
 
+/** Waits until the app has saved `count` levels (it saves a moment after each change). */
+async function waitForSavedLevels(page: Page, count: number): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const open = indexedDB.open("scribblecade");
+              open.addEventListener("success", () => {
+                const db = open.result;
+                if (!db.objectStoreNames.contains("levels")) {
+                  resolve(0);
+                  return;
+                }
+                const counting = db.transaction("levels").objectStore("levels").count();
+                counting.addEventListener("success", () => {
+                  resolve(counting.result);
+                  db.close();
+                });
+              });
+              open.addEventListener("error", () => {
+                resolve(0);
+              });
+            }),
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe(count);
+}
+
 /** Opens the photo, lets the page be found, and taps Done, as a kid would. */
 async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   await page.goto("./");
@@ -348,8 +379,9 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   await page.mouse.up();
   const undo = page.getByRole("button", { name: "Undo" });
   await expect(undo).toBeEnabled();
-  // Saving waits for a pause in the kid's changes.
-  await page.waitForTimeout(1500);
+  // Saving waits for a pause in the kid's changes, so wait for the stroke to save.
+  await page.waitForTimeout(1000);
+  await waitForSavedLevels(page, 1);
 
   await page.reload();
   const myLevels = page.getByRole("button", { name: "My levels" });
@@ -375,4 +407,47 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   });
   expect(red).toBeGreaterThan(150);
   await expectFits(page, { picture: ".edit-board" });
+});
+
+test("Detailed mode exports, deletes and imports levels", async ({ page }) => {
+  await openPhoto(page, false);
+  // The level is saved as the editor opens.
+  await waitForSavedLevels(page, 1);
+  await page.reload();
+  await page.getByRole("button", { name: "My levels" }).click();
+  await expect(page.getByRole("button", { name: "Level 1", exact: true })).toBeVisible();
+
+  // A tap on Grown-ups does nothing; holding it turns Detailed mode on.
+  const grownUps = page.getByRole("button", { name: "Grown-ups" });
+  await grownUps.click();
+  await expect(page.getByRole("button", { name: "Export all" })).toBeHidden();
+  const box = await grownUps.boundingBox();
+  if (!box) throw new Error("No Grown-ups button");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1700);
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Export all" })).toBeVisible();
+  // The grid scrolls under the buttons on small screens, so check that the
+  // grown-up buttons are fully on screen rather than the whole layout.
+  for (const name of ["Back", "Export all", "Import", "Done"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one button at a time reads clearer
+    await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export all" }).click();
+  const file = await (await downloading).path();
+
+  // Delete asks first, then the level is gone.
+  const remove = page.getByRole("button", { name: "Delete level 1" });
+  await remove.click();
+  await expect(remove).toHaveText("Sure? Delete");
+  await remove.click();
+  await expect(page.getByRole("button", { name: "Level 1", exact: true })).toBeHidden();
+
+  // Importing the file brings it back.
+  await page.locator(".gallery-screen input[type=file]").setInputFiles(file);
+  await expect(page.getByText("Added 1 level.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Level 1", exact: true })).toBeVisible();
 });

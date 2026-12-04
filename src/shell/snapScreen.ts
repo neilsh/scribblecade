@@ -16,6 +16,7 @@ import { VisionClient } from "./visionClient";
 import { openLevelStore } from "../saving/indexeddb-store";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
 import { decodePicture, encodePicture } from "./pictures";
+import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../saving/level-export";
 import { showGalleryScreen } from "./galleryScreen";
 import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
@@ -31,6 +32,9 @@ interface LevelSource {
   /** The pictures encoded, once per level. */
   pictures?: Promise<Pick<SavedLevel, "photo" | "page" | "evenPage">> | undefined;
 }
+
+/** What the corners step says when a saved level's corners are moved. */
+const CORNERS_AGAIN_HINT = "Move the corners, then tap Done. The colors start over.";
 
 /** Corners that enclose less than this share of the photo are probably a mistake. */
 const MIN_PAGE_SHARE = 0.05;
@@ -158,14 +162,16 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   /** The saved levels; tapping one plays it. */
-  async function showGallery(): Promise<void> {
+  async function showGallery(): Promise<{ readonly say: (text: string) => void } | undefined> {
     const before = view;
     const levels = await (await store).list();
     // The kid moved on while the levels loaded.
-    if (before !== view) return;
+    if (before !== view) return undefined;
     view++;
+    const galleryView = view;
+    const current = (): unknown => (galleryView === view ? gallery : undefined);
     let opening = false;
-    const gallery = showGalleryScreen(root, levels, {
+    const gallery: { readonly say: (text: string) => void } = showGalleryScreen(root, levels, {
       onOpen: (level) => {
         if (opening) return;
         opening = true;
@@ -177,7 +183,69 @@ export function mountSnapScreen(root: HTMLElement): void {
         });
       },
       onBack: showPick,
+      onDelete: (level) => {
+        void (async () => {
+          await (await store).delete(level.id);
+          await showGallery();
+        })().catch((error: unknown) => {
+          console.error(error);
+          gallery.say("Couldn't delete that one.");
+        });
+      },
+      onCorners: (level) => {
+        void (async () => {
+          const shownPhoto = await decodePicture(level.photo);
+          if (gallery !== current()) return;
+          photo = shownPhoto;
+          levelId = level.id;
+          lastCorners = level.corners;
+          showCorners(shownPhoto, level.corners, CORNERS_AGAIN_HINT);
+        })().catch((error: unknown) => {
+          console.error(error);
+          gallery.say("Can't open that one.");
+        });
+      },
+      onExport: (chosen) => {
+        void (async () => {
+          const text = await exportLevels(chosen);
+          download(
+            text,
+            chosen.length === 1 ? "scribblecade-level.json" : "scribblecade-levels.json",
+          );
+        })().catch((error: unknown) => {
+          console.error(error);
+          gallery.say("Couldn't export.");
+        });
+      },
+      onImport: (file) => {
+        void (async () => {
+          if (file.size > MAX_IMPORT_BYTES) {
+            gallery.say("That file is too big.");
+            return;
+          }
+          let read: ReturnType<typeof importLevels>;
+          try {
+            read = importLevels(await file.text());
+          } catch (error) {
+            console.error(error);
+            gallery.say("That file isn't a levels file.");
+            return;
+          }
+          const { levels: incoming, skipped } = read;
+          const levelStore = await store;
+          const kept = new Set(await levelStore.ids());
+          const fresh = withFreshIds(incoming, kept, () => crypto.randomUUID());
+          await Promise.all(fresh.map((level) => levelStore.put(level)));
+          const shownAgain = await showGallery();
+          const added = `Added ${String(fresh.length)} level${fresh.length === 1 ? "" : "s"}.`;
+          shownAgain?.say(skipped > 0 ? `${added} ${String(skipped)} couldn't be read.` : added);
+        })().catch((error: unknown) => {
+          console.error(error);
+          gallery.say("Couldn't add those levels. Is the device full?");
+        });
+      },
     });
+    return gallery;
   }
 
   function showPick(): void {
@@ -558,4 +626,16 @@ function validFeel(feel: Feel): Feel {
 
 function isStep(value: unknown): value is 0 | 1 | 2 {
   return value === 0 || value === 1 || value === 2;
+}
+
+/** Hands the browser a text file to save. */
+function download(text: string, name: string): void {
+  const link = el("a", {
+    href: URL.createObjectURL(new Blob([text], { type: "application/json" })),
+    download: name,
+  });
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+  }, 1000);
 }
