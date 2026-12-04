@@ -255,7 +255,8 @@ post. See open question 1.
   or some separate figures become one piece.
 - **Jump.** The triangles route needs about 13% of page height up and 10% of
   page width across. A default jump of about 15% of page height is a good
-  first target; the fire-boat lamp post needs more.
+  first target; the fire-boat lamp post needs more, which a double jump
+  gives.
 - **Color reading.** Both photos of each drawing give the same entities by
   eye. The no-flash fire has small dark flecks inside it; as black they stay
   terrain inside red, which is harmless. Dark strokes inside a fill should
@@ -428,6 +429,8 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   beside the page on the left and a jump button on the right, never over
   the page. Every finger counts on its own, so holding right and tapping
   jump works, and a finger sliding from one button to the other switches.
+  Pressing jump again in the air makes one double jump, about three
+  quarters as high as a jump from the ground; landing gives it back.
   While playing the page doesn't scroll, zoom or select text. Held upright,
   the buttons sit in a row under the page instead; on a small phone held
   sideways the page shrinks to make room for them.
@@ -480,10 +483,10 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 - The same sound plays at most once in 0.15 s, and the last goal plays only
   the win sound.
 - Juice: a sparkle where a goal is collected, a puff where a hero piece is
-  destroyed, a little dust when one lands from a fall or jump, and on a win
-  confetti over the page before "You win!" pops in. Effects come from a
-  fixed pool of particles in the renderer, driven by the simulation's
-  events.
+  destroyed, a little dust when one lands from a fall or jump or double
+  jumps, and on a win confetti over the page before "You win!" pops in.
+  Effects come from a fixed pool of particles in the renderer, driven by
+  the simulation's events.
 - Build only the platformer. Extract a game-mode interface when the second
   mode arrives.
 
