@@ -123,7 +123,11 @@ export async function playLevel(
   };
   // Starts the level over at any time, say when a box the way up needs fell
   // off the page (docs/spec.md, open question 5).
-  cornerButtons.append(button("Restart", "corner-button", playAgain));
+  // An arrow, not a word, so Back, Restart and ⚙ clear the goal counter on
+  // narrow phones.
+  const restart = button("↻", "corner-button", playAgain);
+  restart.setAttribute("aria-label", "Restart");
+  cornerButtons.append(restart);
   // The kid's tweak, in a panel over the game so the corner stays roomy:
   // each tap steps jump or speed up, wrapping round.
   const tweaks = el("div", "win tweaks");
