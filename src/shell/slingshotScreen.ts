@@ -16,6 +16,7 @@ import {
 import type { RgbaImage } from "../vision/image";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
+import { watchForTouch } from "./touchControls";
 
 /** Most simulation steps to run for one animation frame. */
 const MAX_STEPS_PER_FRAME = 5;
@@ -23,6 +24,8 @@ const MAX_STEPS_PER_FRAME = 5;
 const AIM_TURN = Math.PI / 36;
 /** How much one arrow-key press changes the pull, as a share of a full pull. */
 const AIM_POWER = 0.1;
+/** Where the keyboard's aim starts: up and to the right, at a middle pull. */
+const START_AIM = { angle: -Math.PI / 4, power: 0.6 };
 /** A pull shorter than this share of a full pull is a tap, not a throw. */
 const MIN_PULL = 0.1;
 
@@ -85,6 +88,9 @@ export async function playSlingshot(
     simulation.free();
     return;
   }
+
+  // From here on, `stop` undoes everything below, so nothing set up can leak.
+  const stopWatching = watchForTouch();
 
   // The aim: a line from the waiting shot the way it will fly, over the page.
   const aimLine = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -150,7 +156,7 @@ export async function playSlingshot(
   stage.addEventListener("pointerup", letGo);
   stage.addEventListener("pointercancel", letGo);
   // The keyboard: the arrows aim from a middle pull, Space throws.
-  let keyAim = { angle: -Math.PI / 4, power: 0.6 };
+  let keyAim = START_AIM;
   const keyPull = (): Vector => ({
     x: -Math.cos(keyAim.angle) * keyAim.power * MAX_PULL,
     y: -Math.sin(keyAim.angle) * keyAim.power * MAX_PULL,
@@ -192,7 +198,11 @@ export async function playSlingshot(
     showTargetsLeft();
     end.hidden = true;
     cornerButtons.hidden = false;
+    // Whatever aim was under way belongs to the game before.
     toThrow = undefined;
+    pull = undefined;
+    dragStart = undefined;
+    keyAim = START_AIM;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
   const restart = button("↻", "corner-button", playAgain);
@@ -245,6 +255,7 @@ export async function playSlingshot(
   let frameRequest = 0;
   stop = () => {
     stopped = true;
+    stopWatching();
     cancelAnimationFrame(frameRequest);
     window.removeEventListener("keydown", onKey);
     sounds.dispose();
