@@ -29,6 +29,8 @@ import {
   type LevelMap,
 } from "../level/level-map";
 import { checkLevel, type LevelProblem } from "../platformer/check";
+import { checkSlingshot } from "../slingshot/check";
+import type { GameMode } from "../level/game-mode";
 import type { Feel } from "../platformer/simulation";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
@@ -82,6 +84,23 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   "red-at-start": "Red is touching your hero. Erase it or move your hero!",
   ok: "Fix any wrong colors, then play!",
 };
+/** What the kid sees each game called, on the button that swaps them. */
+const GAME_NAMES: Readonly<Record<GameMode, string>> = {
+  platformer: "Jump",
+  slingshot: "Throw",
+};
+
+/** The slingshot's hints, where they differ from the platformer's. */
+const SLINGSHOT_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
+  "no-hero": "Nothing green to throw. Paint something green!",
+  "no-goal": "No blue target yet. Draw one to hit!",
+  ok: "Looks good! Tap Play to throw.",
+};
+
+function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined): string {
+  return (mode === "slingshot" ? SLINGSHOT_HINTS[kind] : undefined) ?? HINTS[kind];
+}
+
 /** The hint with the Stickers tool, when nothing is wrong. */
 const STICKER_HINT = "Pick one of your objects, then tap the page.";
 /** The hint with the Stickers tool when there are none yet. */
@@ -119,6 +138,8 @@ export interface EditSession {
   readonly undo: UndoStep[];
   /** The kid's jump and speed tweak, picked on the play screen. */
   feel?: Feel;
+  /** The game it is played as; the platformer when missing. */
+  mode?: GameMode;
   /** The tool and brush size last picked, kept when coming back from play. */
   brush?: { tool: Tool; size: BrushSize };
 }
@@ -163,17 +184,19 @@ export function showEditScreen(
    * what is picked.
    */
   const showHint = (): void => {
-    const problems = checkLevel(applyEdits(read, edits));
+    const problems = (session.mode === "slingshot" ? checkSlingshot : checkLevel)(
+      applyEdits(read, edits),
+    );
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
       kind !== "ok"
-        ? HINTS[kind]
+        ? hintFor(kind, session.mode)
         : tool === "stickers"
           ? visibleShelf().length > 0
             ? STICKER_HINT
             : NO_STICKERS_HINT
           : tool !== "pick"
-            ? HINTS[kind]
+            ? hintFor(kind, session.mode)
             : picked
               ? PICKED_HINT
               : PICK_HINT;
@@ -754,7 +777,10 @@ export function showEditScreen(
   const play = (): void => {
     const map = applyEdits(read, edits);
     if (findEntities(map, "green").length === 0) {
-      hint.textContent = "Paint a green hero first!";
+      hint.textContent =
+        session.mode === "slingshot"
+          ? "Paint something green to throw first!"
+          : "Paint a green hero first!";
       tool = "green";
       showChoices();
       return;
@@ -766,7 +792,15 @@ export function showEditScreen(
   // there is painting to lose.
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
-    buttons.replaceChildren(button("Fix colors", askFirst), playButton(play));
+    // Which game the drawing plays as: one button that swaps between them.
+    const game = button(GAME_NAMES[session.mode ?? "platformer"], () => {
+      session.mode = session.mode === "slingshot" ? "platformer" : "slingshot";
+      actions.onChange?.();
+      showButtons();
+      showHint();
+    });
+    game.setAttribute("aria-label", `Game: ${GAME_NAMES[session.mode ?? "platformer"]}`);
+    buttons.replaceChildren(button("Fix colors", askFirst), game, playButton(play));
     if (devSave)
       buttons.append(
         button("Save", () => {

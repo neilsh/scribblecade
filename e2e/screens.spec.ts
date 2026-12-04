@@ -368,6 +368,30 @@ test("a sticker stamps from the open shelf, and Undo takes it back", async ({ pa
   await expectFits(page, { picture: ".edit-board" });
 });
 
+test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
+  await openPhoto(page, false);
+  const game = page.getByRole("button", { name: "Game: Jump" });
+  await game.click();
+  await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+  await page.getByRole("button", { name: "Play!" }).click();
+  const stage = page.locator(".stage");
+  await expect(stage.locator("canvas")).toBeVisible();
+  await expect(page.getByLabel("Targets left")).toBeVisible();
+  // Drag back and let go: a throw.
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("The stage has no box");
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6, { steps: 4 });
+  await expect(page.locator(".aim")).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator(".aim")).toBeHidden();
+  // Back keeps the game chosen.
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
+});
+
 /** The stickers kept on the device: how many, and how many are starred and hidden. */
 async function storedShelf(page: Page): Promise<{ all: number; starred: number; hidden: number }> {
   return page.evaluate(
