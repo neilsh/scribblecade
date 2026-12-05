@@ -130,12 +130,12 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     name: "Pinball",
-    goal: "Hold to flip and hit every blue target!",
+    goal: "Pull back to launch. Hit every blue bumper!",
     colors: {
       black: "Walls the ball bounces off.",
       green: "The ball.",
-      blue: "Targets. Hit them all to win.",
-      red: "Bumpers that kick the ball away.",
+      blue: "Bumpers. Hit them all to win.",
+      red: "Danger! The ball goes back to the start.",
       purple: "Flippers. Draw them low, left and right.",
     },
     picture: [
@@ -146,12 +146,12 @@ export const GUIDES: readonly Guide[] = [
         fill: true,
       },
       { color: "green", d: dot(200, 175, 11), fill: true },
-      { color: "red", d: `${dot(150, 110, 18)} ${dot(250, 110, 18)}`, fill: true },
       {
         color: "blue",
-        d: `${box(90, 50, 30, 14)} ${box(185, 40, 30, 14)} ${box(280, 50, 30, 14)}`,
+        d: `${dot(150, 110, 18)} ${dot(250, 110, 18)} ${dot(200, 60, 16)}`,
         fill: true,
       },
+      { color: "red", d: "M40 120 L62 132 L40 144 Z M360 120 L338 132 L360 144 Z", fill: true },
     ],
   },
   {

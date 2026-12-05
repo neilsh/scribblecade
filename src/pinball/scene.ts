@@ -5,37 +5,31 @@ import type { InkShape } from "../slingshot/compile";
 import type { PinballLevel } from "./compile";
 
 /**
- * What the pinball table looks like: walls and bumpers drawn once; then the
- * things the simulation places, whose ids match its transforms: the balls
- * (placed by their bounds' center), then the flippers (by their pivot),
- * then the targets.
+ * What the pinball table looks like: walls, red and the blue bumpers drawn
+ * once; then the things the simulation places, whose ids match its
+ * transforms: the balls (placed by their bounds' center), then the
+ * flippers (by their pivot).
  */
 export function pinballScene(level: PinballLevel): SceneSetup {
   const sprites: SceneSprite[] = [];
-  for (const ball of level.balls)
+  for (const ball of level.balls) {
     sprites.push(inkSprite(sprites.length, ball, center(ball.bounds), "green"));
+  }
   for (const flipper of level.flippers) {
     sprites.push(inkSprite(sprites.length, flipper, flipper.pivot, "purple"));
-  }
-  for (const target of level.targets) {
-    sprites.push(inkSprite(sprites.length, target, center(target.bounds), "blue"));
   }
   return {
     width: level.pageWidth,
     height: level.pageHeight,
     rects: [
       ...level.walls.map((box) => ({ ...box, color: "black" as const })),
+      ...level.hazards.map((box) => ({ ...box, color: "red" as const })),
       ...level.bumpers.flatMap((bumper) =>
-        bumper.boxes.map((box) => ({ ...box, color: "red" as const })),
+        bumper.boxes.map((box) => ({ ...box, color: "blue" as const })),
       ),
     ],
     sprites,
   };
-}
-
-/** The sprite id of a target: targets come after the balls and flippers. */
-export function targetSpriteId(level: PinballLevel, target: number): number {
-  return level.balls.length + level.flippers.length + target;
 }
 
 function inkSprite(

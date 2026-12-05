@@ -22,19 +22,19 @@ export interface PinballLevel {
   readonly pageHeight: number;
   /** Black ink, merged into rectangles: static walls. */
   readonly walls: readonly Box[];
+  /** Red ink, merged into rectangles: a ball that touches it is lost. */
+  readonly hazards: readonly Box[];
   /** One per green entity: the balls. */
   readonly balls: readonly InkShape[];
-  /** One per red entity: bumpers that kick a ball away. */
+  /** One per blue entity: bumpers that kick a ball away. Light them all to win. */
   readonly bumpers: readonly InkShape[];
   /** One per purple entity. */
   readonly flippers: readonly Flipper[];
-  /** One per blue entity: hit them all to win. */
-  readonly targets: readonly InkShape[];
 }
 
 /**
  * Compiles a level map for pinball: black is walls, green entities are
- * balls, red are bumpers, purple are flippers and blue are targets.
+ * balls, blue are bumpers, purple are flippers and red is the hazard.
  */
 export function compilePinball(map: LevelMap): PinballLevel {
   const cellSize = PAGE_LONG_EDGE / Math.max(map.width, map.height);
@@ -58,10 +58,10 @@ export function compilePinball(map: LevelMap): PinballLevel {
     pageWidth,
     pageHeight: map.height * cellSize,
     walls: mergeCellRects(map, "black").map(toBox),
+    hazards: mergeCellRects(map, "red").map(toBox),
     balls: shapes("green"),
-    bumpers: shapes("red"),
+    bumpers: shapes("blue"),
     flippers: shapes("purple").map((shape) => toFlipper(shape, pageWidth, cellSize)),
-    targets: shapes("blue"),
   };
 }
 

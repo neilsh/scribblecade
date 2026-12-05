@@ -142,8 +142,8 @@ const HERD_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>>
 /** Pinball's hints, where they differ from the platformer's. */
 const PINBALL_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
   "no-hero": "No green ball yet. Paint one in green!",
-  "no-goal": "No blue target yet. Draw one to hit!",
-  ok: "Looks good! Purple is flippers. Tap Play!",
+  "no-goal": "No blue bumpers yet. Draw some to hit!",
+  ok: "Looks good! Pull back to launch the ball.",
 };
 
 function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined): string {
