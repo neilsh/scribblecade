@@ -905,7 +905,7 @@ terrain gets reused.
 - Browser tests (`e2e/`, Playwright, Chromium only) walk every screen with
   a fixture photo at phone, small phone, tablet (each both ways up), small
   window, laptop and desktop sizes. Nothing scrolls, every control is on screen, at least
-  44 px, clear of the others and of the picture, and the photo or page
+  48 px (52 px except the smallest phones' editor tools), clear of the others and of the picture, and the photo or page
   fills at least a quarter of the window.
 
 ## Roadmap
