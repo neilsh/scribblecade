@@ -66,7 +66,8 @@ describe("rule presets", () => {
       "Herd",
     ]);
     for (const game of GAME_CHOICES.slice(0, 3)) {
-      expect(presetOf(game.rules ?? stepRule(JUMP_RULES, "red"))).toBe(game.name.toLowerCase());
+      if (!game.rules) throw new Error(`${game.name} has no rules`);
+      expect(presetOf(game.rules)).toBe(game.name.toLowerCase());
     }
     expect(GAME_CHOICES.slice(3).map((game) => game.mode)).toEqual([
       "slingshot",

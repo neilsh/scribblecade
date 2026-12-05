@@ -26,7 +26,6 @@ export function openGamePicker(
       el("span", { className: "game-card-name" }, game.name),
       el("span", { className: "game-card-goal" }, guide?.goal ?? ""),
     ]);
-    card.setAttribute("aria-label", game.name);
     card.setAttribute("aria-pressed", String(game.name === current));
     card.addEventListener("click", () => {
       close();

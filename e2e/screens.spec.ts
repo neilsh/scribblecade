@@ -479,12 +479,26 @@ test("the Herd game lets the kid draw lines for the walkers", async ({ page }) =
   await expect(page.getByRole("button", { name: "Game: Herd" })).toBeVisible();
 });
 
+test("the game picker shows every game and Back keeps the game", async ({ page }) => {
+  test.slow();
+  await openPhoto(page, false);
+  await page.getByRole("button", { name: "Game: Jump" }).click();
+  const picker = page.getByRole("dialog", { name: "Pick a game" });
+  await expect(picker.locator(".game-card")).toHaveCount(7);
+  await expect(picker.locator('.game-card[aria-pressed="true"]')).toContainText("Jump");
+  await picker.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByRole("button", { name: "Game: Jump" })).toBeVisible();
+  await pickGame(page, "Maze");
+  await expect(page.getByRole("button", { name: "Game: Maze" })).toBeFocused();
+});
+
 /** Opens the game picker from the editor and picks `name`. */
 async function pickGame(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: /^Game: / }).click();
   const picker = page.getByRole("dialog", { name: "Pick a game" });
   await expect(picker).toBeVisible();
-  await picker.getByRole("button", { name, exact: true }).click();
+  await picker.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
   await expect(picker).toBeHidden();
 }
 

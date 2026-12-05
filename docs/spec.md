@@ -506,7 +506,7 @@ cheap and every run is the same.
 ## How to draw
 
 The start screen's **How to draw** button opens a guide (issue 107): one
-page per game on the game button (Jump, Maze, Roll, Throw, Pinball, Golf,
+page per game in the game picker (Jump, Maze, Roll, Throw, Pinball, Golf,
 Herd), each with a sample drawing in the five key colors, one line on how
 the game plays, and one short line per color on what it does there. The
 lines follow this spec's rules tables. Print prints the page without its

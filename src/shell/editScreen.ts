@@ -960,6 +960,8 @@ export function showEditScreen(
         actions.onChange?.();
         showButtons();
         showHint();
+        // The old game button is gone, so put focus on the new one.
+        buttons.querySelector<HTMLElement>('[aria-label^="Game: "]')?.focus();
       });
     });
     game.setAttribute("aria-label", `Game: ${name}`);
