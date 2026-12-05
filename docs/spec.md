@@ -182,8 +182,9 @@ The notes below are what the preset was built from.
 The platformer's world rules above are the **Jump** preset of a few rule
 toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
 saved with the level (`rules`; Jump when missing). A named preset is shown
-to the kid as a game: the editor's game button steps through Jump, Maze and
-Throw (the slingshot, a separate game on its own engine); "My rules" goes
+to the kid as a game: the editor's game button steps through Jump, Maze,
+Throw (the slingshot, a separate game on its own engine) and Golf (also
+its own engine); "My rules" goes
 on to Maze, replacing them. In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
@@ -402,6 +403,27 @@ The upper two stay out of reach.
 Open: purple drawn as outlines stays hollow (only its ink is solid), and
 one huge purple shape, like the fixture's dome, is one body. Red-violet
 reading as black is a color-reading issue.
+
+## Golf rules table
+
+Neil approved golf as the next game (2026-12-05, issue 98). Mini golf seen
+from above: nothing falls. It reuses Throw's aim: drag back anywhere on the
+page and let go, up to the same longest pull; the arrows and Space work as
+in Throw.
+
+| Drawn                     | Becomes                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| Black line, shape or text | Walls: the ball bounces off them. The page's four edges are walls too.                          |
+| The biggest green figure  | The **ball**, a circle as wide as the figure's narrow side (clamped). Other green is drawing.   |
+| Blue shape                | A **hole**. The ball drops in when its center is over blue ink and it is rolling slowly enough. |
+| Red ink                   | **Water**: the ball goes back to where it was hit from, and that costs one more stroke.         |
+| Purple shape              | A **block** the ball can push; it slides and slows down.                                        |
+
+A **stroke** is one hit. The ball rolls, slows down and stops; once stopped
+it can be hit again. A full pull rolls it about one page long edge on open
+paper. The play screen counts strokes and ends with "Hole in one!" or how
+many hits it took; fewest strokes is best. A drawing with no blue is free
+play. In the editor, the hints ask for a green ball and a blue hole.
 
 ## Level format
 

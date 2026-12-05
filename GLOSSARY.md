@@ -104,7 +104,7 @@ A **Photo** used only to measure the vision pipeline, never to tune it.
 ## Play
 
 **Game mode**:
-A way to play a **Level** (platformer, maze, slingshot, pinball) that assigns
+A way to play a **Level** (platformer, maze, slingshot, golf, pinball) that assigns
 a role to each **Key color**.
 _Avoid_: Game type, genre
 

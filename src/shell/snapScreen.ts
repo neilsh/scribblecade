@@ -22,6 +22,7 @@ import {
 } from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
+import { playGolf } from "./golfScreen";
 import { playSlingshot } from "./slingshotScreen";
 import { isGameMode } from "../level/game-mode";
 import { validRules } from "../platformer/rules";
@@ -757,6 +758,10 @@ export function mountSnapScreen(root: HTMLElement): void {
     };
     if (session.mode === "slingshot") {
       playSlingshot(root, map, back, look).catch(fail);
+      return;
+    }
+    if (session.mode === "golf") {
+      playGolf(root, map, back, look).catch(fail);
       return;
     }
     const tweak = {

@@ -32,6 +32,7 @@ import {
   type LevelMap,
 } from "../level/level-map";
 import { checkLevel, type LevelProblem } from "../platformer/check";
+import { checkGolf } from "../golf/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
 import { JUMP_RULES, nextGame, presetOf, type Rules, stepRule } from "../platformer/rules";
@@ -93,6 +94,7 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
 /** What the kid sees a level's game called, on the button that swaps them. */
 function gameName(mode: GameMode | undefined, rules: Rules | undefined): string {
   if (mode === "slingshot") return "Throw";
+  if (mode === "golf") return "Golf";
   const preset = presetOf(rules ?? JUMP_RULES);
   return preset === "maze" ? "Maze" : preset === "jump" ? "Jump" : "My rules";
 }
@@ -113,8 +115,16 @@ const SLINGSHOT_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", stri
   ok: "Looks good! Tap Play to throw.",
 };
 
+/** Golf's hints, where they differ from the platformer's. */
+const GOLF_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
+  "no-hero": "No green ball yet. Paint one!",
+  "no-goal": "No blue hole yet. Draw one to aim for!",
+  ok: "Looks good! Tap Play to putt.",
+};
+
 function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined): string {
-  return (mode === "slingshot" ? SLINGSHOT_HINTS[kind] : undefined) ?? HINTS[kind];
+  const own = mode === "slingshot" ? SLINGSHOT_HINTS : mode === "golf" ? GOLF_HINTS : {};
+  return own[kind] ?? HINTS[kind];
 }
 
 /** The hint with the Stickers tool, when nothing is wrong. */
@@ -207,9 +217,13 @@ export function showEditScreen(
    * what is picked.
    */
   const showHint = (): void => {
-    const problems = (session.mode === "slingshot" ? checkSlingshot : checkLevel)(
-      applyEdits(read, edits),
-    );
+    const problems = (
+      session.mode === "slingshot"
+        ? checkSlingshot
+        : session.mode === "golf"
+          ? checkGolf
+          : checkLevel
+    )(applyEdits(read, edits));
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
       kind !== "ok"
@@ -724,7 +738,7 @@ export function showEditScreen(
         pickedRow.append(keep);
       }
       // Red's own rules, over the level's, in the platformer.
-      if (current.color === "red" && session.mode !== "slingshot") {
+      if (current.color === "red" && (session.mode ?? "platformer") === "platformer") {
         const rules = session.rules ?? JUMP_RULES;
         const props = propsOf(entityEdits, current.cells);
         const sendsBack = props.sendsBack ?? rules.red === "sendsBack";
@@ -876,7 +890,9 @@ export function showEditScreen(
       hint.textContent =
         session.mode === "slingshot"
           ? "Paint something green to throw first!"
-          : "Paint a green hero first!";
+          : session.mode === "golf"
+            ? "Paint a green ball first!"
+            : "Paint a green hero first!";
       tool = "green";
       showChoices();
       return;
@@ -889,7 +905,7 @@ export function showEditScreen(
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
     // Which game the drawing plays as: one button that steps through Jump,
-    // Maze and Throw. Jump and Maze are presets of the rule toggles.
+    // Maze, Throw and Golf. Jump and Maze are presets of the rule toggles.
     const name = gameName(session.mode, session.rules);
     const game = button(name, () => {
       const next = nextGame(session.mode, session.rules);
@@ -920,7 +936,7 @@ export function showEditScreen(
   // button then says "My rules" unless they match a preset.
   const rulesRow = el("div", { className: "buttons rules" });
   const showRules = (): void => {
-    rulesRow.hidden = !isDetailed() || session.mode === "slingshot";
+    rulesRow.hidden = !isDetailed() || (session.mode ?? "platformer") !== "platformer";
     if (rulesRow.hidden) return;
     const toggle = (name: keyof Rules): HTMLButtonElement => {
       const rules = session.rules ?? JUMP_RULES;
