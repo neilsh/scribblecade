@@ -46,7 +46,8 @@ describe("photoLook", () => {
     // The middle cell was painted, so it is drawn flat; with nothing painted
     // it would be clear.
     expect(pixel(look, 1, 0)).toEqual([...rgb(INK_COLORS.green), 255]);
-    const read = levelMapFromRows(["gg."]);
+    // Paper cells away from any ink stay clear.
+    const read = levelMapFromRows(["g.."]);
     const unpainted = photoLook(page, read, read).image;
     expect(pixel(unpainted, 1, 0)[3]).toBe(0);
     expect(pixel(unpainted, 2, 0)).toEqual([0, 0, 0, 0]);
@@ -77,9 +78,44 @@ describe("photoLook", () => {
   it("spreads each cell over the pixels it covers", () => {
     // Two cells over four pixels: each cell covers two.
     const page = image([[GREEN, GREEN, GREEN, GREEN]]);
+    const map = levelMapFromRows([".g"]);
+    // The first two pixels' ink belongs to the green cell beside them.
+    const look = photoLook(page, map, map);
+    expect([...(look.owners ?? [])]).toEqual([1, 1, 1, 1]);
+  });
+
+  it("lets dark ink in a paper cell join the ink cell beside it", () => {
+    // Two cells over four pixels; the stroke runs one pixel into the paper cell.
+    const page = image([[GREEN, GREEN, GREEN, WHITE]]);
     const map = levelMapFromRows(["g."]);
-    const look = photoLook(page, map, map).image;
-    expect([0, 1, 2, 3].map((x) => pixel(look, x, 0)[3])).toEqual([255, 255, 0, 0]);
+    const look = photoLook(page, map, map);
+    expect(pixel(look.image, 2, 0)).toEqual([...GREEN, 255]);
+    expect([...(look.owners ?? [])]).toEqual([0, 0, 0, -1]);
+    const piece = cutLook(look, 4, 2, [{ x: 0, y: 0, width: 2, height: 2 }], { x: 0, y: 0 });
+    expect(piece).toMatchObject({ x: 0, width: 3 });
+  });
+
+  it("keeps pale spill, and spill beside painted cells, clear", () => {
+    const faint = [223, 223, 239] as const;
+    const page = image([[GREEN, GREEN, faint, GREEN]]);
+    const read = levelMapFromRows(["g."]);
+    expect(pixel(photoLook(page, read, read).image, 2, 0)[3]).toBe(0);
+    const painted = photoLook(page, read, levelMapFromRows(["r."])).image;
+    expect(pixel(painted, 3, 0)[3]).toBe(0);
+  });
+
+  it("keeps erased ink clear, even beside ink", () => {
+    const page = image([[GREEN, GREEN, GREEN, GREEN]]);
+    const look = photoLook(page, levelMapFromRows(["gg"]), levelMapFromRows(["g."]));
+    expect([...(look.owners ?? [])]).toEqual([0, 0, -1, -1]);
+  });
+
+  it("cuts by cell when a look has no owners", () => {
+    const page = image([[GREEN, GREEN, GREEN, GREEN]]);
+    const map = levelMapFromRows([".g"]);
+    const { owners: _owners, ...plain } = photoLook(page, map, map);
+    const piece = cutLook(plain, 4, 2, [{ x: 2, y: 0, width: 2, height: 2 }], { x: 0, y: 0 });
+    expect(piece).toMatchObject({ x: 2, width: 2 });
   });
 
   it("refuses maps of different sizes", () => {

@@ -64,8 +64,10 @@ Rules:
   of that entity.
 - Hero pieces do not push each other.
 - A hero piece collects a goal by touching any of its ink; the goal
-  vanishes and the counter goes down. Collecting the last one wins: a "You
-  win!" message with Play again, and nothing moves meanwhile. A level with
+  vanishes and the counter goes down. Collecting the last one wins: a
+  big celebration (confetti raining down and popping up from the bottom
+  corners, a fanfare, and a bouncing "You win!" with Play again), and
+  nothing moves meanwhile. A level with
   no blue can't be won.
 - Red is not solid. A hero piece that overlaps red ink vanishes on the spot
   ("destroyed"); the others play on. One sound each plays for collecting a
@@ -187,10 +189,11 @@ The notes below are what the preset was built from.
 The platformer's world rules above are the **Jump** preset of a few rule
 toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
 saved with the level (`rules`; Jump when missing). A named preset is shown
-to the kid as a game: the editor's game button opens a picker showing every game as its How to
-draw picture: Jump, Maze, Roll, Throw (the slingshot, a separate game on its
+to the kid as a game: the editor's game button opens a picker showing every game as its
+How to draw picture: Jump, Maze, Roll, Throw (the slingshot, a separate game on its
 own engine), Pinball, Golf and Herd (each also on its own engine). Picking a
-preset replaces "My rules". In Detailed mode
+preset replaces "My rules". A new photo starts on the game the kid last picked on this device (kept in local
+storage; Jump when none); saved levels keep their own game. In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
 
@@ -540,7 +543,10 @@ editor, a moment after each change, before play, and when the app is hidden.
 One photo is one saved level: going back to the corners or check step and
 on again saves over it. Undo history is not saved. The start screen's
 **My levels** opens the gallery: each saved level as its evened page with
-its ink, last saved first. Tapping one plays it (or opens the editor if it
+its ink, last saved first, with a strip under it showing its game's little
+picture and name (Jump's picture for a platformer on its own rules, named
+"My rules") and when it was saved ("Today", "Yesterday" or a short date).
+Tapping one plays it (or opens the editor if it
 has no hero yet), and Back from play goes on to edit it (Back from the editor goes to the
 check step, as for a new photo). Each saved level is one record (version 1, `src/saving/saved-level.ts`)
 with the photo (downscaled as loaded), page and evened page as JPEG files
@@ -610,7 +616,10 @@ Layers, each testable on its own:
    the kid drew it: each entity shows the light-evened photo's own pixels
    inside its cells, so the marker's texture and shading stay, and pixels
    paler than about half-way to white are drawn see-through so paper
-   showing through a scribble never hides what moves behind it. Cells the
+   showing through a scribble never hides what moves behind it. Edges follow
+   the marker, not the cell grid: dark ink spilling into a paper cell is
+   drawn with the ink cell beside it and moves with it, while physics stays
+   on the cells. Cells the
    kid painted are drawn flat in the key color's ink, as is a hand-made
    level. Color reading and roles don't change. The play screen turns the
    simulation's events into sounds (synthesized with Web Audio, so there
@@ -776,8 +785,16 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   (scaled by area for smaller maps); the only thing of its color is never one. The edit step marks the first problem
   that has a fix, even under a hint about another one, and shows Erase red or Clean up, which erases the marked
   cells as one Undo step. Nothing is fixed without the tap, and saved
-  levels are not rechecked by themselves. No fixture had an unreachable
-  goal or a gap in a wall, so those fixes wait for a drawing that needs them.
+  levels are not rechecked by themselves. In Maze and Roll (no
+  gravity), a blue goal that black walls shut off from every hero piece is
+  walled in: the hint says so and the goal is marked, and the kid erases
+  some black to open a path. It is walled in when no path for the middle
+  of the narrowest hero piece's collision box (its short side, less a cell
+  to spare) gets within that half-width of it; red and purple don't block,
+  and a crack too thin for the hero doesn't count as a path. Jump is not
+  checked, since what a jump reaches is too hard to tell for sure. No
+  fixture had a gap in a wall, so closing gaps waits for a drawing that
+  needs it.
 - The play screen has a Restart button beside Back that puts hero pieces,
   goals and pushables back to their start at any time. Both sit in a strip
   above the page, or stacked at the top of the left buttons' column on a
@@ -794,7 +811,9 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   the win sound.
 - Juice: a sparkle where a goal is collected, a puff where a hero piece is
   destroyed, a little dust when one lands from a fall or jump or double
-  jumps, and on a win confetti over the page before "You win!" pops in.
+  jumps, and on a win confetti raining over the page and popping up from
+  both bottom corners, a fanfare, then a bouncing "You win!". Every game
+  wins this same way.
   Effects come from a fixed pool of particles in the renderer, driven by
   the simulation's events.
 - Build only the platformer. Extract a game-mode interface when the second
@@ -963,5 +982,5 @@ level with a few manual fixes at most.
 
 ### Step 4. Next
 
-Auto-fix (red at start and specks done, issue 80), maze (as rule toggles, issue 88) and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
+Auto-fix (red at start, specks and walled-in goals done, issue 80), maze (as rule toggles, issue 88) and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
 renderer.

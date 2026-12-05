@@ -1,8 +1,12 @@
 import { applyEdits } from "../level/edits";
+import { gameName, GAME_CHOICES } from "../platformer/rules";
 import type { SavedLevel } from "../saving/saved-level";
 import { isDetailed, setDetailed } from "./detailed";
 import { button, el } from "./dom";
 import { fillInk } from "./editScreen";
+import { guidePicture } from "./guidePicture";
+import { GUIDES } from "./guides";
+import { savedWhen } from "./savedWhen";
 
 /** How long a grown-up holds the Grown-ups button to turn Detailed mode on. */
 const HOLD_MS = 1500;
@@ -42,8 +46,10 @@ export function showGalleryScreen(
     grid.replaceChildren(
       ...levels.map((level, n) => {
         const card = el("button", { type: "button", className: "level-card" });
-        card.setAttribute("aria-label", `Level ${String(n + 1)}`);
-        card.append(levelPicture(level));
+        const game = gameName(level.mode, level.rules);
+        const when = savedWhen(level.savedAt, Date.now(), "en");
+        card.setAttribute("aria-label", `Level ${String(n + 1)}: ${game}, ${when}`);
+        card.append(levelPicture(level), levelLabel(game, when));
         card.addEventListener("click", () => {
           actions.onOpen(level);
         });
@@ -173,4 +179,23 @@ function levelPicture(level: SavedLevel): HTMLCanvasElement {
   };
   void drawPage();
   return canvas;
+}
+
+/**
+ * The strip under a level's picture: its game's little picture and name,
+ * and when it was last saved. Screen readers get these from the card's label.
+ */
+function levelLabel(game: string, when: string): HTMLElement {
+  // "My rules" is a platformer with its own toggles: show it with Jump's picture.
+  const known = GAME_CHOICES.some((choice) => choice.name === game) ? game : "Jump";
+  const guide = GUIDES.find((g) => g.name === known);
+  const icon = guide ? [guidePicture(guide)] : [];
+  for (const picture of icon) picture.classList.add("level-game-icon");
+  const label = el("span", { className: "level-label" }, [
+    ...icon,
+    el("span", { className: "level-game" }, game),
+    el("span", { className: "level-when" }, when),
+  ]);
+  label.setAttribute("aria-hidden", "true");
+  return label;
 }

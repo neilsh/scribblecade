@@ -7,6 +7,7 @@ import {
   JUMP_RULES,
   MAZE_RULES,
   GAME_CHOICES,
+  gameName,
   presetOf,
   ROLL_RULES,
   type Rules,
@@ -468,5 +469,15 @@ describe("red that patrols in Maze", () => {
     // From wall to wall: the page is 16 units wide.
     expect(Math.max(...xs)).toBeGreaterThan(15);
     expect(Math.min(...xs)).toBeLessThan(1);
+  });
+});
+
+describe("gameName", () => {
+  it("names each game the way the picker does", () => {
+    expect(gameName(undefined, undefined)).toBe("Jump");
+    expect(gameName("platformer", MAZE_RULES)).toBe("Maze");
+    expect(gameName("slingshot", undefined)).toBe("Throw");
+    expect(gameName("herd", undefined)).toBe("Herd");
+    expect(gameName("platformer", { ...JUMP_RULES, red: "sendsBack" })).toBe("My rules");
   });
 });

@@ -237,7 +237,7 @@ export function redAtHeroStarts(map: LevelMap): number[] {
 }
 
 /** Where each hero piece's collision box starts, in world units. */
-function findHeroStarts(map: LevelMap): Box[] {
+export function findHeroStarts(map: LevelMap): Box[] {
   const cellSize = cellSizeOf(map);
   return findEntities(map, "green").map(({ bounds }) =>
     heroBox({
@@ -277,7 +277,7 @@ function splitRed(
 }
 
 /** The size of one cell in world units. */
-function cellSizeOf(map: LevelMap): number {
+export function cellSizeOf(map: LevelMap): number {
   return PAGE_LONG_EDGE / Math.max(map.width, map.height);
 }
 

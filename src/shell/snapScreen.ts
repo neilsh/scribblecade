@@ -33,6 +33,7 @@ import { decodePicture, encodePicture } from "./pictures";
 import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../saving/level-export";
 import { showOops } from "./oops";
 import { showGalleryScreen } from "./galleryScreen";
+import { lastGame } from "./lastGame";
 import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
 import { collectStickers } from "../level/stickers";
@@ -709,6 +710,12 @@ export function mountSnapScreen(root: HTMLElement): void {
           evenPage: check.light,
           map: check.map,
         });
+        // A new photo plays the game the kid last picked.
+        const remembered = lastGame();
+        if (remembered) {
+          session.mode = remembered.mode;
+          if (remembered.rules) session.rules = remembered.rules;
+        }
         if (photo && lastCorners) {
           levelId ??= crypto.randomUUID();
           sources.set(session, { id: levelId, shot: { photo, corners: lastCorners } });
