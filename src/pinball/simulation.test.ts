@@ -138,6 +138,44 @@ describe("pinball", () => {
     sim.free();
   });
 
+  it("loses a fast ball at a thin red line", async () => {
+    // 128 cells across: an eighth of a world unit per cell, red one cell thick.
+    const rows = Array.from({ length: 64 }, (_, y) =>
+      y < 2 ? "gg" + ".".repeat(126) : y === 62 ? "r".repeat(128) : ".".repeat(128),
+    );
+    const sim = await createPinballSimulation(compilePinball(levelMapFromRows(rows)));
+    let lostAt: number | undefined;
+    sim.step({ pull: { x: 0, y: -MAX_PULL } });
+    for (let i = 0; i < 3 * STEPS_PER_SECOND && lostAt === undefined; i++) {
+      sim.step();
+      for (const event of sim.events) if (event.type === "lost") lostAt = event.y;
+    }
+    // Lost on the red, not off the bottom of the page.
+    expect(lostAt).toBeLessThan(62 / 8);
+    sim.free();
+  });
+
+  it("waits for every ball to be down before the next launch", async () => {
+    const sim = await table({
+      2: "...gg.......................gg..",
+      3: "...gg.......................gg..",
+      8: "..rrrr..........................",
+      12: "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    });
+    sim.step(UP(0.2));
+    let lost = false;
+    for (let i = 0; i < 2 * STEPS_PER_SECOND && !lost; i++) {
+      sim.step();
+      lost = sim.events.some((event) => event.type === "lost");
+    }
+    expect(lost).toBe(true);
+    // The other ball still rolls on the floor, so no launch yet.
+    expect(sim.ready).toBe(false);
+    const events = run(sim, 0.2, UP());
+    expect(events).not.toContainEqual({ type: "launched" });
+    sim.free();
+  });
+
   it("kicks a ball off a blue bumper and lights it", async () => {
     const sim = await table({
       2: "...gg...........................",

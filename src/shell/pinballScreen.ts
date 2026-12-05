@@ -170,8 +170,11 @@ export async function playPinball(
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Arrows and Space would otherwise scroll the page.
     event.preventDefault();
-    // Space with a ball waiting launches it straight up.
-    if (code === "Space" && simulation.ready && end.hidden) toLaunch = KEY_PULL;
+    // Space with the balls waiting launches them straight up.
+    if (code === "Space" && simulation.ready && end.hidden) {
+      if (!event.repeat) toLaunch = KEY_PULL;
+      return;
+    }
     heldKeys.add(code);
   };
   const onKeyUp = (event: KeyboardEvent): void => {
@@ -200,13 +203,13 @@ export async function playPinball(
   };
 
   const sounds = createSounds(window);
-  const showTargetsLeft = (): void => {
+  const showUnlit = (): void => {
     counter.hidden = level.bumpers.length === 0;
     counter.textContent = String(simulation.unlit);
   };
   const playAgain = (): void => {
     simulation.restart();
-    showTargetsLeft();
+    showUnlit();
     end.hidden = true;
     cornerButtons.hidden = false;
     pointers.clear();
@@ -219,14 +222,14 @@ export async function playPinball(
   const restart = button("↻", "corner-button", playAgain);
   restart.setAttribute("aria-label", "Restart");
   cornerButtons.append(restart);
-  showTargetsLeft();
+  showUnlit();
   const handle = (event: PinballEvent): void => {
     switch (event.type) {
       case "bumped":
         if (event.lit) {
           sounds.play(event.lit.left === 0 ? "win" : "collect");
           renderer.effect("collect", event.x, event.y, "blue");
-          showTargetsLeft();
+          showUnlit();
         } else {
           renderer.effect("land", event.x, event.y, "blue");
         }

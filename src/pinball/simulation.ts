@@ -42,7 +42,7 @@ export interface PinballInput {
   readonly left?: boolean;
   readonly right?: boolean;
   /**
-   * A pull let go: every ball waiting at its start is launched the other
+   * A pull let go: once every ball waits at its start, all are launched the other
    * way, faster the farther, up to `MAX_PULL` (see `launchVelocity`).
    */
   readonly pull?: Vector;
@@ -78,7 +78,7 @@ export interface PinballSimulation {
   readonly tick: number;
   /** What happened during the last step. Replaced on every step. */
   readonly events: readonly PinballEvent[];
-  /** Whether a ball waits at its start to be launched. */
+  /** Whether every ball waits at its start to be launched together. */
   readonly ready: boolean;
   /** Where the first waiting ball sits, for the aim line. */
   readonly launcher: Vector;
@@ -156,7 +156,9 @@ export async function createPinballSimulation(level: PinballLevel): Promise<Pinb
       world.createCollider(boxDesc(box, { x: 0, y: 0 }).setRestitution(0.3).setFriction(0.1));
     }
     for (const box of level.hazards) {
-      const collider = world.createCollider(boxDesc(box, { x: 0, y: 0 }).setSensor(true));
+      // Solid, not a sensor, so continuous collision stops a fast ball at
+      // thin red as at thin black, and the contact loses it.
+      const collider = world.createCollider(boxDesc(box, { x: 0, y: 0 }));
       owners.set(collider.handle, { kind: "hazard" });
     }
     level.bumpers.forEach((bumper, index) => {
@@ -199,7 +201,7 @@ export async function createPinballSimulation(level: PinballLevel): Promise<Pinb
   const launch = (pull: Vector): void => {
     const velocity = launchVelocity(pull);
     const ready = waiting();
-    if ((velocity.x === 0 && velocity.y === 0) || ready.length === 0) return;
+    if ((velocity.x === 0 && velocity.y === 0) || ready.length !== balls.length) return;
     for (const ball of ready) {
       ball.body.setBodyType(RigidBodyType.Dynamic, true);
       ball.body.recomputeMassPropertiesFromColliders();
@@ -271,14 +273,12 @@ export async function createPinballSimulation(level: PinballLevel): Promise<Pinb
         if (won || ball.body.isFixed()) return;
         const collider = ball.body.collider(0);
         if (ball.cooldown > 0) ball.cooldown -= 1;
+        let burned = false;
         world.contactPairsWith(collider, (other) => {
           const owner = owners.get(other.handle);
-          if (owner?.kind !== "bumper" || ball.cooldown > 0 || !touching(collider, other)) return;
-          bump(ball, owner.index);
-        });
-        let burned = false;
-        world.intersectionPairsWith(collider, (other) => {
-          if (owners.get(other.handle)?.kind === "hazard") burned = true;
+          if (!owner || !touching(collider, other)) return;
+          if (owner.kind === "hazard") burned = true;
+          else if (ball.cooldown === 0 && !burned) bump(ball, owner.index);
         });
         const at = ball.body.translation();
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- the callback above may have set it
@@ -305,7 +305,9 @@ export async function createPinballSimulation(level: PinballLevel): Promise<Pinb
       return events;
     },
     get ready() {
-      return !won && waiting().length > 0;
+      // Only once every ball is down, so a touch still works the flippers
+      // while any ball is in play.
+      return !won && balls.length > 0 && waiting().length === balls.length;
     },
     get launcher() {
       return waiting()[0]?.start ?? { x: 0, y: 0 };
