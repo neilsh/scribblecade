@@ -21,7 +21,33 @@ export interface Look {
   /** Cells across and down the level map. */
   readonly columns: number;
   readonly rows: number;
+  /**
+   * The cell each pixel's ink belongs to, by cell index, or -1 for none.
+   * Usually the cell the pixel lies in, but ink spilling into a paper cell
+   * belongs to the ink cell beside it (see `photoLook`). Without it, every
+   * pixel belongs to the cell it lies in.
+   */
+  readonly owners?: Int32Array;
 }
+
+/**
+ * How dark a pixel in a paper cell must be, as a share of
+ * `OPAQUE_BELOW_WHITE`, to join the ink cell beside it: about as dark as
+ * the vision pipeline needs to call a pixel ink.
+ */
+const MIN_SPILL = 0.5;
+
+/** Neighbor offsets, sides before corners, so a side wins a tie. */
+const NEIGHBORS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
 
 /**
  * How the ink looks, as the kid drew it: a picture of the whole page, the
@@ -38,6 +64,11 @@ export interface Look {
  *
  * Photo pixels fade to clear as they get closer to white paper (see
  * `OPAQUE_BELOW_WHITE`), keeping exactly the photo's shade over white.
+ *
+ * Shapes follow the marker's own edge, not the cell grid: a dark enough
+ * pixel in a cell read as paper (see `MIN_SPILL`) joins the nearest ink cell among
+ * the eight beside it, if that cell is as the photo read it, and moves with
+ * it. The level map, and so the physics, stay on the cell grid.
  */
 export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look {
   if (read.width !== map.width || read.height !== map.height) {
@@ -47,13 +78,26 @@ export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look 
   const out = new Uint8ClampedArray(width * height * 4);
   const columns = cellIndexes(width, map.width);
   const rows = cellIndexes(height, map.height);
+  const owners = new Int32Array(width * height).fill(-1);
   for (let y = 0; y < height; y++) {
-    const row = (rows[y] ?? 0) * map.width;
+    const cy = rows[y] ?? 0;
     for (let x = 0; x < width; x++) {
-      const cell = row + (columns[x] ?? 0);
-      const code = map.cells[cell] ?? EMPTY_CELL;
-      if (code === EMPTY_CELL) continue;
+      const cx = columns[x] ?? 0;
+      let cell = cy * map.width + cx;
+      let code = map.cells[cell] ?? EMPTY_CELL;
       const i = (y * width + x) * 4;
+      if (code === EMPTY_CELL) {
+        // Ink the kid erased stays erased.
+        if ((read.cells[cell] ?? EMPTY_CELL) !== EMPTY_CELL) continue;
+        const darkest = Math.min(data[i] ?? 255, data[i + 1] ?? 255, data[i + 2] ?? 255);
+        if (255 - darkest < MIN_SPILL * OPAQUE_BELOW_WHITE) continue;
+        const px = ((x + 0.5) * map.width) / width;
+        const py = ((y + 0.5) * map.height) / height;
+        cell = spillOwner(map, read, cx, cy, px, py);
+        if (cell < 0) continue;
+        code = map.cells[cell] ?? EMPTY_CELL;
+      }
+      owners[y * width + x] = cell;
       if (code !== read.cells[cell]) {
         const color = INK_COLORS[KEY_COLORS[code - 1] ?? "black"];
         out[i] = color >> 16;
@@ -74,7 +118,40 @@ export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look 
       out[i + 3] = alpha * 255;
     }
   }
-  return { image: { width, height, data: out }, columns: map.width, rows: map.height };
+  return { image: { width, height, data: out }, columns: map.width, rows: map.height, owners };
+}
+
+/**
+ * The ink cell beside paper cell (`cx`, `cy`) nearest the point (`px`,
+ * `py`), in cell units, that the photo read as it is played; -1 for none.
+ */
+function spillOwner(
+  map: LevelMap,
+  read: LevelMap,
+  cx: number,
+  cy: number,
+  px: number,
+  py: number,
+): number {
+  let best = -1;
+  let bestDistance = Infinity;
+  for (const [dx, dy] of NEIGHBORS) {
+    const nx = cx + dx;
+    const ny = cy + dy;
+    if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
+    const cell = ny * map.width + nx;
+    const code = map.cells[cell] ?? EMPTY_CELL;
+    if (code === EMPTY_CELL || code !== read.cells[cell]) continue;
+    // From the point to the nearest spot in that cell.
+    const ox = Math.max(nx - px, 0, px - nx - 1);
+    const oy = Math.max(ny - py, 0, py - ny - 1);
+    const distance = ox * ox + oy * oy;
+    if (distance < bestDistance) {
+      best = cell;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }
 
 /**
@@ -107,7 +184,7 @@ interface Rect {
  * piece is placed relative to `at`. Undefined when no pixel falls inside.
  */
 export function cutLook(
-  { image: look, columns, rows }: Look,
+  { image: look, columns, rows, owners }: Look,
   pageWidth: number,
   pageHeight: number,
   rects: readonly Rect[],
@@ -115,31 +192,69 @@ export function cutLook(
 ): LookPiece | undefined {
   const sx = look.width / pageWidth;
   const sy = look.height / pageHeight;
-  // Each rectangle's cells, then the pixels in them, in whole numbers so
-  // that pixels split between cells exactly as in `photoLook`.
-  const across = (x: number) =>
-    firstPixel(Math.round((x * columns) / pageWidth), columns, look.width);
-  const down = (y: number) => firstPixel(Math.round((y * rows) / pageHeight), rows, look.height);
-  const spans = rects.map((rect) => ({
-    x0: across(rect.x),
-    x1: across(rect.x + rect.width),
-    y0: down(rect.y),
-    y1: down(rect.y + rect.height),
-  }));
-  const shown = spans.filter((span) => span.x0 < span.x1 && span.y0 < span.y1);
-  if (shown.length === 0) return undefined;
-  const left = Math.min(...shown.map((span) => span.x0));
-  const top = Math.min(...shown.map((span) => span.y0));
-  const width = Math.max(...shown.map((span) => span.x1)) - left;
-  const height = Math.max(...shown.map((span) => span.y1)) - top;
+  // Each rectangle's cells, in whole numbers so that pixels split between
+  // cells exactly as in `photoLook`.
+  const spans = rects
+    .map((rect) => ({
+      c0: Math.max(0, Math.round((rect.x * columns) / pageWidth)),
+      c1: Math.min(columns, Math.round(((rect.x + rect.width) * columns) / pageWidth)),
+      r0: Math.max(0, Math.round((rect.y * rows) / pageHeight)),
+      r1: Math.min(rows, Math.round(((rect.y + rect.height) * rows) / pageHeight)),
+    }))
+    .filter((span) => span.c0 < span.c1 && span.r0 < span.r1);
+  if (spans.length === 0) return undefined;
+  // The cells, one wider all round for ink that spilled out of them.
+  const c0 = Math.max(0, Math.min(...spans.map((span) => span.c0)) - 1);
+  const c1 = Math.min(columns, Math.max(...spans.map((span) => span.c1)) + 1);
+  const r0 = Math.max(0, Math.min(...spans.map((span) => span.r0)) - 1);
+  const r1 = Math.min(rows, Math.max(...spans.map((span) => span.r1)) + 1);
+  const across = c1 - c0;
+  const mine = new Uint8Array(across * (r1 - r0));
+  for (const span of spans) {
+    for (let r = span.r0; r < span.r1; r++) {
+      const row = (r - r0) * across - c0;
+      mine.fill(1, row + span.c0, row + span.c1);
+    }
+  }
+  const owns = (cell: number): boolean => {
+    const c = (cell % columns) - c0;
+    const r = Math.floor(cell / columns) - r0;
+    return c >= 0 && r >= 0 && c < across && r < r1 - r0 && mine[r * across + c] === 1;
+  };
+  const x0 = firstPixel(c0, columns, look.width);
+  const x1 = firstPixel(c1, columns, look.width);
+  const y0 = firstPixel(r0, rows, look.height);
+  const y1 = firstPixel(r1, rows, look.height);
+  const pixelColumns = cellIndexes(look.width, columns);
+  const pixelRows = cellIndexes(look.height, rows);
+  const span = x1 - x0;
+  const kept = new Uint8Array(span * (y1 - y0));
+  let left = x1;
+  let right = x0;
+  let top = y1;
+  let bottom = y0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const owner = owners
+        ? (owners[y * look.width + x] ?? -1)
+        : (pixelRows[y] ?? 0) * columns + (pixelColumns[x] ?? 0);
+      if (owner < 0 || !owns(owner)) continue;
+      kept[(y - y0) * span + x - x0] = 1;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y + 1);
+    }
+  }
+  if (left >= right) return undefined;
+  const width = right - left;
+  const height = bottom - top;
   const data = new Uint8ClampedArray(width * height * 4);
-  for (const span of shown) {
-    for (let y = span.y0; y < span.y1; y++) {
-      const from = (y * look.width + span.x0) * 4;
-      data.set(
-        look.data.subarray(from, from + (span.x1 - span.x0) * 4),
-        ((y - top) * width + span.x0 - left) * 4,
-      );
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
+      if (kept[(y - y0) * span + x - x0] !== 1) continue;
+      const from = (y * look.width + x) * 4;
+      data.set(look.data.subarray(from, from + 4), ((y - top) * width + x - left) * 4);
     }
   }
   return {
