@@ -107,7 +107,7 @@ export const GUIDES: readonly Guide[] = [
     goal: "Pull back, let go, and knock down every blue thing!",
     colors: {
       black: "The ground. Things bounce off it.",
-      green: "Faces to throw, one at a time.",
+      green: "Things to throw, one at a time.",
       blue: "Targets. Hit them all to win.",
       red: "Fire! A throw that hits it is gone.",
       purple: "A tower that falls when hit.",
@@ -136,7 +136,7 @@ export const GUIDES: readonly Guide[] = [
       green: "The ball.",
       blue: "Targets. Hit them all to win.",
       red: "Bumpers that kick the ball away.",
-      purple: "Flippers, one on each side.",
+      purple: "Flippers. Draw them low, left and right.",
     },
     picture: [
       { color: "black", d: "M40 250 V30 Q200 -10 360 30 V250 M40 190 L130 225 M360 190 L270 225" },

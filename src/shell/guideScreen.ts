@@ -45,14 +45,13 @@ function swatch(color: KeyColor): HTMLSpanElement {
  * to keep beside the paper while drawing.
  */
 export function showGuideScreen(root: HTMLElement, onBack: () => void, start = 0): void {
-  const show = (index: number): void => {
+  const show = (index: number, focus = false): void => {
     const guide = GUIDES[index] ?? GUIDES[0];
     if (!guide) return;
     const tabs = GUIDES.map((other, i) => {
       const tab = button(other.name, () => {
-        show(i);
+        show(i, true);
       });
-      tab.classList.add("small-button");
       tab.setAttribute("aria-pressed", String(i === index));
       return tab;
     });
@@ -76,6 +75,7 @@ export function showGuideScreen(root: HTMLElement, onBack: () => void, start = 0
         ]),
       ]),
     );
+    if (focus) tabs[index]?.focus();
   };
   show(start);
 }
