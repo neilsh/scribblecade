@@ -182,10 +182,10 @@ The notes below are what the preset was built from.
 The platformer's world rules above are the **Jump** preset of a few rule
 toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
 saved with the level (`rules`; Jump when missing). A named preset is shown
-to the kid as a game: the editor's game button steps through Jump, Maze,
-Roll, Throw (the slingshot, a separate game on its own engine), Pinball,
-Golf and Herd (each also on its own engine); "My rules" goes
-on to Maze, replacing them. In Detailed mode
+to the kid as a game: the editor's game button opens a picker showing every game as its How to
+draw picture: Jump, Maze, Roll, Throw (the slingshot, a separate game on its
+own engine), Pinball, Golf and Herd (each also on its own engine). Picking a
+preset replaces "My rules". In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
 

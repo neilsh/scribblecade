@@ -376,11 +376,7 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
   // Reading the photo, then a throw played out, take a while on CI's tablet size.
   test.slow();
   await openPhoto(page, false);
-  const game = page.getByRole("button", { name: "Game: Jump" });
-  await game.click();
-  // Maze and Roll come between Jump and Throw.
-  await page.getByRole("button", { name: "Game: Maze" }).click();
-  await page.getByRole("button", { name: "Game: Roll" }).click();
+  await pickGame(page, "Throw");
   await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
   await page.getByRole("button", { name: "Play!" }).click();
@@ -407,10 +403,7 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
 test("the Pinball game plays the drawing with flippers", async ({ page }) => {
   test.slow();
   await openPhoto(page, false);
-  await page.getByRole("button", { name: "Game: Jump" }).click();
-  await page.getByRole("button", { name: "Game: Maze" }).click();
-  await page.getByRole("button", { name: "Game: Roll" }).click();
-  await page.getByRole("button", { name: "Game: Throw" }).click();
+  await pickGame(page, "Pinball");
   await expect(page.getByRole("button", { name: "Game: Pinball" })).toBeVisible();
   await page.getByRole("button", { name: "Play!" }).click();
   const stage = page.locator(".stage");
@@ -437,11 +430,7 @@ test("the Pinball game plays the drawing with flippers", async ({ page }) => {
 test("the Golf game plays the drawing as mini golf", async ({ page }) => {
   test.slow();
   await openPhoto(page, false);
-  await page.getByRole("button", { name: "Game: Jump" }).click();
-  await page.getByRole("button", { name: "Game: Maze" }).click();
-  await page.getByRole("button", { name: "Game: Roll" }).click();
-  await page.getByRole("button", { name: "Game: Throw" }).click();
-  await page.getByRole("button", { name: "Game: Pinball" }).click();
+  await pickGame(page, "Golf");
   await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
   await page.getByRole("button", { name: "Play!" }).click();
@@ -465,12 +454,7 @@ test("the Golf game plays the drawing as mini golf", async ({ page }) => {
 test("the Herd game lets the kid draw lines for the walkers", async ({ page }) => {
   test.slow();
   await openPhoto(page, false);
-  await page.getByRole("button", { name: "Game: Jump" }).click();
-  await page.getByRole("button", { name: "Game: Maze" }).click();
-  await page.getByRole("button", { name: "Game: Roll" }).click();
-  await page.getByRole("button", { name: "Game: Throw" }).click();
-  await page.getByRole("button", { name: "Game: Pinball" }).click();
-  await page.getByRole("button", { name: "Game: Golf" }).click();
+  await pickGame(page, "Herd");
   await expect(page.getByRole("button", { name: "Game: Herd" })).toBeVisible();
   await page.getByRole("button", { name: "Play!" }).click();
   const stage = page.locator(".stage");
@@ -494,6 +478,15 @@ test("the Herd game lets the kid draw lines for the walkers", async ({ page }) =
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("button", { name: "Game: Herd" })).toBeVisible();
 });
+
+/** Opens the game picker from the editor and picks `name`. */
+async function pickGame(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: /^Game: / }).click();
+  const picker = page.getByRole("dialog", { name: "Pick a game" });
+  await expect(picker).toBeVisible();
+  await picker.getByRole("button", { name, exact: true }).click();
+  await expect(picker).toBeHidden();
+}
 
 /** The stickers kept on the device: how many, and how many are starred and hidden. */
 async function storedShelf(page: Page): Promise<{ all: number; starred: number; hidden: number }> {

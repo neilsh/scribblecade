@@ -6,7 +6,7 @@ import { compilePlatformer } from "./compile";
 import {
   JUMP_RULES,
   MAZE_RULES,
-  nextGame,
+  GAME_CHOICES,
   presetOf,
   ROLL_RULES,
   type Rules,
@@ -55,16 +55,25 @@ describe("rule presets", () => {
     expect(presetOf(stepRule(JUMP_RULES, "red"))).toBeUndefined();
   });
 
-  it("steps the game button through Jump, Maze, Roll, Throw, Pinball and Golf", () => {
-    expect(nextGame(undefined, undefined)).toEqual({ mode: "platformer", rules: MAZE_RULES });
-    expect(nextGame("platformer", MAZE_RULES)).toEqual({ mode: "platformer", rules: ROLL_RULES });
-    expect(nextGame("platformer", ROLL_RULES)).toEqual({ mode: "slingshot" });
-    expect(nextGame("slingshot", MAZE_RULES)).toEqual({ mode: "pinball" });
-    expect(nextGame("pinball", MAZE_RULES)).toEqual({ mode: "golf" });
-    expect(nextGame("golf", MAZE_RULES)).toEqual({ mode: "herd" });
-    expect(nextGame("herd", MAZE_RULES)).toEqual({ mode: "platformer", rules: JUMP_RULES });
-    const mine = stepRule(JUMP_RULES, "red");
-    expect(nextGame("platformer", mine)).toEqual({ mode: "platformer", rules: MAZE_RULES });
+  it("offers every game once, with each preset's own rules", () => {
+    expect(GAME_CHOICES.map((game) => game.name)).toEqual([
+      "Jump",
+      "Maze",
+      "Roll",
+      "Throw",
+      "Pinball",
+      "Golf",
+      "Herd",
+    ]);
+    for (const game of GAME_CHOICES.slice(0, 3)) {
+      expect(presetOf(game.rules ?? stepRule(JUMP_RULES, "red"))).toBe(game.name.toLowerCase());
+    }
+    expect(GAME_CHOICES.slice(3).map((game) => game.mode)).toEqual([
+      "slingshot",
+      "pinball",
+      "golf",
+      "herd",
+    ]);
   });
 
   it("steps each toggle round and back", () => {
