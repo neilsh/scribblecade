@@ -16,13 +16,30 @@ const NOTES: Readonly<Record<Cue, readonly Note[]>> = {
     { start: 0.07, length: 0.12, from: 1320, to: 1320, wave: "triangle" },
   ],
   destroyed: [{ start: 0, length: 0.35, from: 420, to: 90, wave: "sawtooth" }],
-  win: [523, 659, 784, 1047].map((frequency, i) => ({
-    start: i * 0.12,
-    length: i === 3 ? 0.4 : 0.14,
-    from: frequency,
-    to: frequency,
-    wave: "square" as const,
-  })),
+  // A fanfare: a quick run up, a held chord, then a sparkle on top.
+  win: [
+    ...[523, 659, 784, 1047].map((frequency, i) => ({
+      start: i * 0.1,
+      length: 0.12,
+      from: frequency,
+      to: frequency,
+      wave: "square" as const,
+    })),
+    ...[523, 659, 784, 1047].map((frequency) => ({
+      start: 0.45,
+      length: 0.9,
+      from: frequency,
+      to: frequency,
+      wave: "triangle" as const,
+    })),
+    ...[1568, 2093, 1568, 2093, 2637].map((frequency, i) => ({
+      start: 0.55 + i * 0.09,
+      length: 0.1,
+      from: frequency,
+      to: frequency,
+      wave: "sine" as const,
+    })),
+  ],
 };
 
 const VOLUME = 0.15;

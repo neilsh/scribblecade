@@ -59,8 +59,10 @@ Rules:
   of that entity.
 - Hero pieces do not push each other.
 - A hero piece collects a goal by touching any of its ink; the goal
-  vanishes and the counter goes down. Collecting the last one wins: a "You
-  win!" message with Play again, and nothing moves meanwhile. A level with
+  vanishes and the counter goes down. Collecting the last one wins: a
+  big celebration (confetti raining down and popping up from the bottom
+  corners, a fanfare, and a bouncing "You win!" with Play again), and
+  nothing moves meanwhile. Every game wins the same way. A level with
   no blue can't be won.
 - Red is not solid. A hero piece that overlaps red ink vanishes on the spot
   ("destroyed"); the others play on. One sound each plays for collecting a

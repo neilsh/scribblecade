@@ -246,8 +246,29 @@ body.playing #app .win-title {
   text-shadow:
     0 0 12px #fffdf7,
     0 0 4px #fffdf7;
-  font-size: 4rem;
-  font-weight: 800;
+  color: #ff8a00;
+  font-size: clamp(3rem, 14vmin, 7rem);
+  font-weight: 900;
+  -webkit-text-stroke: 3px #222;
+  paint-order: stroke fill;
+  animation: win-bounce 0.9s ease-in-out 0.95s infinite alternate;
+}
+
+/* The title bounces and wiggles while the confetti falls. */
+@keyframes win-bounce {
+  from {
+    transform: translateY(0) rotate(-4deg) scale(1);
+  }
+
+  to {
+    transform: translateY(-12px) rotate(4deg) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.playing #app .win-title {
+    animation: none;
+  }
 }
 
 body.playing #app .win .big-button {

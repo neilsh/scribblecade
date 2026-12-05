@@ -32,7 +32,9 @@ describe("ParticleField", () => {
   it("rains confetti down over the page for the win", () => {
     const field = new ParticleField(16, 12);
     field.spawn("win", 8, 0, "blue");
-    const live = alive(field);
+    const all = alive(field);
+    expect(all.length).toBeGreaterThan(300);
+    const live = all.filter((i) => (field.y[i] ?? 0) <= 0);
     expect(live.length).toBeGreaterThan(100);
     for (const i of live) {
       expect(field.x[i]).toBeGreaterThanOrEqual(0);
@@ -45,6 +47,20 @@ describe("ParticleField", () => {
       expect(field.y[i]).toBeGreaterThan(before[n] ?? 0);
     });
     expect(new Set(live.map((i) => field.color[i])).size).toBeGreaterThan(4);
+  });
+
+  it("shoots confetti up from both bottom corners for the win", () => {
+    const field = new ParticleField(16, 12);
+    field.spawn("win", 8, 0, "blue");
+    const poppers = alive(field).filter((i) => (field.y[i] ?? 0) >= 12);
+    expect(poppers.filter((i) => field.x[i] === 0).length).toBeGreaterThan(50);
+    expect(poppers.filter((i) => field.x[i] === 16).length).toBeGreaterThan(50);
+    field.step(0.3);
+    for (const i of poppers) {
+      expect(field.y[i]).toBeLessThan(12);
+      expect(field.x[i]).toBeGreaterThan(0);
+      expect(field.x[i]).toBeLessThan(16);
+    }
   });
 
   it("reuses the oldest particles when full", () => {
