@@ -265,3 +265,27 @@
     padding: 8px 20px;
   }
 }
+
+/* Under each saved level's picture: its game and when it was saved. */
+.gallery-screen .level-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 3px solid #222;
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #222;
+}
+
+.gallery-screen .level-game-icon {
+  flex: none;
+  width: 40px;
+  height: auto;
+}
+
+.gallery-screen .level-when {
+  margin-left: auto;
+  font-weight: normal;
+  color: #555;
+}

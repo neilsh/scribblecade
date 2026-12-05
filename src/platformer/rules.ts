@@ -145,3 +145,14 @@ export function validRules(saved: unknown): Rules {
     purple: pick("purple"),
   };
 }
+
+/** What the kid sees a level's game called, on the button that swaps them. */
+export function gameName(mode: GameMode | undefined, rules: Rules | undefined): string {
+  if (mode === "slingshot") return "Throw";
+  if (mode === "pinball") return "Pinball";
+  if (mode === "golf") return "Golf";
+  if (mode === "herd") return "Herd";
+  const preset = presetOf(rules ?? JUMP_RULES);
+  const names = { jump: "Jump", maze: "Maze", roll: "Roll" } as const;
+  return preset === undefined ? "My rules" : names[preset];
+}
