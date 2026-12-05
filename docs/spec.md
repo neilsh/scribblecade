@@ -187,8 +187,8 @@ saved with the level (`rules`; Jump when missing). A named preset is shown
 to the kid as a game: the editor's game button opens a picker showing every game as its
 How to draw picture: Jump, Maze, Roll, Throw (the slingshot, a separate game on its
 own engine), Pinball, Golf and Herd (each also on its own engine). Picking a
-preset replaces "My rules". A new photo starts on the game the kid last picked on this device (kept in local
-storage; Jump when none); saved levels keep their own game. In Detailed mode
+preset replaces "My rules". A new level (from a photo or from the world) starts on the game the kid last picked on
+this device (kept in local storage; Jump when none); saved levels keep their own game. In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
 

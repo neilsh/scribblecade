@@ -533,6 +533,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       map,
     };
     const session = createEditSession({ page: paper, evenPage: paper, map });
+    useLastGame(session);
     // Its black is the world's own: saving it unchanged keeps no new one.
     sources.set(session, { id: levelId, background: world.id, keptBlack: blackCells(map) });
     showEdit(session, check);
@@ -714,12 +715,7 @@ export function mountSnapScreen(root: HTMLElement): void {
           evenPage: check.light,
           map: check.map,
         });
-        // A new photo plays the game the kid last picked.
-        const remembered = lastGame();
-        if (remembered) {
-          session.mode = remembered.mode;
-          if (remembered.rules) session.rules = remembered.rules;
-        }
+        useLastGame(session);
         if (photo && lastCorners) {
           levelId ??= crypto.randomUUID();
           sources.set(session, { id: levelId, shot: { photo, corners: lastCorners } });
@@ -908,6 +904,14 @@ function fileButton(
     onFile(input);
   });
   return el("label", { className: "big-button" }, [label, input]);
+}
+
+/** A new level plays the game the kid last picked. */
+function useLastGame(session: EditSession): void {
+  const remembered = lastGame();
+  if (!remembered) return;
+  session.mode = remembered.mode;
+  if (remembered.rules) session.rules = remembered.rules;
 }
 
 /** A saved tweak, or the tuned feel if it isn't one this version knows. */

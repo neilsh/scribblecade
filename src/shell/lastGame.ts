@@ -7,7 +7,7 @@ export function gameNamed(name: string | null | undefined): GameChoice | undefin
   return GAME_CHOICES.find((game) => game.name === name);
 }
 
-/** The game the kid last picked on this device, for a new photo to start with. */
+/** The game the kid last picked on this device, for a new level to start with. */
 export function lastGame(): GameChoice | undefined {
   try {
     return gameNamed(localStorage.getItem(KEY));
