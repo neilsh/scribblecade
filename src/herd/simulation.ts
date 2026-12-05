@@ -130,15 +130,36 @@ export function createHerdSimulation(map: LevelMap): HerdSimulation {
   const releaseEvery = Math.round(RELEASE_SECONDS * STEPS_PER_SECOND);
 
   const spawns: Spawn[] = findEntities(map, "green").map((entity) => {
-    const x = entity.bounds.x + entity.bounds.width / 2;
-    return {
-      x,
-      y: entity.bounds.y + entity.bounds.height,
-      dir: x < width / 2 ? 1 : -1,
-    };
+    const middle = entity.bounds.x + entity.bounds.width / 2;
+    const y = entity.bounds.y + entity.bounds.height;
+    // The column nearest the middle where a walker fits, so none starts inside black.
+    let x = middle;
+    for (let off = 0; off <= entity.bounds.width / 2 + bodyHeight; off++) {
+      const left = Math.floor(middle) - off;
+      const right = Math.floor(middle) + off;
+      if (fitsDrawn(left, y)) {
+        x = left + 0.5;
+        break;
+      }
+      if (fitsDrawn(right, y)) {
+        x = right + 0.5;
+        break;
+      }
+    }
+    return { x, y, dir: middle < width / 2 ? 1 : -1 };
   });
 
   const ink = new Uint8Array(cells.length);
+
+  /** Whether a body fits in a column on the drawing alone, before any ink. */
+  function fitsDrawn(cx: number, feet: number): boolean {
+    if (cx < 0 || cx >= width) return false;
+    for (let row = Math.max(0, feet - bodyHeight); row < Math.min(height, feet); row++) {
+      const value = cells[row * width + cx];
+      if (value === BLACK || value === PURPLE) return false;
+    }
+    return true;
+  }
   const walkers: Walker[] = [];
   let tick = 0;
   let events: HerdEvent[] = [];
@@ -244,10 +265,20 @@ export function createHerdSimulation(map: LevelMap): HerdSimulation {
       const target = walker.y + walker.vy * DT;
       const cx = Math.floor(walker.x);
       if (walker.vy < 0) {
-        // Rising: stop at a ceiling.
-        const head = Math.floor(target) - bodyHeight;
-        if (solid(cx, head)) walker.vy = 0;
+        // Rising: stop under the first solid row passed, so thin lines hold.
+        let blocked = false;
+        const fromRow = Math.round(walker.y) - bodyHeight - 1;
+        for (let row = fromRow; row >= Math.floor(target) - bodyHeight; row--) {
+          if (solid(cx, row)) {
+            walker.y = row + 1 + bodyHeight;
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) walker.vy = 0;
         else walker.y = target;
+        // A fall is measured from the highest point.
+        walker.fallFrom = Math.min(walker.fallFrom, walker.y);
       } else {
         // Falling: land on the first solid line crossed.
         let landed = false;
@@ -344,8 +375,8 @@ export function createHerdSimulation(map: LevelMap): HerdSimulation {
         for (let dy = -brushRadius; dy <= brushRadius; dy++) {
           for (let dx = -brushRadius; dx <= brushRadius; dx++) {
             if (dx * dx + dy * dy > r2 || inkLeft <= 0) continue;
-            const cx = Math.round(px) + dx;
-            const cy = Math.round(py) + dy;
+            const cx = Math.floor(px) + dx;
+            const cy = Math.floor(py) + dy;
             if (cx < 0 || cx >= width || cy < 0 || cy >= height) continue;
             const index = cy * width + cx;
             if (ink[index] || cells[index] !== EMPTY_CELL || inWalker(cx, cy)) continue;
@@ -374,6 +405,12 @@ export function createHerdSimulation(map: LevelMap): HerdSimulation {
 
   /** Whether a walker out on the page stands in this cell, so ink never traps one. */
   function inWalker(cx: number, cy: number): boolean {
+    const near = (x: number, feet: number): boolean =>
+      Math.abs(Math.floor(x) - cx) <= 1 &&
+      cy >= Math.round(feet) - bodyHeight &&
+      cy < Math.round(feet);
+    // Doors too, so a walker never comes out inside ink.
+    if (spawns.some((spawn) => near(spawn.x, spawn.y))) return true;
     return walkers.some(
       (walker) =>
         walker.state === "walking" &&

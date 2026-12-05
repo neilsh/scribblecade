@@ -142,6 +142,34 @@ describe("createHerdSimulation", () => {
     );
   });
 
+  it("never draws ink over a door", () => {
+    const sim = createHerdSimulation(levelMapFromRows(page(FLAT)));
+    const [door] = sim.spawns;
+    if (!door) throw new Error("no door");
+    const drawn = sim.drawLine(door.x - 3, door.y - 1, door.x + 3, door.y - 1);
+    expect(drawn.map((index) => index % WIDTH)).not.toContain(Math.floor(door.x));
+  });
+
+  it("stops a bounce under a thin line", () => {
+    const sim = createHerdSimulation(
+      levelMapFromRows(
+        page({
+          10: row([[0, 64, "k"]]),
+          18: row([[4, 6, "g"]]),
+          19: row([[4, 6, "g"]]),
+          20: row([[0, 64, "p"]]),
+        }),
+      ),
+    );
+    const out = new Float32Array(WALKERS * TRANSFORM_STRIDE);
+    for (let i = 0; i < 5 * STEPS_PER_SECOND; i++) {
+      sim.step();
+      sim.writeTransforms(out);
+      const feetRow = (out[2] ?? 0) / (16 / 64);
+      expect(feetRow).toBeGreaterThan(11);
+    }
+  });
+
   it("runs out of ink", () => {
     const sim = createHerdSimulation(levelMapFromRows(page(FLAT)));
     const drawn = [0, 4, 8, 12, 16, 24, 28].flatMap((y) => sim.drawLine(0, y, 63, y));

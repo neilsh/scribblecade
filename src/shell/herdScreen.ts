@@ -152,6 +152,11 @@ export async function playHerd(
   const sounds = createSounds(window);
   const playAgain = (): void => {
     simulation.restart();
+    paused = false;
+    pauseButton.textContent = "⏸";
+    pauseButton.setAttribute("aria-label", "Pause");
+    fast = false;
+    fastButton.setAttribute("aria-pressed", "false");
     inkContext?.clearRect(0, 0, map.width, map.height);
     showCounts();
     end.hidden = true;
