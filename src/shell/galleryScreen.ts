@@ -47,7 +47,7 @@ export function showGalleryScreen(
       ...levels.map((level, n) => {
         const card = el("button", { type: "button", className: "level-card" });
         const game = gameName(level.mode, level.rules);
-        const when = savedWhen(level.savedAt, Date.now());
+        const when = savedWhen(level.savedAt, Date.now(), "en");
         card.setAttribute("aria-label", `Level ${String(n + 1)}: ${game}, ${when}`);
         card.append(levelPicture(level), levelLabel(game, when));
         card.addEventListener("click", () => {

@@ -268,24 +268,32 @@
 
 /* Under each saved level's picture: its game and when it was saved. */
 .gallery-screen .level-label {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
   align-items: center;
-  gap: 8px;
   padding: 6px 10px;
   border-top: 3px solid #222;
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: bold;
   color: #222;
+  text-align: left;
 }
 
 .gallery-screen .level-game-icon {
-  flex: none;
+  grid-row: span 2;
   width: 40px;
   height: auto;
 }
 
+.gallery-screen .level-game,
 .gallery-screen .level-when {
-  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gallery-screen .level-when {
   font-weight: normal;
   color: #555;
 }
