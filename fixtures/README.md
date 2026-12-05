@@ -9,6 +9,10 @@ photographed twice, with and without flash.
 | `platformer-fire-boat-*` | Platformer |
 | `maze-*`                 | Maze       |
 | `slingshot-castle-*`     | Slingshot  |
+| `shadow-*`               | Platformer |
+
+`shadow-*` is plain paper; the no-flash shot has a phone's soft shadow
+across the top middle.
 
 All are 2048 px wide, with EXIF and GPS data stripped and the printed sheet
 text and corner icons painted out. Full-resolution originals stay in the

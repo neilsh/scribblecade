@@ -59,4 +59,64 @@ describe("normalizeLight", () => {
     expect([page.width, page.height]).toEqual([40, 30]);
     expect(pixel(page, 5, 5)[3]).toBe(255);
   });
+
+  it("turns a wide soft shadow white, but keeps ink in it dark", () => {
+    const page = solidPage(256, 192, 230);
+    // A shadow half the page wide fades in over 24 px to 40% light.
+    for (let y = 0; y < 192; y++) {
+      for (let x = 0; x < 256; x++) {
+        const edge = Math.min(Math.abs(x - 64), Math.abs(x - 192));
+        const inside = x > 64 && x < 192;
+        const light = inside ? 1 - 0.6 * Math.min(1, edge / 24) : 1;
+        setPixel(page, x, y, 230 * light, 230 * light, 230 * light);
+      }
+    }
+    for (let y = 90; y < 100; y++) {
+      for (let x = 120; x < 136; x++) setPixel(page, x, y, 30, 30, 30);
+    }
+    const out = normalizeLight(page);
+    expect(pixel(out, 128, 40)[0]).toBeGreaterThan(225);
+    expect(pixel(out, 128, 95)[0]).toBeLessThan(100);
+  });
+
+  it("keeps a fill bigger than half the page as ink", () => {
+    const page = solidPage(256, 192, 240);
+    for (let y = 0; y < 192; y++) {
+      for (let x = 0; x < 170; x++) setPixel(page, x, y, 40, 140, 60);
+    }
+    const [r = 0, g = 0] = pixel(normalizeLight(page), 80, 96);
+    expect(r).toBeLessThan(80);
+    expect(g).toBeLessThan(200);
+  });
+
+  it("turns paper inside a thick black ring white", () => {
+    const page = solidPage(256, 192, 220);
+    for (let y = 40; y < 152; y++) {
+      for (let x = 70; x < 186; x++) {
+        const ring = x < 94 || x >= 162 || y < 64 || y >= 128;
+        if (ring) setPixel(page, x, y, 40, 40, 40);
+      }
+    }
+    const out = normalizeLight(page);
+    expect(pixel(out, 128, 96)[0]).toBeGreaterThan(225);
+    expect(pixel(out, 80, 96)[0]).toBeLessThan(80);
+  });
+
+  it("copes with a one-pixel page", () => {
+    const out = normalizeLight(solidPage(1, 1, 200));
+    expect(pixel(out, 0, 0)[0]).toBeGreaterThan(225);
+  });
 });
+
+function solidPage(width: number, height: number, shade: number): RgbaImage {
+  const data = new Uint8ClampedArray(width * height * 4).fill(shade);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  return { width, height, data };
+}
+
+function setPixel(image: RgbaImage, x: number, y: number, r: number, g: number, b: number) {
+  const i = (y * image.width + x) * 4;
+  image.data[i] = r;
+  image.data[i + 1] = g;
+  image.data[i + 2] = b;
+}

@@ -103,6 +103,46 @@ describe("readLevelMap on the platformer fixtures", () => {
   }
 });
 
+/**
+ * `shadow-*`: plain paper with a phone's soft shadow across the top middle
+ * (issue #109). The paper fills the photo, so the corners are its corners.
+ * The shadow must not read as black: black cells in the shadowed box (the
+ * top 40% of the page, from 15% to 65% across) stay about the "6" alone, where
+ * the old light reading made a wall of over 25,000.
+ */
+/** Black cells allowed in the shadowed box: the "6" is about 400 to 700. */
+const BLACK_IN_SHADOW_BOX = 1000;
+describe("a soft shadow on plain paper", () => {
+  for (const name of ["shadow-noflash", "shadow-flash"]) {
+    it(`reads no black wall in ${name}`, { timeout: 20_000 }, () => {
+      const file = readFileSync(new URL(`../../fixtures/${name}.jpg`, import.meta.url));
+      const decoded = jpeg.decode(file, { useTArray: true, formatAsRGBA: true });
+      const { width, height } = decoded;
+      const photo: RgbaImage = { width, height, data: new Uint8ClampedArray(decoded.data) };
+      const corners = orderCorners([
+        { x: 4, y: 4 },
+        { x: width - 5, y: 4 },
+        { x: width - 5, y: height - 5 },
+        { x: 4, y: height - 5 },
+      ]);
+      if (!corners) throw new Error("Bad corners");
+      const map = readLevelMap(flattenPage(photo, corners));
+      const black = keyColorCode("black");
+      let inShadow = 0;
+      for (let y = 0; y < Math.round(map.height * 0.4); y++) {
+        for (let x = Math.round(map.width * 0.15); x < Math.round(map.width * 0.65); x++) {
+          if (map.cells[y * map.width + x] === black) inShadow++;
+        }
+      }
+      expect(inShadow).toBeLessThan(BLACK_IN_SHADOW_BOX);
+      // ...but the "6" is still there.
+      expect(inShadow).toBeGreaterThan(200);
+      // Walls, floor, "6", the "7" and the two blocks stay black things.
+      expect(findEntities(map, "black").length).toBeGreaterThanOrEqual(4);
+    });
+  }
+});
+
 describe("a fixture played as a level", () => {
   for (const name of ["platformer-triangles-noflash", "platformer-fire-boat-noflash"]) {
     it(
