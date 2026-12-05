@@ -166,7 +166,22 @@
 
   .snap.start .big-button {
     min-width: 0;
-    padding: 12px 14px;
+    min-height: 52px;
+    padding: 8px 14px;
+    font-size: 1.25rem;
+  }
+
+  .snap.start {
+    gap: 8px;
+  }
+
+  .snap.start h1 {
+    margin: 0;
+    font-size: 1.75rem;
+  }
+
+  .snap.start .hint {
+    font-size: 1.25rem;
   }
 }
 
