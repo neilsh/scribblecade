@@ -438,7 +438,7 @@ tune them with the kids.
   faster than 2.5 page long edges per second, so a one-cell stroke stops
   them.
 - Red here is a bumper, not a hazard: on a pinball table that is the
-  familiar red thing. _Open for Neil to confirm._
+  familiar red thing. (Neil, 2026-12-04.)
 - The editor's per-thing choices (purple falls or stays put, red's rules)
   and the rule toggles don't apply to pinball.
 
