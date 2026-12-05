@@ -23,6 +23,7 @@ import {
 import { loadPhoto } from "./loadPhoto";
 import { playLevel, showOops } from "./playScreen";
 import { playGolf } from "./golfScreen";
+import { playHerd } from "./herdScreen";
 import { playPinball } from "./pinballScreen";
 import { playSlingshot } from "./slingshotScreen";
 import { isGameMode } from "../level/game-mode";
@@ -759,6 +760,10 @@ export function mountSnapScreen(root: HTMLElement): void {
     };
     if (session.mode === "golf") {
       playGolf(root, map, back, look).catch(fail);
+      return;
+    }
+    if (session.mode === "herd") {
+      playHerd(root, map, back, look).catch(fail);
       return;
     }
     if (session.mode === "pinball") {

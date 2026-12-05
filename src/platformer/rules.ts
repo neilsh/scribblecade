@@ -65,7 +65,8 @@ export function nextGame(
   mode: GameMode | undefined,
   rules: Rules | undefined,
 ): { readonly mode: GameMode; readonly rules?: Rules } {
-  if (mode === "golf") return { mode: "platformer", rules: JUMP_RULES };
+  if (mode === "herd") return { mode: "platformer", rules: JUMP_RULES };
+  if (mode === "golf") return { mode: "herd" };
   if (mode === "pinball") return { mode: "golf" };
   if (mode === "slingshot") return { mode: "pinball" };
   const preset = presetOf(rules ?? JUMP_RULES);

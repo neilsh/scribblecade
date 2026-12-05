@@ -456,6 +456,39 @@ test("the Golf game plays the drawing as mini golf", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
 });
 
+test("the Herd game lets the kid draw lines for the walkers", async ({ page }) => {
+  test.slow();
+  await openPhoto(page, false);
+  await page.getByRole("button", { name: "Game: Jump" }).click();
+  await page.getByRole("button", { name: "Game: Maze" }).click();
+  await page.getByRole("button", { name: "Game: Roll" }).click();
+  await page.getByRole("button", { name: "Game: Throw" }).click();
+  await page.getByRole("button", { name: "Game: Pinball" }).click();
+  await page.getByRole("button", { name: "Game: Golf" }).click();
+  await expect(page.getByRole("button", { name: "Game: Herd" })).toBeVisible();
+  await page.getByRole("button", { name: "Play!" }).click();
+  const stage = page.locator(".stage");
+  await expect(stage.locator("canvas").first()).toBeVisible();
+  await expect(page.getByLabel("Walkers home")).toHaveText("0 / 15");
+  await page.getByRole("button", { name: "Fast" }).click();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("button", { name: "Go" })).toBeVisible();
+  // Draw a line: the ink meter goes down.
+  const meter = page.getByLabel("Ink left").locator("div");
+  const full = await meter.evaluate((node) => node.getBoundingClientRect().width);
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("The stage has no box");
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.45);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.45, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(() => meter.evaluate((node) => node.getBoundingClientRect().width))
+    .toBeLessThan(full);
+  await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: "Game: Herd" })).toBeVisible();
+});
+
 /** The stickers kept on the device: how many, and how many are starred and hidden. */
 async function storedShelf(page: Page): Promise<{ all: number; starred: number; hidden: number }> {
   return page.evaluate(
