@@ -687,7 +687,7 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   colors over the faded page. The Photo button flips to the photo alone at
   full strength and back, so the kid can spot what read wrong; a tap on the
   page flips back to the colors. A teach tap on a wrong spot, then a color
-  choice, moves that color's anchor to the middle shade of the darkest
+  choice (shown in place of the buttons), moves that color's anchor to the middle shade of the darkest
   quarter of the pixels near the tap, and the page's colors are read
   again; a tap on bare paper teaches nothing and says so. Undo drops the
   last teach tap. Teach taps stay with the level while the kid moves

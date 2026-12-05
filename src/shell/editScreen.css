@@ -513,3 +513,8 @@
     width: 100%;
   }
 }
+
+/* The check step hides its buttons while the color choice shows. */
+.snap.check .buttons[hidden] {
+  display: none;
+}

@@ -160,9 +160,11 @@ async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   // A tap on the page while peeking flips back to the colors to teach one.
   await peek.click();
   await page.locator(".check-board").click();
-  await expect(peek).toHaveAttribute("aria-pressed", "false");
   await expect(ink).toBeVisible();
+  // The color choice shows in place of the buttons until Cancel.
+  await expect(peek).toBeHidden();
   await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(peek).toHaveAttribute("aria-pressed", "false");
   if (hasTouch) await looksGood.tap();
   else await looksGood.click();
   await expect(page.locator(".edit-board")).toBeVisible();
