@@ -33,6 +33,7 @@ import {
 } from "../level/level-map";
 import { checkLevel, type LevelProblem } from "../platformer/check";
 import { checkGolf } from "../golf/check";
+import { checkPinball } from "../pinball/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
 import { JUMP_RULES, nextGame, presetOf, type Rules, stepRule } from "../platformer/rules";
@@ -94,6 +95,7 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
 /** What the kid sees a level's game called, on the button that swaps them. */
 function gameName(mode: GameMode | undefined, rules: Rules | undefined): string {
   if (mode === "slingshot") return "Throw";
+  if (mode === "pinball") return "Pinball";
   if (mode === "golf") return "Golf";
   const preset = presetOf(rules ?? JUMP_RULES);
   return preset === "maze" ? "Maze" : preset === "jump" ? "Jump" : "My rules";
@@ -107,6 +109,11 @@ const RULE_LABELS: Readonly<Record<keyof Rules, Readonly<Record<string, string>>
   redMoves: { stays: "Red: stays", chases: "Red: chases", patrols: "Red: patrols" },
   purple: { falls: "Purple: falls", staysPut: "Purple: stays put" },
 };
+
+/** Whether the level plays on the platformer, whose rule toggles apply. */
+function isPlatformer(mode: GameMode | undefined): boolean {
+  return mode === undefined || mode === "platformer";
+}
 
 /** The slingshot's hints, where they differ from the platformer's. */
 const SLINGSHOT_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
@@ -122,9 +129,23 @@ const GOLF_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>>
   ok: "Looks good! Tap Play to putt.",
 };
 
+/** Pinball's hints, where they differ from the platformer's. */
+const PINBALL_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
+  "no-hero": "No green ball yet. Paint one in green!",
+  "no-goal": "No blue target yet. Draw one to hit!",
+  ok: "Looks good! Purple is flippers. Tap Play!",
+};
+
 function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined): string {
-  const own = mode === "slingshot" ? SLINGSHOT_HINTS : mode === "golf" ? GOLF_HINTS : {};
-  return own[kind] ?? HINTS[kind];
+  const own =
+    mode === "slingshot"
+      ? SLINGSHOT_HINTS
+      : mode === "pinball"
+        ? PINBALL_HINTS
+        : mode === "golf"
+          ? GOLF_HINTS
+          : undefined;
+  return own?.[kind] ?? HINTS[kind];
 }
 
 /** The hint with the Stickers tool, when nothing is wrong. */
@@ -217,13 +238,15 @@ export function showEditScreen(
    * what is picked.
    */
   const showHint = (): void => {
-    const problems = (
+    const check =
       session.mode === "slingshot"
         ? checkSlingshot
-        : session.mode === "golf"
-          ? checkGolf
-          : checkLevel
-    )(applyEdits(read, edits));
+        : session.mode === "pinball"
+          ? checkPinball
+          : session.mode === "golf"
+            ? checkGolf
+            : checkLevel;
+    const problems = check(applyEdits(read, edits));
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
       kind !== "ok"
@@ -738,7 +761,7 @@ export function showEditScreen(
         pickedRow.append(keep);
       }
       // Red's own rules, over the level's, in the platformer.
-      if (current.color === "red" && (session.mode ?? "platformer") === "platformer") {
+      if (current.color === "red" && isPlatformer(session.mode)) {
         const rules = session.rules ?? JUMP_RULES;
         const props = propsOf(entityEdits, current.cells);
         const sendsBack = props.sendsBack ?? rules.red === "sendsBack";
@@ -764,7 +787,7 @@ export function showEditScreen(
           pickedRow.append(choice);
         }
       }
-      if (current.color === "purple") {
+      if (current.color === "purple" && session.mode !== "pinball" && session.mode !== "golf") {
         const staysPut =
           propsOf(entityEdits, current.cells).staysPut ??
           (session.rules ?? JUMP_RULES).purple === "staysPut";
@@ -890,7 +913,7 @@ export function showEditScreen(
       hint.textContent =
         session.mode === "slingshot"
           ? "Paint something green to throw first!"
-          : session.mode === "golf"
+          : session.mode === "pinball" || session.mode === "golf"
             ? "Paint a green ball first!"
             : "Paint a green hero first!";
       tool = "green";
@@ -905,7 +928,7 @@ export function showEditScreen(
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
     // Which game the drawing plays as: one button that steps through Jump,
-    // Maze, Throw and Golf. Jump and Maze are presets of the rule toggles.
+    // Maze and Throw. Jump and Maze are presets of the rule toggles.
     const name = gameName(session.mode, session.rules);
     const game = button(name, () => {
       const next = nextGame(session.mode, session.rules);
@@ -936,7 +959,7 @@ export function showEditScreen(
   // button then says "My rules" unless they match a preset.
   const rulesRow = el("div", { className: "buttons rules" });
   const showRules = (): void => {
-    rulesRow.hidden = !isDetailed() || (session.mode ?? "platformer") !== "platformer";
+    rulesRow.hidden = !isDetailed() || !isPlatformer(session.mode);
     if (rulesRow.hidden) return;
     const toggle = (name: keyof Rules): HTMLButtonElement => {
       const rules = session.rules ?? JUMP_RULES;
