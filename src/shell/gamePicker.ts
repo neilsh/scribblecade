@@ -21,11 +21,17 @@ export function openGamePicker(
   };
   const cards = GAME_CHOICES.map((game) => {
     const guide = GUIDES.find((g) => g.name === game.name);
+    const picture = guide ? guidePicture(guide) : undefined;
+    // The name is enough for a screen reader; the goal is its description.
+    picture?.setAttribute("aria-hidden", "true");
+    const goalId = `game-goal-${game.name.toLowerCase()}`;
     const card = el("button", { type: "button", className: "game-card" }, [
-      ...(guide ? [guidePicture(guide)] : []),
+      ...(picture ? [picture] : []),
       el("span", { className: "game-card-name" }, game.name),
-      el("span", { className: "game-card-goal" }, guide?.goal ?? ""),
+      el("span", { className: "game-card-goal", id: goalId }, guide?.goal ?? ""),
     ]);
+    card.setAttribute("aria-label", game.name);
+    card.setAttribute("aria-describedby", goalId);
     card.setAttribute("aria-pressed", String(game.name === current));
     card.addEventListener("click", () => {
       close();

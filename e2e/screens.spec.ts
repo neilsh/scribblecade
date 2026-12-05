@@ -460,9 +460,12 @@ test("the Herd game lets the kid draw lines for the walkers", async ({ page }) =
   const stage = page.locator(".stage");
   await expect(stage.locator("canvas").first()).toBeVisible();
   await expect(page.getByLabel("Walkers home")).toHaveText("0 / 15");
-  await page.getByRole("button", { name: "Fast" }).click();
+  // Pause first: on a slow machine, Fast can end the level before Pause is
+  // tapped, and the end screen hides the corner buttons.
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByRole("button", { name: "Go" })).toBeVisible();
+  await page.getByRole("button", { name: "Fast" }).click();
+  await expect(page.getByRole("button", { name: "Fast" })).toHaveAttribute("aria-pressed", "true");
   // Draw a line: the ink meter goes down.
   const meter = page.getByLabel("Ink left").locator("div");
   const full = await meter.evaluate((node) => node.getBoundingClientRect().width);
@@ -498,7 +501,7 @@ async function pickGame(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: /^Game: / }).click();
   const picker = page.getByRole("dialog", { name: "Pick a game" });
   await expect(picker).toBeVisible();
-  await picker.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
+  await picker.getByRole("button", { name, exact: true }).click();
   await expect(picker).toBeHidden();
 }
 
