@@ -610,10 +610,12 @@ What `src/vision/` does today, from the flattened page to the level map:
 1. **Even out the light.** Each channel of each pixel is divided by the
    shade of bare paper near it. To find bare paper, the page is cut into
    small blocks, and neighboring blocks join where every channel changes by
-   less than 15%. The biggest joined region is the paper: a soft shadow or a
+   less than 15%. The brightest of the biggest joined regions is the paper: a soft shadow or a
    flash hot spot fades slowly, so it stays part of the paper, while a marker
    fill has a sharp edge and does not. Under ink, the paper's shade is filled
-   in from the paper around it. Paper comes out white, a shadow does not
+   in from the paper around it. Paper cut off inside a thick outline still
+   counts when it is nearly as bright as the paper around it. A fill
+   more than four times the size of the bare paper would wash out. Paper comes out white, a shadow does not
    read as black, and marker colors come out the same with or without flash.
 2. **Read colors.** Each pixel takes the key color whose line from white
    paper to its anchor passes closest to it, and counts as ink when it is

@@ -135,6 +135,8 @@ describe("a soft shadow on plain paper", () => {
         }
       }
       expect(inShadow).toBeLessThan(BLACK_IN_SHADOW_BOX);
+      // ...but the "6" is still there.
+      expect(inShadow).toBeGreaterThan(200);
       // Walls, floor, "6", the "7" and the two blocks stay black things.
       expect(findEntities(map, "black").length).toBeGreaterThanOrEqual(4);
     });

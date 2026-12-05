@@ -25,6 +25,8 @@ const ISLAND_PAPER = 0.85;
  * paper's shade errs bright: faint ink edges stay dark enough to read.
  */
 const HEADROOM_BLOCKS = 1;
+/** Regions at least this share of the biggest one's size may be the paper. */
+const BIG_REGION = 0.25;
 /** Blocks of smoothing so the paper's shade has no visible steps. */
 const SMOOTH_BLOCKS = 2;
 
@@ -36,7 +38,7 @@ const SMOOTH_BLOCKS = 2;
  *
  * To find bare paper, the page is cut into blocks, and blocks are joined to
  * their neighbors where the shade changes only a little between them. The
- * biggest joined region is the paper: a soft shadow is still part of it,
+ * brightest of the biggest joined regions is the paper: a soft shadow is still part of it,
  * while a filled marker shape, whose edge is a sharp step, is not. Under ink,
  * the paper's shade is filled in from the paper blocks around it.
  */
@@ -78,13 +80,14 @@ export function normalizeLight(page: RgbaImage): RgbaImage {
 }
 
 /**
- * Which blocks are bare paper: the biggest region of blocks joined where
+ * Which blocks are bare paper: the brightest big region of blocks joined where
  * neighbors are within `SAME_PAPER` of each other in every channel, plus any block nearly as
  * bright as that paper around it.
  */
 function paperBlocks(shades: readonly Float32Array[], columns: number, rows: number): Uint8Array {
   const region = new Int32Array(columns * rows).fill(-1);
   const sizes: number[] = [];
+  const sums: number[] = [];
   const stack: number[] = [];
   // Every channel must change only a little, so a pale marker fill whose
   // brightness is close to the paper's still differs in hue.
@@ -98,11 +101,13 @@ function paperBlocks(shades: readonly Float32Array[], columns: number, rows: num
     if ((region[seed] ?? 0) >= 0) continue;
     const id = sizes.length;
     let size = 0;
+    let sum = 0;
     region[seed] = id;
     stack.push(seed);
     while (stack.length > 0) {
       const b = stack.pop() ?? 0;
       size++;
+      sum += shades.reduce((total, shade) => total + (shade[b] ?? 0), 0);
       const x = b % columns;
       const neighbors = [
         x > 0 ? b - 1 : -1,
@@ -117,8 +122,16 @@ function paperBlocks(shades: readonly Float32Array[], columns: number, rows: num
       }
     }
     sizes.push(size);
+    sums.push(sum);
   }
-  const main = sizes.indexOf(Math.max(...sizes));
+  // The paper is the brightest of the big regions, so a filled sky bigger
+  // than the bare paper is still read as ink.
+  const big = Math.max(...sizes) * BIG_REGION;
+  let main = 0;
+  sizes.forEach((size, id) => {
+    const mean = (sums[id] ?? 0) / size;
+    if (size >= big && mean > (sums[main] ?? 0) / (sizes[main] ?? 1)) main = id;
+  });
   const paper = new Uint8Array(columns * rows);
   for (let b = 0; b < paper.length; b++) paper[b] = region[b] === main ? 1 : 0;
 
