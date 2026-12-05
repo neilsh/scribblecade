@@ -415,14 +415,20 @@ test("the Pinball game plays the drawing with flippers", async ({ page }) => {
   await page.getByRole("button", { name: "Play!" }).click();
   const stage = page.locator(".stage");
   await expect(stage.locator("canvas")).toBeVisible();
-  await expect(page.getByLabel("Targets left")).toBeVisible();
-  // Holding either half of the screen works the flippers.
+  await expect(page.getByLabel("Bumpers left")).toBeVisible();
+  // Drag back and let go: a launch, as in Golf.
   const box = await stage.boundingBox();
   if (!box) throw new Error("The stage has no box");
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 4 });
+  await expect(page.locator(".aim")).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator(".aim")).toBeHidden();
+  // Then holding either half of the screen works the flippers.
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5);
   await page.mouse.down();
   await page.mouse.up();
-  await page.keyboard.press("Space");
   // Back keeps the game chosen.
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("button", { name: "Game: Pinball" })).toBeVisible();
@@ -715,7 +721,7 @@ test("How to draw shows each game's colors, and Back goes home", async ({ page }
   await page.getByRole("button", { name: "How to draw" }).click();
   await expect(page.getByRole("heading", { name: "How to draw: Jump" })).toBeVisible();
   await page.getByRole("button", { name: "Pinball", exact: true }).click();
-  await expect(page.getByText("Bumpers that kick the ball away.")).toBeVisible();
+  await expect(page.getByText("Danger! The ball goes back to the start.")).toBeVisible();
   await expect(page.getByRole("img", { name: "A Pinball drawing" })).toBeVisible();
   const sideways = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,

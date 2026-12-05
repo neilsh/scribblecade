@@ -417,28 +417,32 @@ reading as black is a color-reading issue.
 
 ## Pinball rules table
 
-Issue 100 (2026-12-05). A side-on table with gravity pulling down the page,
-gentler than a fall (0.9 page long edges per second squared). First rules;
-tune them with the kids.
+Issue 100 (2026-12-05); red and blue swapped and the drag launch added at
+Neil's request (2026-12-04, issue 111). A side-on table with gravity pulling
+down the page, gentler than a fall (0.9 page long edges per second squared).
+First rules; tune them with the kids.
 
-| Drawn                     | Becomes                                                                                                                                                                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Black line, shape or text | Static walls the ball bounces off.                                                                                                                                                                                                       |
-| Green figure              | A **ball**, a circle as wide as the figure's smaller side (kept between 1.2% and 3.5% of the page's long edge), starting where drawn. Several green figures are several balls. It rolls from the start; its sprite keeps the drawn look. |
-| Red shape                 | A **bumper**: static, and a ball that touches it is kicked straight away from its middle at 1.1 page long edges per second.                                                                                                              |
-| Purple shape              | A **flipper**, turning on the middle of its end nearer the page's side. Those on the left half of the page are the left flippers; the rest are the right ones. Held, it swings up 0.6 radians; let go, back.                             |
-| Blue shape                | A **target**: a ball passing over it hits it and it vanishes. Hit them all to win. With none it plays for fun.                                                                                                                           |
-| Left, right and top edges | Walls.                                                                                                                                                                                                                                   |
-| Ball off the bottom edge  | Back at its start, at rest. No game over and no lives.                                                                                                                                                                                   |
+| Drawn                              | Becomes                                                                                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Black line, shape or text          | Static walls the ball bounces off.                                                                                                                                                                                                                |
+| Green figure                       | A **ball**, a circle as wide as the figure's smaller side (kept between 1.2% and 3.5% of the page's long edge). It waits where drawn until launched. Several green figures are several balls, launched together. Its sprite keeps the drawn look. |
+| Blue shape                         | A **bumper**: static, and a ball that touches it is kicked straight away from its middle at 1.1 page long edges per second. The first kick lights it. Light every bumper to win; with none it plays for fun.                                      |
+| Red ink                            | **Danger**: only the ink, as in Jump. A ball that touches it is lost.                                                                                                                                                                             |
+| Purple shape                       | A **flipper**, turning on the middle of its end nearer the page's side. Those on the left half of the page are the left flippers; the rest are the right ones. Held, it swings up 0.6 radians; let go, back.                                      |
+| Left, right and top edges          | Walls.                                                                                                                                                                                                                                            |
+| Lost ball (red, or off the bottom) | Back at its start, waiting to be launched again. No game over and no lives.                                                                                                                                                                       |
 
-- **Controls:** hold the left or right half of the screen for that side's
-  flippers; on a keyboard, Left/A/Z and Right/D/M, and Space, Up or W for
-  both.
+- **Launch:** as in Golf. While a ball waits, the kid drags back anywhere
+  and lets go; a line shows the aim, and the ball flies the other way,
+  faster the farther the pull, up to a fifth of the page's long edge. A
+  full pull sends it about one page long edge high. On a keyboard, Space
+  launches straight up at a full pull.
+- **Flippers:** while no ball waits, hold the left or right half of the
+  screen for that side's flippers; on a keyboard, Left/A/Z and Right/D/M,
+  and Space, Up or W for both. A counter shows bumpers left to light.
 - **Fast ball:** balls use continuous collision detection and never go
   faster than 2.5 page long edges per second, so a one-cell stroke stops
   them.
-- Red here is a bumper, not a hazard: on a pinball table that is the
-  familiar red thing. _Open for Neil to confirm._
 - The editor's per-thing choices (purple falls or stays put, red's rules)
   and the rule toggles don't apply to pinball.
 
