@@ -24,8 +24,9 @@ export function tiltOf(
   level: Orientation,
   angle: number,
 ): { readonly x: number; readonly y: number } {
-  const beta = reading.beta - level.beta;
-  const gamma = reading.gamma - level.gamma;
+  // Angles wrap round (beta at ±180, gamma at ±90): take the short way.
+  const beta = wrap(reading.beta - level.beta, 360);
+  const gamma = wrap(reading.gamma - level.gamma, 180);
   const turned = ((Math.round(angle / 90) % 4) + 4) % 4;
   const [x, y] =
     turned === 1
@@ -36,6 +37,11 @@ export function tiltOf(
           ? [-beta, gamma]
           : [gamma, beta];
   return { x: scale(x), y: scale(y) };
+}
+
+/** `degrees` moved by whole turns of `turn` into -turn/2 to turn/2. */
+function wrap(degrees: number, turn: number): number {
+  return degrees - turn * Math.round(degrees / turn);
 }
 
 function scale(degrees: number): number {
@@ -71,16 +77,30 @@ export async function askForTilt(): Promise<boolean> {
   }
 }
 
+/** A reading as events give it: null where the device can't tell. */
+type OrientationReading = { readonly beta: number | null; readonly gamma: number | null };
+
+/** Where tilt readings come from: usually `window`. */
+interface TiltTarget {
+  addEventListener(type: "deviceorientation", listener: (event: OrientationReading) => void): void;
+  removeEventListener(
+    type: "deviceorientation",
+    listener: (event: OrientationReading) => void,
+  ): void;
+  /** Older iPads and iPhones (before iOS 16.4) have no `screen.orientation`. */
+  readonly screen: { readonly orientation?: { readonly angle: number } };
+}
+
 /**
  * Reads the device's tilt into the tilt actions, counting the way it is
  * held when the first reading comes (or after `level()`) as level. Gives
  * no tilt on computers, or until tilting is allowed.
  */
-export function createTiltInput(target: Window): ActionInput & { level(): void } {
+export function createTiltInput(target: TiltTarget): ActionInput & { level(): void } {
   const actions = noActions();
   let level: Orientation | undefined;
   let latest: Orientation | undefined;
-  const onOrientation = (event: DeviceOrientationEvent): void => {
+  const onOrientation = (event: OrientationReading): void => {
     if (event.beta === null || event.gamma === null) return;
     latest = { beta: event.beta, gamma: event.gamma };
     level ??= latest;
@@ -90,11 +110,7 @@ export function createTiltInput(target: Window): ActionInput & { level(): void }
     next() {
       const tilt =
         latest && level
-          ? tiltOf(
-              latest,
-              level,
-              "orientation" in target.screen ? target.screen.orientation.angle : 0,
-            )
+          ? tiltOf(latest, level, target.screen.orientation?.angle ?? 0)
           : { x: 0, y: 0 };
       actions.tiltX = tilt.x;
       actions.tiltY = tilt.y;

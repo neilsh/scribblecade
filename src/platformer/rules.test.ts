@@ -48,7 +48,7 @@ function run(sim: PlatformerSimulation, actions: Actions, ticks: number): Platfo
 const OPEN = ["", "", "", "", "", "............gg", "............gg", "", "", "", "", ""];
 
 describe("rule presets", () => {
-  it("names Jump and Maze, and nothing else", () => {
+  it("names Jump, Maze and Roll, and nothing else", () => {
     expect(presetOf(JUMP_RULES)).toBe("jump");
     expect(presetOf(MAZE_RULES)).toBe("maze");
     expect(presetOf(ROLL_RULES)).toBe("roll");
@@ -121,6 +121,35 @@ describe("rolling, seen from above", () => {
     run(sim, tilted(0, -1), 120);
     // Row 2's bottom edge is at y = 1.5; the ball bounces off under it.
     expect(sim.heroPosition(0).y).toBeGreaterThan(1.5);
+  });
+});
+
+describe("rolling into red and the page edges", () => {
+  it("bounces back off the page edge", async () => {
+    const sim = await simulate(OPEN, ROLL_RULES);
+    run(sim, tilted(1, 0), 120);
+    let furthest = 0;
+    for (let i = 0; i < 120; i++) {
+      sim.step(IDLE);
+      furthest = Math.max(furthest, sim.heroPosition(0).x);
+    }
+    expect(sim.heroPosition(0).x).toBeLessThan(furthest - 0.1);
+  });
+
+  it("is sent back to its start, at rest", async () => {
+    const POST = ["", "", "", "..gg....r", "..gg....r", "..gg....r", ""];
+    const sim = await simulate(POST, ROLL_RULES);
+    const start = sim.heroPosition(0);
+    let sentBack = false;
+    for (let i = 0; i < 120 && !sentBack; i++) {
+      sentBack = run(sim, tilted(1, 0), 1).some((event) => event.type === "sentBack");
+    }
+    expect(sentBack).toBe(true);
+    run(sim, IDLE, 1);
+    const after = sim.heroPosition(0);
+    run(sim, IDLE, 10);
+    expect(sim.heroPosition(0)).toEqual(after);
+    expect(after.x).toBeLessThan(start.x + 1);
   });
 });
 

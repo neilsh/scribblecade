@@ -325,3 +325,8 @@ body.playing #app .aim line {
   stroke-dasharray: 10 8;
   stroke-linecap: round;
 }
+
+/* The tilt button once tilting is on. */
+body.playing #app .corner-button.pressed {
+  background: #c8f0c8;
+}
