@@ -13,8 +13,8 @@ const BOAT = { x: 0.203, y: 0.612 };
 /** The photo's size in pixels. */
 const PHOTO_SIZE = { width: 2048, height: 1542 };
 
-/** Smallest control a finger can hit, in CSS pixels (Apple asks for 44). */
-const MIN_TARGET = 44;
+/** Smallest control a finger can hit, in CSS pixels: above Apple's 44, for small hands. */
+const MIN_TARGET = 48;
 /** Smallest share of the window the photo or page should fill. */
 const MIN_PICTURE_SHARE = 0.25;
 
