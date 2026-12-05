@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CELL, keyColorCode, type LevelMap, levelMapFromRows } from "../level/level-map";
-import { checkLevel } from "./check";
+import { checkLevel, findWalledInGoals } from "./check";
+import { JUMP_RULES, MAZE_RULES, ROLL_RULES } from "./rules";
 import { compilePlatformer, redAtHeroStarts } from "./compile";
 
 /**
@@ -119,5 +120,59 @@ describe("specks", () => {
 
   it("keeps a 5 by 5 dot, which is drawn on purpose", () => {
     expect(checkLevel(dotted(5))).toEqual([]);
+  });
+});
+
+/**
+ * A 200 by 20 maze, wide so the hero is a few cells across: a hero at the
+ * left, a black wall near it with a door `door` cells tall, and a goal at
+ * the far right.
+ */
+function wallLevel(door: number): LevelMap {
+  const rows: string[] = [];
+  for (let y = 0; y < 20; y++) {
+    const wall = y >= 8 && y < 8 + door ? "." : "k";
+    const left = y >= 9 && y < 12 ? "...ggg" : "......";
+    const right = y >= 9 && y < 12 ? "...bbb" : "......";
+    rows.push(`${left.padEnd(19, ".")}${wall}${"".padEnd(174, ".")}${right}`);
+  }
+  return levelMapFromRows(rows);
+}
+
+describe("findWalledInGoals", () => {
+  it("finds nothing when the door is wide enough", () => {
+    expect(findWalledInGoals(wallLevel(6))).toEqual([]);
+  });
+
+  it("marks a goal behind a wall with no door", () => {
+    const map = wallLevel(0);
+    const goal = sorted(findWalledInGoals(map));
+    expect(goal).toHaveLength(9);
+    expect(goal.every((cell) => map.cells[cell] === keyColorCode("blue"))).toBe(true);
+  });
+
+  it("marks a goal behind a crack too thin for the hero", () => {
+    expect(findWalledInGoals(wallLevel(1))).toHaveLength(9);
+  });
+
+  it("handles a tiny hero in the top row, whose box pokes above the page", () => {
+    const rows = Array.from({ length: 20 }, () => ".".repeat(200));
+    rows[0] = `g${".".repeat(198)}b`;
+    expect(findWalledInGoals(levelMapFromRows(rows))).toEqual([]);
+  });
+
+  it("finds nothing without a hero or a goal", () => {
+    expect(findWalledInGoals(levelMapFromRows(["g..k..."]))).toEqual([]);
+    expect(findWalledInGoals(levelMapFromRows(["...k..b"]))).toEqual([]);
+  });
+});
+
+describe("checkLevel with rules", () => {
+  it("warns about walled-in goals in Maze and Roll, not in Jump", () => {
+    const map = wallLevel(0);
+    expect(checkLevel(map, MAZE_RULES).map((p) => p.kind)).toEqual(["walled-in"]);
+    expect(checkLevel(map, ROLL_RULES).map((p) => p.kind)).toEqual(["walled-in"]);
+    expect(checkLevel(map, JUMP_RULES)).toEqual([]);
+    expect(checkLevel(map)).toEqual([]);
   });
 });
