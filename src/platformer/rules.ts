@@ -57,7 +57,7 @@ import type { GameMode } from "../level/game-mode";
 
 /**
  * The game after `mode` and `rules` on the editor's game button: Jump, then
- * Maze, then Roll, then Throw, then Pinball, then Jump again. Rules that
+ * Maze, then Roll, then Throw, then Pinball, then Golf, then Jump again. Rules that
  * match no preset go on to Maze, replacing them. `rules` is left out when it
  * doesn't change.
  */
@@ -65,7 +65,8 @@ export function nextGame(
   mode: GameMode | undefined,
   rules: Rules | undefined,
 ): { readonly mode: GameMode; readonly rules?: Rules } {
-  if (mode === "pinball") return { mode: "platformer", rules: JUMP_RULES };
+  if (mode === "golf") return { mode: "platformer", rules: JUMP_RULES };
+  if (mode === "pinball") return { mode: "golf" };
   if (mode === "slingshot") return { mode: "pinball" };
   const preset = presetOf(rules ?? JUMP_RULES);
   if (preset === "maze") return { mode: "platformer", rules: ROLL_RULES };

@@ -428,6 +428,34 @@ test("the Pinball game plays the drawing with flippers", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Game: Pinball" })).toBeVisible();
 });
 
+test("the Golf game plays the drawing as mini golf", async ({ page }) => {
+  test.slow();
+  await openPhoto(page, false);
+  await page.getByRole("button", { name: "Game: Jump" }).click();
+  await page.getByRole("button", { name: "Game: Maze" }).click();
+  await page.getByRole("button", { name: "Game: Roll" }).click();
+  await page.getByRole("button", { name: "Game: Throw" }).click();
+  await page.getByRole("button", { name: "Game: Pinball" }).click();
+  await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
+  await expectFits(page, { picture: ".edit-board" });
+  await page.getByRole("button", { name: "Play!" }).click();
+  const stage = page.locator(".stage");
+  await expect(stage.locator("canvas")).toBeVisible();
+  const strokes = page.getByLabel("Strokes");
+  await expect(strokes).toHaveText("0");
+  // Drag back and let go: a hit.
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("The stage has no box");
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 4 });
+  await expect(page.locator(".aim")).toBeVisible();
+  await page.mouse.up();
+  await expect(strokes).not.toHaveText("0");
+  await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
+});
+
 /** The stickers kept on the device: how many, and how many are starred and hidden. */
 async function storedShelf(page: Page): Promise<{ all: number; starred: number; hidden: number }> {
   return page.evaluate(
