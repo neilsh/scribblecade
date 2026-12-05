@@ -3,12 +3,18 @@ import { INK_COLORS } from "../scene/palette";
 import type { Effect } from "../scene/scene";
 
 /** Most particles alive at once; a new burst reuses the oldest. */
-export const PARTICLE_CAPACITY = 256;
+export const PARTICLE_CAPACITY = 512;
 
 const GOLD = 0xffd23f;
 const DUST = 0xb8b0a0;
 const SMOKE = 0x9a948a;
 const CONFETTI = [...Object.values(INK_COLORS), GOLD];
+/** How many win confetti pieces rain from above the page. */
+const RAIN = 160;
+/** How many pop up from the bottom corners, split between them. */
+const POPPERS = 180;
+/** Upward speed of popper confetti, in page long edges per second. */
+const POP_SPEED = 0.9;
 
 /**
  * How each effect looks. Lengths are fractions of the page's long edge,
@@ -29,7 +35,9 @@ const LOOKS: Readonly<
   collect: { count: 16, speed: 0.25, life: 0.55, size: 0.012, gravity: 0 },
   destroyed: { count: 14, speed: 0.12, life: 0.7, size: 0.018, gravity: -0.08 },
   land: { count: 6, speed: 0.1, life: 0.3, size: 0.008, gravity: 0 },
-  win: { count: 160, speed: 0.25, life: 3.2, size: 0.014, gravity: 0.12 },
+  // The first RAIN pieces fall from above; the rest shoot up from the two
+  // bottom corners like party poppers.
+  win: { count: RAIN + POPPERS, speed: 0.25, life: 3.2, size: 0.014, gravity: 0.12 },
 };
 
 /**
@@ -100,6 +108,26 @@ export class ParticleField {
           break;
         }
         case "win":
+          this.color[i] = CONFETTI[n % CONFETTI.length] ?? GOLD;
+          this.spin[i] = (this.random() - 0.5) * 12;
+          this.shrinks[i] = 0;
+          if (n >= RAIN) {
+            // Random colors, since alternating corners would split the palette.
+            this.color[i] = CONFETTI[Math.floor(this.random() * CONFETTI.length)] ?? GOLD;
+            // A popper at a bottom corner, aimed up and in toward the middle.
+            const left = n % 2 === 0;
+            const pop = POP_SPEED * page * (0.6 + 0.4 * this.random());
+            const tilt = 0.15 + 0.45 * this.random();
+            this.place(
+              i,
+              left ? 0 : this.width,
+              this.height,
+              (left ? 1 : -1) * Math.sin(tilt) * pop,
+              -Math.cos(tilt) * pop,
+            );
+            this.gravity[i] = look.gravity * 6 * page;
+            break;
+          }
           // Confetti from above the whole page, drifting and tumbling.
           this.place(
             i,
@@ -108,9 +136,6 @@ export class ParticleField {
             (this.random() - 0.5) * 0.4 * speed,
             0.3 * speed,
           );
-          this.color[i] = CONFETTI[n % CONFETTI.length] ?? GOLD;
-          this.spin[i] = (this.random() - 0.5) * 12;
-          this.shrinks[i] = 0;
           break;
       }
       this.update(i, 0);
