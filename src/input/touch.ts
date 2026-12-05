@@ -1,8 +1,8 @@
-import type { Actions } from "../platformer/actions";
+import type { ButtonAction } from "../platformer/actions";
 import { noActions } from "../platformer/actions";
 import type { ActionInput } from "./combine";
 
-type Action = keyof Actions;
+type Action = ButtonAction;
 
 type PointerTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 

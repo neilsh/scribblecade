@@ -238,6 +238,8 @@ describe("a golden level played with scripted input", () => {
             right: move.includes("R"),
             jump: move.includes("J"),
             down: false,
+            tiltX: 0,
+            tiltY: 0,
           });
         }
       }

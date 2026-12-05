@@ -98,12 +98,13 @@ function gameName(mode: GameMode | undefined, rules: Rules | undefined): string 
   if (mode === "pinball") return "Pinball";
   if (mode === "golf") return "Golf";
   const preset = presetOf(rules ?? JUMP_RULES);
-  return preset === "maze" ? "Maze" : preset === "jump" ? "Jump" : "My rules";
+  const names = { jump: "Jump", maze: "Maze", roll: "Roll" } as const;
+  return preset === undefined ? "My rules" : names[preset];
 }
 
 /** What each rule toggle's button says, by value, in Detailed mode. */
 const RULE_LABELS: Readonly<Record<keyof Rules, Readonly<Record<string, string>>>> = {
-  controls: { jump: "Moves: jump", steer: "Moves: steer" },
+  controls: { jump: "Moves: jump", steer: "Moves: steer", roll: "Moves: roll" },
   bottomEdge: { respawn: "Bottom: fall off", wall: "Bottom: wall" },
   red: { destroys: "Red: destroys", sendsBack: "Red: sends back" },
   redMoves: { stays: "Red: stays", chases: "Red: chases", patrols: "Red: patrols" },
@@ -928,7 +929,7 @@ export function showEditScreen(
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
     // Which game the drawing plays as: one button that steps through Jump,
-    // Maze and Throw. Jump and Maze are presets of the rule toggles.
+    // Maze, Roll, Throw, Pinball and Golf. Jump, Maze and Roll are presets of the rule toggles.
     const name = gameName(session.mode, session.rules);
     const game = button(name, () => {
       const next = nextGame(session.mode, session.rules);

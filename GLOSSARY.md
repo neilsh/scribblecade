@@ -111,7 +111,7 @@ _Avoid_: Game type, genre
 **Rule toggle**:
 One of the platformer's rules a level can change, such as whether the
 player jumps or steers, or what red ink does. A named set of them is a
-**Preset**: Jump and Maze. A preset is shown to the kid as a game, but is
+**Preset**: Jump, Maze and Roll. A preset is shown to the kid as a game, but is
 not a **Game mode**.
 _Avoid_: Setting, option
 

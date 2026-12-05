@@ -11,9 +11,23 @@ describe("createKeyboardInput", () => {
     const input = createKeyboardInput(target);
     target.dispatchEvent(key("keydown", "ArrowRight"));
     target.dispatchEvent(key("keydown", "Space"));
-    expect(input.next()).toEqual({ left: false, right: true, jump: true, down: false });
+    expect(input.next()).toEqual({
+      left: false,
+      right: true,
+      jump: true,
+      down: false,
+      tiltX: 0,
+      tiltY: 0,
+    });
     target.dispatchEvent(key("keyup", "Space"));
-    expect(input.next()).toEqual({ left: false, right: true, jump: false, down: false });
+    expect(input.next()).toEqual({
+      left: false,
+      right: true,
+      jump: false,
+      down: false,
+      tiltX: 0,
+      tiltY: 0,
+    });
   });
 
   it("keeps an action held while another key for it is still down", () => {
@@ -61,7 +75,14 @@ describe("createKeyboardInput", () => {
     target.dispatchEvent(key("keydown", "KeyD"));
     target.dispatchEvent(key("keydown", "Space"));
     target.dispatchEvent(new Event("blur"));
-    expect(input.next()).toEqual({ left: false, right: false, jump: false, down: false });
+    expect(input.next()).toEqual({
+      left: false,
+      right: false,
+      jump: false,
+      down: false,
+      tiltX: 0,
+      tiltY: 0,
+    });
   });
 
   it("stops listening once disposed", () => {

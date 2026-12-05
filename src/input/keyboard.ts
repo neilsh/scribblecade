@@ -1,8 +1,8 @@
-import type { Actions } from "../platformer/actions";
+import type { ButtonAction } from "../platformer/actions";
 import { noActions } from "../platformer/actions";
 import type { ActionInput } from "./combine";
 
-type Action = keyof Actions;
+type Action = ButtonAction;
 
 /** Arrow keys, WASD and Space (up and jump are one action), by physical key so any keyboard layout works. */
 const KEY_ACTIONS: Readonly<Record<string, Action>> = {

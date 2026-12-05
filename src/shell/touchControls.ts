@@ -1,6 +1,6 @@
 import type { ActionInput } from "../input/combine";
 import { buttonUnder, createTouchInput } from "../input/touch";
-import type { Actions } from "../platformer/actions";
+import type { ButtonAction } from "../platformer/actions";
 
 /** Extra room around each button that still counts as pressing it, in CSS pixels. */
 const SLOP = 12;
@@ -19,11 +19,11 @@ export function mountTouchControls(
   steer = false,
 ): ActionInput {
   // U+FE0E asks for the plain symbol, not the emoji some phones draw instead.
-  const buttons: [keyof Actions, HTMLElement][] = [
+  const buttons: [ButtonAction, HTMLElement][] = [
     ["left", padButton("\u25C0\uFE0E")],
     ["right", padButton("\u25B6\uFE0E")],
     ["jump", padButton("\u25B2\uFE0E")],
-    ...(steer ? [["down", padButton("\u25BC\uFE0E")] as [keyof Actions, HTMLElement]] : []),
+    ...(steer ? [["down", padButton("\u25BC\uFE0E")] as [ButtonAction, HTMLElement]] : []),
   ];
   leftPad.append(...buttons.slice(0, 2).map(([, button]) => button));
   rightPad.append(...buttons.slice(2).map(([, button]) => button));

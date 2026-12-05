@@ -20,12 +20,16 @@ export function combineInputs(inputs: readonly ActionInput[]): ActionInput {
       actions.right = false;
       actions.jump = false;
       actions.down = false;
+      actions.tiltX = 0;
+      actions.tiltY = 0;
       for (const input of inputs) {
         const each = input.next();
         actions.left ||= each.left;
         actions.right ||= each.right;
         actions.jump ||= each.jump;
         actions.down ||= each.down;
+        actions.tiltX = clampUnit(actions.tiltX + each.tiltX);
+        actions.tiltY = clampUnit(actions.tiltY + each.tiltY);
       }
       return actions;
     },
@@ -33,4 +37,8 @@ export function combineInputs(inputs: readonly ActionInput[]): ActionInput {
       for (const input of inputs) input.dispose();
     },
   };
+}
+
+function clampUnit(value: number): number {
+  return Math.max(-1, Math.min(1, value));
 }
