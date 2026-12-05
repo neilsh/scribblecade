@@ -45,6 +45,7 @@ import type { ReadPage } from "../vision/read-level";
 import { isDetailed } from "./detailed";
 import { button, el } from "./dom";
 import { openGamePicker } from "./gamePicker";
+import { rememberGame } from "./lastGame";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./editScreen.css";
 
@@ -958,6 +959,7 @@ export function showEditScreen(
     const game = button(`🎮 ${name}`, () => {
       // Inside the screen, so the picker takes its fonts and big buttons.
       openGamePicker(root.querySelector<HTMLElement>(".snap") ?? root, name, (next) => {
+        rememberGame(next);
         session.mode = next.mode;
         if (next.rules) session.rules = next.rules;
         actions.onChange?.();
