@@ -11,6 +11,8 @@ const SMOKE = 0x9a948a;
 const CONFETTI = [...Object.values(INK_COLORS), GOLD];
 /** How many win confetti pieces rain from above the page. */
 const RAIN = 160;
+/** How many pop up from the bottom corners, split between them. */
+const POPPERS = 180;
 /** Upward speed of popper confetti, in page long edges per second. */
 const POP_SPEED = 0.9;
 
@@ -35,7 +37,7 @@ const LOOKS: Readonly<
   land: { count: 6, speed: 0.1, life: 0.3, size: 0.008, gravity: 0 },
   // The first RAIN pieces fall from above; the rest shoot up from the two
   // bottom corners like party poppers.
-  win: { count: 340, speed: 0.25, life: 3.2, size: 0.014, gravity: 0.12 },
+  win: { count: RAIN + POPPERS, speed: 0.25, life: 3.2, size: 0.014, gravity: 0.12 },
 };
 
 /**
@@ -110,6 +112,8 @@ export class ParticleField {
           this.spin[i] = (this.random() - 0.5) * 12;
           this.shrinks[i] = 0;
           if (n >= RAIN) {
+            // Random colors, since alternating corners would split the palette.
+            this.color[i] = CONFETTI[Math.floor(this.random() * CONFETTI.length)] ?? GOLD;
             // A popper at a bottom corner, aimed up and in toward the middle.
             const left = n % 2 === 0;
             const pop = POP_SPEED * page * (0.6 + 0.4 * this.random());

@@ -251,7 +251,7 @@ body.playing #app .win-title {
   font-weight: 900;
   -webkit-text-stroke: 3px #222;
   paint-order: stroke fill;
-  animation: win-bounce 0.9s ease-in-out 0.95s infinite alternate;
+  animation: win-bounce 0.9s ease-in-out 0.95s infinite alternate backwards;
 }
 
 /* The title bounces and wiggles while the confetti falls. */

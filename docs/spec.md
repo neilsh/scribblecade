@@ -62,7 +62,7 @@ Rules:
   vanishes and the counter goes down. Collecting the last one wins: a
   big celebration (confetti raining down and popping up from the bottom
   corners, a fanfare, and a bouncing "You win!" with Play again), and
-  nothing moves meanwhile. Every game wins the same way. A level with
+  nothing moves meanwhile. A level with
   no blue can't be won.
 - Red is not solid. A hero piece that overlaps red ink vanishes on the spot
   ("destroyed"); the others play on. One sound each plays for collecting a
@@ -791,7 +791,9 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   the win sound.
 - Juice: a sparkle where a goal is collected, a puff where a hero piece is
   destroyed, a little dust when one lands from a fall or jump or double
-  jumps, and on a win confetti over the page before "You win!" pops in.
+  jumps, and on a win confetti raining over the page and popping up from
+  both bottom corners, a fanfare, then a bouncing "You win!". Every game
+  wins this same way.
   Effects come from a fixed pool of particles in the renderer, driven by
   the simulation's events.
 - Build only the platformer. Extract a game-mode interface when the second
