@@ -761,25 +761,37 @@ export function mountSnapScreen(root: HTMLElement): void {
     };
     if (session.mode === "golf") {
       import("./golfScreen")
-        .then(async ({ playGolf }) => playGolf(root, map, back, look))
+        .then(async ({ playGolf }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playGolf(root, map, back, look) : undefined;
+        })
         .catch(fail);
       return;
     }
     if (session.mode === "herd") {
       import("./herdScreen")
-        .then(async ({ playHerd }) => playHerd(root, map, back, look))
+        .then(async ({ playHerd }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playHerd(root, map, back, look) : undefined;
+        })
         .catch(fail);
       return;
     }
     if (session.mode === "pinball") {
       import("./pinballScreen")
-        .then(async ({ playPinball }) => playPinball(root, map, back, look))
+        .then(async ({ playPinball }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playPinball(root, map, back, look) : undefined;
+        })
         .catch(fail);
       return;
     }
     if (session.mode === "slingshot") {
       import("./slingshotScreen")
-        .then(async ({ playSlingshot }) => playSlingshot(root, map, back, look))
+        .then(async ({ playSlingshot }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playSlingshot(root, map, back, look) : undefined;
+        })
         .catch(fail);
       return;
     }
@@ -793,9 +805,12 @@ export function mountSnapScreen(root: HTMLElement): void {
     // Each game loads on first play, so the start screen downloads without
     // the physics engine and renderer.
     import("./playScreen")
-      .then(async ({ playLevel }) =>
-        playLevel(root, map, back, entityEdits, look, tweak, session.rules),
-      )
+      .then(async ({ playLevel }) => {
+        // Back was tapped while the game loaded: stay where we are.
+        return shown === view
+          ? playLevel(root, map, back, entityEdits, look, tweak, session.rules)
+          : undefined;
+      })
       .catch(fail);
   }
 
