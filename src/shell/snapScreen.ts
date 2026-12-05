@@ -906,7 +906,6 @@ function fileButton(
   return el("label", { className: "big-button" }, [label, input]);
 }
 
-/** A saved tweak, or the tuned feel if it isn't one this version knows. */
 /** A new level plays the game the kid last picked. */
 function useLastGame(session: EditSession): void {
   const remembered = lastGame();
@@ -915,6 +914,7 @@ function useLastGame(session: EditSession): void {
   if (remembered.rules) session.rules = remembered.rules;
 }
 
+/** A saved tweak, or the tuned feel if it isn't one this version knows. */
 function validFeel(feel: Feel): Feel {
   return isStep(feel.jump) && isStep(feel.speed) ? feel : DEFAULT_FEEL;
 }
