@@ -182,8 +182,9 @@ The notes below are what the preset was built from.
 The platformer's world rules above are the **Jump** preset of a few rule
 toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
 saved with the level (`rules`; Jump when missing). A named preset is shown
-to the kid as a game: the editor's game button steps through Jump, Maze and
-Throw (the slingshot, a separate game on its own engine); "My rules" goes
+to the kid as a game: the editor's game button steps through Jump, Maze,
+Throw (the slingshot, a separate game on its own engine) and Pinball (also
+its own engine); "My rules" goes
 on to Maze, replacing them. In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
@@ -403,6 +404,32 @@ Open: purple drawn as outlines stays hollow (only its ink is solid), and
 one huge purple shape, like the fixture's dome, is one body. Red-violet
 reading as black is a color-reading issue.
 
+## Pinball rules table
+
+Issue 100 (2026-12-05). A side-on table with gravity pulling down the page,
+gentler than a fall (0.9 page long edges per second squared). First rules;
+tune them with the kids.
+
+| Drawn                     | Becomes                                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Black line, shape or text | Static walls the ball bounces off.                                                                                                                                                                           |
+| Green figure              | A **ball**, a circle half as wide as the figure's smaller side (kept between 1.2% and 3.5% of the page's long edge), starting where drawn. Several green figures are several balls. It rolls from the start. |
+| Red shape                 | A **bumper**: static, and a ball that touches it is kicked straight away from its middle at 1.1 page long edges per second.                                                                                  |
+| Purple shape              | A **flipper**, turning on the middle of its end nearer the page's side. Those on the left half of the page are the left flippers; the rest are the right ones. Held, it swings up 0.6 radians; let go, back. |
+| Blue shape                | A **target**: a ball passing over it hits it and it vanishes. Hit them all to win. With none it plays for fun.                                                                                               |
+| Ball off the bottom edge  | Back at its start, at rest. No game over and no lives.                                                                                                                                                       |
+
+- **Controls:** hold the left or right half of the screen for that side's
+  flippers; on a keyboard, Left/A/Z and Right/D/M, and Space, Up or W for
+  both.
+- **Fast ball:** balls use continuous collision detection and never go
+  faster than 2.5 page long edges per second, so a one-cell stroke stops
+  them.
+- Red here is a bumper, not a hazard: on a pinball table that is the
+  familiar red thing. _Open for Neil to confirm._
+- The editor's per-thing choices (purple falls or stays put, red's rules)
+  and the rule toggles don't apply to pinball.
+
 ## Level format
 
 Versioned JSON. Marked **unstable, no migrations** until step 3.
@@ -433,7 +460,7 @@ with the photo (downscaled as loaded), page and evened page as JPEG files
 (quality 0.9, so a reopened level's pictures are close to, not exactly, the
 originals), the corners, teach taps,
 color key, read level map, edits and per-entity properties, the kid's jump
-and speed tweak, the **game mode** (`platformer` or `slingshot`; the
+and speed tweak, the **game mode** (`platformer`, `slingshot` or `pinball`; the
 platformer when missing), and the platformer's **rule toggles** (Jump when
 missing). A level started from a **Background** (see Worlds) has no photo
 and no corners, and records the background's id; its page and evened page

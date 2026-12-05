@@ -55,7 +55,8 @@ describe("rule presets", () => {
   it("steps the game button through Jump, Maze and Throw", () => {
     expect(nextGame(undefined, undefined)).toEqual({ mode: "platformer", rules: MAZE_RULES });
     expect(nextGame("platformer", MAZE_RULES)).toEqual({ mode: "slingshot" });
-    expect(nextGame("slingshot", MAZE_RULES)).toEqual({ mode: "platformer", rules: JUMP_RULES });
+    expect(nextGame("slingshot", MAZE_RULES)).toEqual({ mode: "pinball" });
+    expect(nextGame("pinball", MAZE_RULES)).toEqual({ mode: "platformer", rules: JUMP_RULES });
     const mine = stepRule(JUMP_RULES, "red");
     expect(nextGame("platformer", mine)).toEqual({ mode: "platformer", rules: MAZE_RULES });
   });
