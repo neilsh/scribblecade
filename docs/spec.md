@@ -605,7 +605,10 @@ Layers, each testable on its own:
    the kid drew it: each entity shows the light-evened photo's own pixels
    inside its cells, so the marker's texture and shading stay, and pixels
    paler than about half-way to white are drawn see-through so paper
-   showing through a scribble never hides what moves behind it. Cells the
+   showing through a scribble never hides what moves behind it. Edges follow
+   the marker, not the cell grid: dark ink spilling into a paper cell is
+   drawn with the ink cell beside it and moves with it, while physics stays
+   on the cells. Cells the
    kid painted are drawn flat in the key color's ink, as is a hand-made
    level. Color reading and roles don't change. The play screen turns the
    simulation's events into sounds (synthesized with Web Audio, so there
