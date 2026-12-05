@@ -49,6 +49,7 @@ import {
   shownBackgrounds,
 } from "../level/backgrounds";
 import { showWorldsScreen } from "./worldsScreen";
+import { showGuideScreen } from "./guideScreen";
 
 /** How long after the kid's last change the level is saved, in milliseconds. */
 const SAVE_DELAY = 800;
@@ -444,6 +445,10 @@ export function mountSnapScreen(root: HTMLElement): void {
     const startButtons = el("div", { className: "buttons" }, [
       fileButton("Take a photo", true, onFile),
       fileButton("Pick a photo", false, onFile),
+      button("How to draw", () => {
+        ++view;
+        showGuideScreen(root, showPick);
+      }),
     ]);
     root.replaceChildren(
       el("div", { className: "snap start" }, [
