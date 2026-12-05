@@ -684,7 +684,9 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   straight lines a little. On the eight fixture photos the guess is within
   about 0.5% of the long edge of corners read by eye.
 - Done on the corners reads the page and shows the check step: the read
-  colors over the faded page. A teach tap on a wrong spot, then a color
+  colors over the faded page. The Photo button flips to the photo alone at
+  full strength and back, so the kid can spot what read wrong; a tap on the
+  page flips back to the colors. A teach tap on a wrong spot, then a color
   choice, moves that color's anchor to the middle shade of the darkest
   quarter of the pixels near the tap, and the page's colors are read
   again; a tap on bare paper teaches nothing and says so. Undo drops the

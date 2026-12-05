@@ -140,6 +140,8 @@ export function showCheckScreen(
 
   board.addEventListener("click", (event) => {
     if (busy) return;
+    // A wrong spot is easiest to fix where its color shows.
+    if (peeking) peek.click();
     const box = board.getBoundingClientRect();
     const x = (event.clientX - box.left - board.clientLeft) / board.clientWidth;
     const y = (event.clientY - box.top - board.clientTop) / board.clientHeight;
@@ -152,6 +154,18 @@ export function showCheckScreen(
     hint.textContent = "What color is it really?";
   });
 
+  // Flips between the colors read and the photo alone, so the kid can see
+  // which spots read wrong without guessing through the faded page.
+  let peeking = false;
+  const peek = button("👀 Photo", () => {
+    peeking = !peeking;
+    board.classList.toggle("peeking", peeking);
+    peek.setAttribute("aria-pressed", String(peeking));
+    peek.textContent = peeking ? "🎨 Colors" : "👀 Photo";
+  });
+  peek.setAttribute("aria-label", "Show the photo");
+  peek.setAttribute("aria-pressed", "false");
+
   const done = button("Looks good!", () => {
     if (!busy) actions.onDone();
   });
@@ -161,7 +175,12 @@ export function showCheckScreen(
       hint,
       el("div", { className: "edit-stage" }, [board]),
       chooser,
-      el("div", { className: "buttons" }, [button("Fix corners", actions.onBack), undo, done]),
+      el("div", { className: "buttons" }, [
+        button("Fix corners", actions.onBack),
+        peek,
+        undo,
+        done,
+      ]),
     ]),
   );
   drawInk();

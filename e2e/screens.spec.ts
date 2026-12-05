@@ -148,6 +148,13 @@ async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   const looksGood = page.getByRole("button", { name: "Looks good!" });
   await expect(looksGood).toBeVisible({ timeout: 30_000 });
   await expectFits(page, { picture: ".check-board" });
+  // The peek flips to the photo alone and back.
+  const peek = page.getByRole("button", { name: "Show the photo" });
+  await peek.click();
+  await expect(peek).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".check-board .edit-ink")).toBeHidden();
+  await peek.click();
+  await expect(page.locator(".check-board .edit-ink")).toBeVisible();
   if (hasTouch) await looksGood.tap();
   else await looksGood.click();
   await expect(page.locator(".edit-board")).toBeVisible();
