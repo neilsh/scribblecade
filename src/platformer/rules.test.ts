@@ -8,6 +8,7 @@ import {
   MAZE_RULES,
   nextGame,
   presetOf,
+  ROLL_RULES,
   type Rules,
   stepRule,
   validRules,
@@ -20,6 +21,7 @@ const IDLE = noActions();
 const RIGHT: Actions = { ...noActions(), right: true };
 const UP: Actions = { ...noActions(), jump: true };
 const DOWN: Actions = { ...noActions(), down: true };
+const tilted = (tiltX: number, tiltY: number): Actions => ({ ...noActions(), tiltX, tiltY });
 
 const simulations: PlatformerSimulation[] = [];
 afterEach(() => {
@@ -49,19 +51,24 @@ describe("rule presets", () => {
   it("names Jump and Maze, and nothing else", () => {
     expect(presetOf(JUMP_RULES)).toBe("jump");
     expect(presetOf(MAZE_RULES)).toBe("maze");
+    expect(presetOf(ROLL_RULES)).toBe("roll");
     expect(presetOf(stepRule(JUMP_RULES, "red"))).toBeUndefined();
   });
 
-  it("steps the game button through Jump, Maze and Throw", () => {
+  it("steps the game button through Jump, Maze, Roll and Throw", () => {
     expect(nextGame(undefined, undefined)).toEqual({ mode: "platformer", rules: MAZE_RULES });
-    expect(nextGame("platformer", MAZE_RULES)).toEqual({ mode: "slingshot" });
+    expect(nextGame("platformer", MAZE_RULES)).toEqual({ mode: "platformer", rules: ROLL_RULES });
+    expect(nextGame("platformer", ROLL_RULES)).toEqual({ mode: "slingshot" });
     expect(nextGame("slingshot", MAZE_RULES)).toEqual({ mode: "platformer", rules: JUMP_RULES });
     const mine = stepRule(JUMP_RULES, "red");
     expect(nextGame("platformer", mine)).toEqual({ mode: "platformer", rules: MAZE_RULES });
   });
 
   it("steps each toggle round and back", () => {
-    for (const toggle of ["controls", "bottomEdge", "red", "purple"] as const) {
+    expect(stepRule(stepRule(stepRule(JUMP_RULES, "controls"), "controls"), "controls")).toEqual(
+      JUMP_RULES,
+    );
+    for (const toggle of ["bottomEdge", "red", "purple"] as const) {
       const once = stepRule(JUMP_RULES, toggle);
       expect(once[toggle]).not.toBe(JUMP_RULES[toggle]);
       expect(stepRule(once, toggle)).toEqual(JUMP_RULES);
@@ -75,6 +82,45 @@ describe("rule presets", () => {
       controls: "steer",
     });
     expect(validRules("maze")).toEqual(JUMP_RULES);
+  });
+});
+
+describe("rolling, seen from above", () => {
+  it("doesn't fall, and speeds up the way it is tilted", async () => {
+    const sim = await simulate(OPEN, ROLL_RULES);
+    const start = sim.heroPosition(0);
+    run(sim, IDLE, 30);
+    expect(sim.heroPosition(0)).toEqual(start);
+    run(sim, tilted(1, 0), 10);
+    const early = sim.heroPosition(0).x - start.x;
+    run(sim, tilted(1, 0), 10);
+    const later = sim.heroPosition(0).x - start.x - early;
+    expect(early).toBeGreaterThan(0);
+    expect(later).toBeGreaterThan(early);
+    expect(sim.heroPosition(0).y).toBeCloseTo(start.y);
+  });
+
+  it("rolls on after the tilt stops, slowing down", async () => {
+    const sim = await simulate(OPEN, ROLL_RULES);
+    run(sim, tilted(0, -1), 20);
+    const letGo = sim.heroPosition(0).y;
+    run(sim, IDLE, 5);
+    expect(sim.heroPosition(0).y).toBeLessThan(letGo - 0.1);
+  });
+
+  it("rolls with the arrows when there is no tilt", async () => {
+    const sim = await simulate(OPEN, ROLL_RULES);
+    const start = sim.heroPosition(0);
+    run(sim, DOWN, 20);
+    expect(sim.heroPosition(0).y).toBeGreaterThan(start.y + 0.3);
+  });
+
+  it("is stopped by black ink", async () => {
+    const rows = ["", "", "kkkkkkkkkkkkkkkkkk", "", "............gg", "............gg", "", ""];
+    const sim = await simulate(rows, ROLL_RULES);
+    run(sim, tilted(0, -1), 120);
+    // Row 2's bottom edge is at y = 1.5; the ball bounces off under it.
+    expect(sim.heroPosition(0).y).toBeGreaterThan(1.5);
   });
 });
 

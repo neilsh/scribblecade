@@ -2,6 +2,7 @@ import { cueFor } from "../audio/cues";
 import { createSounds } from "../audio/sounds";
 import { combineInputs } from "../input/combine";
 import { createKeyboardInput } from "../input/keyboard";
+import { askForTilt, createTiltInput, tiltNeedsAsking } from "../input/tilt";
 import type { EntityProps } from "../level/edits";
 import type { LevelMap } from "../level/level-map";
 import { createFixedStepper } from "../loop/fixed-step";
@@ -41,7 +42,8 @@ interface PlayPhoto {
  * and jump buttons beside the page. With `onBack`, a Back button stops the
  * game and calls it. With `photo`, the ink looks as the kid drew it;
  * without, it is drawn flat in each key color. `rules` are the level's rule
- * toggles; seen from above ("steer"), the buttons steer in four directions.
+ * toggles; seen from above ("steer" or "roll"), the buttons steer in four
+ * directions, and rolling, tilting the device rolls the ball too.
  */
 export async function playLevel(
   root: HTMLElement,
@@ -60,11 +62,16 @@ export async function playLevel(
   const counter = el("div", "goal-counter");
   counter.setAttribute("aria-label", "Goals left");
   // Says which keys play, for a keyboard; CSS hides it on touch screens.
-  const steer = rules.controls === "steer";
+  const rolls = rules.controls === "roll";
+  const steer = rules.controls === "steer" || rolls;
   const keyHint = el(
     "p",
     "key-hint",
-    steer ? "\u2190 \u2191 \u2192 \u2193 move" : "\u2190 \u2192 move   \u2191 or Space jump",
+    rolls
+      ? "\u2190 \u2191 \u2192 \u2193 roll"
+      : steer
+        ? "\u2190 \u2191 \u2192 \u2193 move"
+        : "\u2190 \u2192 move   \u2191 or Space jump",
   );
   const win = el("div", "win");
   win.hidden = true;
@@ -110,7 +117,10 @@ export async function playLevel(
   }
   // From here on, `stop` undoes everything below, so nothing set up can leak.
   const stopWatching = watchForTouch();
+  // Rolling, tilting the device rolls the ball; the arrows still work.
+  const tilt = rolls ? createTiltInput(window) : undefined;
   const input = combineInputs([
+    ...(tilt ? [tilt] : []),
     createKeyboardInput(window),
     // The buttons do nothing while "You win!" covers them.
     mountTouchControls(
@@ -127,6 +137,8 @@ export async function playLevel(
   };
   const playAgain = (): void => {
     simulation.restart();
+    // However the kid holds it now counts as level.
+    tilt?.level();
     showEverything(renderer, level);
     showGoalsLeft();
     win.hidden = true;
@@ -141,6 +153,20 @@ export async function playLevel(
   const restart = button("↻", "corner-button", playAgain);
   restart.setAttribute("aria-label", "Restart");
   cornerButtons.append(restart);
+  // iPhones and iPads tell how they tilt only after a tap asks; the tap also
+  // makes the way the kid holds it now count as level.
+  if (tilt && matchMedia("(pointer: coarse)").matches) {
+    const tiltButton = button("\u{1F4F1}", "corner-button", () => {
+      void (async () => {
+        const allowed = await askForTilt();
+        tiltButton.classList.toggle("pressed", allowed);
+        tilt.level();
+      })();
+    });
+    tiltButton.setAttribute("aria-label", "Tilt to roll");
+    if (!tiltNeedsAsking()) tiltButton.classList.add("pressed");
+    cornerButtons.append(tiltButton);
+  }
   // The kid's tweak, in a panel over the game so the corner stays roomy:
   // each tap steps jump or speed up, wrapping round.
   const tweaks = el("div", "win tweaks");

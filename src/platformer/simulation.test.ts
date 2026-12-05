@@ -12,10 +12,17 @@ import { createPlatformerSimulation } from "./simulation";
 const HERO_HALF_WIDTH = 0.48;
 const HERO_HALF_HEIGHT = 0.72;
 
-const RIGHT: Actions = { left: false, right: true, jump: false, down: false };
-const LEFT: Actions = { left: true, right: false, jump: false, down: false };
-const JUMP: Actions = { left: false, right: false, jump: true, down: false };
-const RIGHT_JUMP: Actions = { left: false, right: true, jump: true, down: false };
+const RIGHT: Actions = { left: false, right: true, jump: false, down: false, tiltX: 0, tiltY: 0 };
+const LEFT: Actions = { left: true, right: false, jump: false, down: false, tiltX: 0, tiltY: 0 };
+const JUMP: Actions = { left: false, right: false, jump: true, down: false, tiltX: 0, tiltY: 0 };
+const RIGHT_JUMP: Actions = {
+  left: false,
+  right: true,
+  jump: true,
+  down: false,
+  tiltX: 0,
+  tiltY: 0,
+};
 const IDLE = noActions();
 
 /** A run of scripted input: hold `actions` for `ticks` steps. */

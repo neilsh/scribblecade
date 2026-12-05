@@ -182,25 +182,36 @@ The notes below are what the preset was built from.
 The platformer's world rules above are the **Jump** preset of a few rule
 toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
 saved with the level (`rules`; Jump when missing). A named preset is shown
-to the kid as a game: the editor's game button steps through Jump, Maze and
-Throw (the slingshot, a separate game on its own engine); "My rules" goes
+to the kid as a game: the editor's game button steps through Jump, Maze,
+Roll and Throw (the slingshot, a separate game on its own engine); "My rules" goes
 on to Maze, replacing them. In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
 
-| Toggle      | Values                                        | Jump     | Maze       |
-| ----------- | --------------------------------------------- | -------- | ---------- |
-| Moves       | jump (side view, gravity) or steer (top-down) | jump     | steer      |
-| Bottom edge | fall off (respawn at start) or wall           | fall off | wall       |
-| Red         | destroys the hero piece, or sends it back     | destroys | sends back |
-| Red moves   | stays where drawn, chases, or patrols         | stays    | stays      |
-| Purple      | falls at start, or stays put until touched    | falls    | falls      |
+| Toggle      | Values                                                   | Jump     | Maze       | Roll       |
+| ----------- | -------------------------------------------------------- | -------- | ---------- | ---------- |
+| Moves       | jump (side view, gravity), steer or roll (both top-down) | jump     | steer      | roll       |
+| Bottom edge | fall off (respawn at start) or wall                      | fall off | wall       | wall       |
+| Red         | destroys the hero piece, or sends it back                | destroys | sends back | sends back |
+| Red moves   | stays where drawn, chases, or patrols                    | stays    | stays      | stays      |
+| Purple      | falls at start, or stays put until touched               | falls    | falls      | falls      |
 
 - **Steer** is seen from above: nothing falls, and the hero pieces move in
   four directions at running speed (arrow keys or WASD; on touch screens,
   left and right on the left, up and down on the right). There is no jump:
   the jump keys (up arrow, W, Space) move up.
   Pushables slide when pushed and slow to a stop; dominoes don't topple.
+- **Roll** (Neil, 2026-12-05, issue 99) is also seen from above, but the
+  hero pieces are balls the kid rolls by tilting the phone or tablet: they
+  speed up the way it leans, up to 0.5 page long edges per second at a
+  20° tilt, keep rolling after it levels, slow down by themselves, and
+  bounce back a little off black ink and the page edges. The way the kid
+  holds it when play starts (or at Restart, or a tap on the tilt button)
+  counts as level, and tilts under 2° count as level too. iPhones and iPads
+  only tell a page how they tilt after a tap asks, so on touch screens the
+  play screen has a tilt button (📱) that asks. Without tilt, the arrow
+  keys, WASD and the four on-screen buttons lean it instead. Any maze
+  drawing plays as a Roll level: red sends a ball back, like holes.
 - **Sends back** puts the hero piece at its start, still in play, with the
   same puff and sound as destroying it. The level never restarts from red.
 - **Chases**: each red thing (but red touching a hero piece's start, which

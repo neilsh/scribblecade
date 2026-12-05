@@ -21,6 +21,15 @@ export const RUN_SPEED = 0.35;
  * than a hero piece, so a kid can get away.
  */
 export const CHASE_SPEED = 0.12;
+/**
+ * Rolling (the "roll" rule): the ball's top speed with the device tilted
+ * all the way, in page long edges per second, and how quickly it gets there
+ * and slows down again, per second. Lower drag rolls on for longer.
+ */
+export const ROLL_TOP_SPEED = 0.5;
+export const ROLL_DRAG = 1.5;
+/** How much of its speed a rolling ball keeps when it bounces off a wall. */
+export const ROLL_BOUNCE = 0.3;
 /** How fast red ink that patrols walks, in page long edges per second, until it sees a hero piece. */
 export const PATROL_SPEED = 0.07;
 /** How fast patrolling red ink runs at a hero piece it sees: still slower than a hero. */

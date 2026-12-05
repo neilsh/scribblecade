@@ -28,6 +28,9 @@ import {
   PUSH_EASY_AREA,
   PUSHABLE_FRICTION,
   RESPAWN_DEPTH,
+  ROLL_BOUNCE,
+  ROLL_DRAG,
+  ROLL_TOP_SPEED,
   RUN_SPEED,
   SPEED_STEPS,
   JUMP_STEPS,
@@ -203,6 +206,9 @@ interface HeroPiece {
   alive: boolean;
   /** Vertical speed, positive downwards. */
   fallSpeed: number;
+  /** Rolling (the "roll" rule): speed across and down, in units per second. */
+  rollX: number;
+  rollY: number;
   /** Whether the hero ended the last tick standing on something. */
   grounded: boolean;
   /** Ticks left in which a jump may still start. */
@@ -260,7 +266,8 @@ export async function createPlatformerSimulation(
   // y points down, like the level map and the screen. The world's gravity
   // pulls pushables; heroes are kinematic and apply their own.
   // Steering, the page is seen from above, so nothing falls.
-  const topDown = rules.controls === "steer";
+  const topDown = rules.controls !== "jump";
+  const rolls = rules.controls === "roll";
   const world = new World({ x: 0, y: topDown ? 0 : GRAVITY });
   world.timestep = DT;
 
@@ -452,6 +459,38 @@ export async function createPlatformerSimulation(
     controller.computeColliderMovement(hero.collider, { x: dx * step, y: dy * step }, MOVE_FILTER);
     const moved = controller.computedMovement();
     touchPushables(dx, dy);
+    const at = hero.body.translation();
+    hero.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
+  };
+
+  /**
+   * Moves a hero piece that rolls (seen from above): the tilt, or the
+   * arrows when there is none, speed it up that way; it slows a little on
+   * its own and bounces off walls.
+   */
+  const rollHero = (hero: HeroPiece, actions: Actions): void => {
+    let pushX = actions.tiltX;
+    let pushY = actions.tiltY;
+    if (pushX === 0 && pushY === 0) {
+      pushX = Number(actions.right) - Number(actions.left);
+      pushY = Number(actions.down) - Number(actions.jump);
+      if (pushX !== 0 && pushY !== 0) {
+        pushX *= Math.SQRT1_2;
+        pushY *= Math.SQRT1_2;
+      }
+    }
+    const top = ROLL_TOP_SPEED * speedScale * PAGE_LONG_EDGE;
+    const speedUp = top * ROLL_DRAG * DT;
+    const keep = 1 - ROLL_DRAG * DT;
+    hero.rollX = hero.rollX * keep + pushX * speedUp;
+    hero.rollY = hero.rollY * keep + pushY * speedUp;
+    const wanted = { x: hero.rollX * DT, y: hero.rollY * DT };
+    controller.computeColliderMovement(hero.collider, wanted, MOVE_FILTER);
+    const moved = controller.computedMovement();
+    touchPushables(Math.sign(wanted.x), Math.sign(wanted.y));
+    // Stopped by a wall one way: bounce back off it a little.
+    if (Math.abs(moved.x) < Math.abs(wanted.x) * 0.5) hero.rollX *= -ROLL_BOUNCE;
+    if (Math.abs(moved.y) < Math.abs(wanted.y) * 0.5) hero.rollY *= -ROLL_BOUNCE;
     const at = hero.body.translation();
     hero.body.setNextKinematicTranslation({ x: at.x + moved.x, y: at.y + moved.y });
   };
@@ -866,7 +905,8 @@ export async function createPlatformerSimulation(
       jumpWasHeld = actions.jump;
       heroes.forEach((hero, piece) => {
         if (!hero.alive) return;
-        if (topDown) steerHero(hero, actions);
+        if (rolls) rollHero(hero, actions);
+        else if (topDown) steerHero(hero, actions);
         else moveHero(hero, piece, actions, jumpPressed);
       });
       moveChasers();
@@ -1054,6 +1094,8 @@ const MOVE_FILTER: QueryFilterFlags =
 function putBack(hero: HeroPiece): void {
   hero.body.setTranslation(hero.start, true);
   hero.fallSpeed = 0;
+  hero.rollX = 0;
+  hero.rollY = 0;
   hero.grounded = false;
   hero.coyoteTicks = 0;
   hero.bufferedJumpTicks = 0;
@@ -1225,6 +1267,8 @@ function createHero(world: World, box: Box): HeroPiece {
     mass: box.width * box.height,
     alive: true,
     fallSpeed: 0,
+    rollX: 0,
+    rollY: 0,
     grounded: false,
     coyoteTicks: 0,
     bufferedJumpTicks: 0,
