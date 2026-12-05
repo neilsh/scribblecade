@@ -709,3 +709,18 @@ test("Detailed mode exports, deletes and imports levels", async ({ page }) => {
   await expect(page.getByText("Added 1 level.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Level 1", exact: true })).toBeVisible();
 });
+
+test("How to draw shows each game's colors, and Back goes home", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "How to draw" }).click();
+  await expect(page.getByRole("heading", { name: "How to draw: Jump" })).toBeVisible();
+  await page.getByRole("button", { name: "Pinball", exact: true }).click();
+  await expect(page.getByText("Bumpers that kick the ball away.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "A Pinball drawing" })).toBeVisible();
+  const sideways = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(sideways).toBe(false);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "Scribblecade" })).toBeVisible();
+});

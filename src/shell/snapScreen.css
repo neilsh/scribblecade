@@ -158,16 +158,30 @@
   background: #7ed98a;
 }
 
-/* Short sideways screens: with Keep going, three start buttons in one row. */
+/* Short sideways screens: the start buttons slim, two rows at most. */
 @media (orientation: landscape) and (max-height: 420px) {
   .snap.start .buttons {
-    flex-wrap: nowrap;
     gap: 10px;
   }
 
   .snap.start .big-button {
     min-width: 0;
-    padding: 12px 14px;
+    min-height: 52px;
+    padding: 8px 14px;
+    font-size: 1.25rem;
+  }
+
+  .snap.start {
+    gap: 8px;
+  }
+
+  .snap.start h1 {
+    margin: 0;
+    font-size: 1.75rem;
+  }
+
+  .snap.start .hint {
+    font-size: 1.25rem;
   }
 }
 
@@ -237,4 +251,17 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* On a short phone the start screen's four buttons get a little slimmer,
+   so they fit without scrolling. */
+@media (max-height: 700px) {
+  .snap.start {
+    gap: 10px;
+  }
+
+  .snap.start .big-button {
+    min-height: 56px;
+    padding: 8px 20px;
+  }
 }

@@ -1,0 +1,82 @@
+/* The How to draw screen: game tabs, a sample drawing, and what each color does. */
+.snap.guide h1 {
+  font-size: 2rem;
+}
+
+.snap.guide .guide-tabs {
+  gap: 8px;
+}
+
+.snap.guide .guide-tabs .big-button {
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 16px;
+  font-size: 1.15rem;
+  background: #fff;
+}
+
+.snap.guide .guide-tabs .big-button[aria-pressed="true"] {
+  background: #ffd23f;
+}
+
+.snap.guide .guide-body {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px 32px;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.guide-picture {
+  width: min(100%, 520px);
+  height: auto;
+  background: #fff;
+  border: 3px solid #222;
+  border-radius: 12px;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.guide-colors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  font-size: 1.3rem;
+  display: grid;
+  gap: 10px;
+}
+
+.guide-colors li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guide-colors .swatch {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #222;
+}
+
+/* Printed, it is one sheet: no buttons, and the swatches keep their ink. */
+@media print {
+  .snap.guide .guide-tabs,
+  .snap.guide .guide-actions {
+    display: none;
+  }
+
+  .snap.guide {
+    min-height: 0;
+  }
+
+  .guide-colors .swatch,
+  .guide-picture path {
+    print-color-adjust: exact;
+  }
+}

@@ -499,6 +499,15 @@ cheap and every run is the same.
 - **Buttons:** Pause, and fast-forward (three times as fast).
 - The editor's per-thing choices and the rule toggles don't apply to Herd.
 
+## How to draw
+
+The start screen's **How to draw** button opens a guide (issue 107): one
+page per game on the game button (Jump, Maze, Roll, Throw, Pinball, Golf,
+Herd), each with a sample drawing in the five key colors, one line on how
+the game plays, and one short line per color on what it does there. The
+lines follow this spec's rules tables. Print prints the page without its
+buttons, to keep beside the paper while drawing.
+
 ## Level format
 
 Versioned JSON. Marked **unstable, no migrations** until step 3.
