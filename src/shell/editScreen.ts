@@ -37,13 +37,14 @@ import { checkHerd } from "../herd/check";
 import { checkPinball } from "../pinball/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
-import { JUMP_RULES, nextGame, presetOf, type Rules, stepRule } from "../platformer/rules";
+import { JUMP_RULES, presetOf, type Rules, stepRule } from "../platformer/rules";
 import type { Feel } from "../platformer/simulation";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
 import type { ReadPage } from "../vision/read-level";
 import { isDetailed } from "./detailed";
 import { button, el } from "./dom";
+import { openGamePicker } from "./gamePicker";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./editScreen.css";
 
@@ -948,16 +949,20 @@ export function showEditScreen(
   // there is painting to lose.
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
-    // Which game the drawing plays as: one button that steps through Jump,
-    // Maze, Roll, Throw, Pinball, Golf and Herd. Jump, Maze and Roll are presets of the rule toggles.
+    // Which game the drawing plays as: one button that opens a picker with
+    // every game as a picture. Jump, Maze and Roll are presets of the rule toggles.
     const name = gameName(session.mode, session.rules);
-    const game = button(name, () => {
-      const next = nextGame(session.mode, session.rules);
-      session.mode = next.mode;
-      if (next.rules) session.rules = next.rules;
-      actions.onChange?.();
-      showButtons();
-      showHint();
+    const game = button(`🎮 ${name}`, () => {
+      // Inside the screen, so the picker takes its fonts and big buttons.
+      openGamePicker(root.querySelector<HTMLElement>(".snap") ?? root, name, (next) => {
+        session.mode = next.mode;
+        if (next.rules) session.rules = next.rules;
+        actions.onChange?.();
+        showButtons();
+        showHint();
+        // The old game button is gone, so put focus on the new one.
+        buttons.querySelector<HTMLElement>('[aria-label^="Game: "]')?.focus();
+      });
     });
     game.setAttribute("aria-label", `Game: ${name}`);
     buttons.replaceChildren(

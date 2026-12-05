@@ -426,3 +426,64 @@
     width: 48px;
   }
 }
+
+/* The game picker: every game as a picture card, over the editor. */
+.game-picker {
+  box-sizing: border-box;
+  width: min(96vw, 1100px);
+  max-height: 94vh;
+  padding: 16px;
+  border: 4px solid #222;
+  border-radius: 20px;
+  background: #fffbea;
+  text-align: center;
+}
+
+.game-picker::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.game-picker h2 {
+  margin: 0 0 12px;
+  font-size: 2rem;
+}
+
+.game-picker .game-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.game-picker .game-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 3px solid #222;
+  border-radius: 16px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-picker .game-card[aria-pressed="true"] {
+  background: #ffd23f;
+}
+
+.game-picker .game-card .guide-picture {
+  width: 100%;
+  border-width: 2px;
+}
+
+.game-picker .game-card-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.game-picker .game-card-goal {
+  font-size: 1rem;
+}

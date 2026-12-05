@@ -55,25 +55,27 @@ export const ROLL_RULES: Rules = {
 
 import type { GameMode } from "../level/game-mode";
 
-/**
- * The game after `mode` and `rules` on the editor's game button: Jump, then
- * Maze, then Roll, then Throw, then Pinball, then Golf, then Jump again. Rules that
- * match no preset go on to Maze, replacing them. `rules` is left out when it
- * doesn't change.
- */
-export function nextGame(
-  mode: GameMode | undefined,
-  rules: Rules | undefined,
-): { readonly mode: GameMode; readonly rules?: Rules } {
-  if (mode === "herd") return { mode: "platformer", rules: JUMP_RULES };
-  if (mode === "golf") return { mode: "herd" };
-  if (mode === "pinball") return { mode: "golf" };
-  if (mode === "slingshot") return { mode: "pinball" };
-  const preset = presetOf(rules ?? JUMP_RULES);
-  if (preset === "maze") return { mode: "platformer", rules: ROLL_RULES };
-  if (preset === "roll") return { mode: "slingshot" };
-  return { mode: "platformer", rules: MAZE_RULES };
+/** One game the kid can pick in the editor: its name and what it sets. */
+export interface GameChoice {
+  readonly name: string;
+  readonly mode: GameMode;
+  /** The preset's rules; left out for games on their own engine. */
+  readonly rules?: Rules;
 }
+
+/**
+ * Every game the editor's game picker offers, in order: Jump, Maze and Roll
+ * are presets of the platformer's rule toggles; the rest are their own engines.
+ */
+export const GAME_CHOICES: readonly GameChoice[] = [
+  { name: "Jump", mode: "platformer", rules: JUMP_RULES },
+  { name: "Maze", mode: "platformer", rules: MAZE_RULES },
+  { name: "Roll", mode: "platformer", rules: ROLL_RULES },
+  { name: "Throw", mode: "slingshot" },
+  { name: "Pinball", mode: "pinball" },
+  { name: "Golf", mode: "golf" },
+  { name: "Herd", mode: "herd" },
+];
 
 /** A named set of rules, shown to the kid as a game. */
 export type Preset = "jump" | "maze" | "roll";
