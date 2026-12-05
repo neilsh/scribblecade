@@ -32,6 +32,7 @@ import {
   type LevelMap,
 } from "../level/level-map";
 import { checkLevel, type LevelProblem } from "../platformer/check";
+import { checkGolf } from "../golf/check";
 import { checkPinball } from "../pinball/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
@@ -95,6 +96,7 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
 function gameName(mode: GameMode | undefined, rules: Rules | undefined): string {
   if (mode === "slingshot") return "Throw";
   if (mode === "pinball") return "Pinball";
+  if (mode === "golf") return "Golf";
   const preset = presetOf(rules ?? JUMP_RULES);
   return preset === "maze" ? "Maze" : preset === "jump" ? "Jump" : "My rules";
 }
@@ -120,6 +122,13 @@ const SLINGSHOT_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", stri
   ok: "Looks good! Tap Play to throw.",
 };
 
+/** Golf's hints, where they differ from the platformer's. */
+const GOLF_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
+  "no-hero": "No green ball yet. Paint one!",
+  "no-goal": "No blue hole yet. Draw one to aim for!",
+  ok: "Looks good! Tap Play to putt.",
+};
+
 /** Pinball's hints, where they differ from the platformer's. */
 const PINBALL_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
   "no-hero": "No green ball yet. Paint one in green!",
@@ -129,7 +138,13 @@ const PINBALL_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string
 
 function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined): string {
   const own =
-    mode === "slingshot" ? SLINGSHOT_HINTS : mode === "pinball" ? PINBALL_HINTS : undefined;
+    mode === "slingshot"
+      ? SLINGSHOT_HINTS
+      : mode === "pinball"
+        ? PINBALL_HINTS
+        : mode === "golf"
+          ? GOLF_HINTS
+          : undefined;
   return own?.[kind] ?? HINTS[kind];
 }
 
@@ -228,7 +243,9 @@ export function showEditScreen(
         ? checkSlingshot
         : session.mode === "pinball"
           ? checkPinball
-          : checkLevel;
+          : session.mode === "golf"
+            ? checkGolf
+            : checkLevel;
     const problems = check(applyEdits(read, edits));
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
@@ -770,7 +787,7 @@ export function showEditScreen(
           pickedRow.append(choice);
         }
       }
-      if (current.color === "purple" && session.mode !== "pinball") {
+      if (current.color === "purple" && session.mode !== "pinball" && session.mode !== "golf") {
         const staysPut =
           propsOf(entityEdits, current.cells).staysPut ??
           (session.rules ?? JUMP_RULES).purple === "staysPut";
@@ -896,7 +913,7 @@ export function showEditScreen(
       hint.textContent =
         session.mode === "slingshot"
           ? "Paint something green to throw first!"
-          : session.mode === "pinball"
+          : session.mode === "pinball" || session.mode === "golf"
             ? "Paint a green ball first!"
             : "Paint a green hero first!";
       tool = "green";
