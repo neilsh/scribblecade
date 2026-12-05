@@ -37,7 +37,7 @@ import { checkHerd } from "../herd/check";
 import { checkPinball } from "../pinball/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
-import { JUMP_RULES, presetOf, type Rules, stepRule } from "../platformer/rules";
+import { gameName, JUMP_RULES, type Rules, stepRule } from "../platformer/rules";
 import type { Feel } from "../platformer/simulation";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
@@ -96,17 +96,6 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   "walled-in": "A goal is walled in. Erase some black to open a path!",
   ok: "Fix any wrong colors, then play!",
 };
-/** What the kid sees a level's game called, on the button that swaps them. */
-function gameName(mode: GameMode | undefined, rules: Rules | undefined): string {
-  if (mode === "slingshot") return "Throw";
-  if (mode === "pinball") return "Pinball";
-  if (mode === "golf") return "Golf";
-  if (mode === "herd") return "Herd";
-  const preset = presetOf(rules ?? JUMP_RULES);
-  const names = { jump: "Jump", maze: "Maze", roll: "Roll" } as const;
-  return preset === undefined ? "My rules" : names[preset];
-}
-
 /** What each rule toggle's button says, by value, in Detailed mode. */
 const RULE_LABELS: Readonly<Record<keyof Rules, Readonly<Record<string, string>>>> = {
   controls: { jump: "Moves: jump", steer: "Moves: steer", roll: "Moves: roll" },

@@ -538,7 +538,10 @@ editor, a moment after each change, before play, and when the app is hidden.
 One photo is one saved level: going back to the corners or check step and
 on again saves over it. Undo history is not saved. The start screen's
 **My levels** opens the gallery: each saved level as its evened page with
-its ink, last saved first. Tapping one plays it (or opens the editor if it
+its ink, last saved first, with a strip under it showing its game's little
+picture and name (Jump's picture for a platformer on its own rules, named
+"My rules") and when it was saved ("Today", "Yesterday" or a short date).
+Tapping one plays it (or opens the editor if it
 has no hero yet), and Back from play goes on to edit it (Back from the editor goes to the
 check step, as for a new photo). Each saved level is one record (version 1, `src/saving/saved-level.ts`)
 with the photo (downscaled as loaded), page and evened page as JPEG files

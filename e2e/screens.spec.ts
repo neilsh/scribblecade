@@ -706,7 +706,7 @@ test("Detailed mode exports, deletes and imports levels", async ({ page }) => {
   await waitForSavedLevels(page, 1);
   await page.reload();
   await page.getByRole("button", { name: "My levels" }).click();
-  await expect(page.getByRole("button", { name: "Level 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Level 1:/ })).toBeVisible();
 
   // A tap on Grown-ups does nothing; holding it turns Detailed mode on.
   const grownUps = page.getByRole("button", { name: "Grown-ups" });
@@ -735,12 +735,12 @@ test("Detailed mode exports, deletes and imports levels", async ({ page }) => {
   await remove.click();
   await expect(remove).toHaveText("Sure? Delete");
   await remove.click();
-  await expect(page.getByRole("button", { name: "Level 1", exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Level 1:/ })).toBeHidden();
 
   // Importing the file brings it back.
   await page.locator(".gallery-screen input[type=file]").setInputFiles(file);
   await expect(page.getByText("Added 1 level.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Level 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Level 1:/ })).toBeVisible();
 });
 
 test("How to draw shows each game's colors, and Back goes home", async ({ page }) => {
