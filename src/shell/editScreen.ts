@@ -92,6 +92,7 @@ const HINTS: Readonly<Record<LevelProblem["kind"] | "ok", string>> = {
   "no-goal": "No blue goal yet. Draw one so you can win!",
   "red-at-start": "Red is touching your hero. Erase it or move your hero!",
   specks: "I see tiny dots. Tap Clean up to erase them!",
+  "walled-in": "A goal is walled in. Erase some black to open a path!",
   ok: "Fix any wrong colors, then play!",
 };
 /** What the kid sees a level's game called, on the button that swaps them. */
@@ -260,7 +261,7 @@ export function showEditScreen(
             ? checkGolf
             : session.mode === "herd"
               ? checkHerd
-              : checkLevel;
+              : (map: LevelMap) => checkLevel(map, session.rules ?? JUMP_RULES);
     const problems = check(applyEdits(read, edits));
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
@@ -279,7 +280,9 @@ export function showEditScreen(
     fixable = problems.find(
       (problem) => problem.kind === "red-at-start" || problem.kind === "specks",
     );
-    redCells = fixable?.cells ?? [];
+    // With nothing to fix in one tap, a walled-in goal is still marked.
+    const walledIn = problems.find((problem) => problem.kind === "walled-in");
+    redCells = fixable?.cells ?? walledIn?.cells ?? [];
     fixButton.textContent = fixable?.kind === "specks" ? "Clean up" : "Erase red";
     fixButton.hidden = !fixable;
     showMarks();

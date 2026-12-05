@@ -771,8 +771,16 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   (scaled by area for smaller maps); the only thing of its color is never one. The edit step marks the first problem
   that has a fix, even under a hint about another one, and shows Erase red or Clean up, which erases the marked
   cells as one Undo step. Nothing is fixed without the tap, and saved
-  levels are not rechecked by themselves. No fixture had an unreachable
-  goal or a gap in a wall, so those fixes wait for a drawing that needs them.
+  levels are not rechecked by themselves. In Maze and Roll (no
+  gravity), a blue goal that black walls shut off from every hero piece is
+  walled in: the hint says so and the goal is marked, and the kid erases
+  some black to open a path. It is walled in when no path for the middle
+  of the narrowest hero piece's collision box (its short side, less a cell
+  to spare) gets within that half-width of it; red and purple don't block,
+  and a crack too thin for the hero doesn't count as a path. Jump is not
+  checked, since what a jump reaches is too hard to tell for sure. No
+  fixture had a gap in a wall, so closing gaps waits for a drawing that
+  needs it.
 - The play screen has a Restart button beside Back that puts hero pieces,
   goals and pushables back to their start at any time. Both sit in a strip
   above the page, or stacked at the top of the left buttons' column on a
@@ -958,5 +966,5 @@ level with a few manual fixes at most.
 
 ### Step 4. Next
 
-Auto-fix (red at start and specks done, issue 80), maze (as rule toggles, issue 88) and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
+Auto-fix (red at start, specks and walled-in goals done, issue 80), maze (as rule toggles, issue 88) and slingshot modes, offline install (done, issue 76), local two-player, a 2.5D
 renderer.
