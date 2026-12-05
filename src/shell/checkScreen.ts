@@ -161,9 +161,7 @@ export function showCheckScreen(
     peeking = !peeking;
     board.classList.toggle("peeking", peeking);
     peek.setAttribute("aria-pressed", String(peeking));
-    peek.textContent = peeking ? "🎨 Colors" : "👀 Photo";
   });
-  peek.setAttribute("aria-label", "Show the photo");
   peek.setAttribute("aria-pressed", "false");
 
   const done = button("Looks good!", () => {
