@@ -24,6 +24,11 @@ play it.
   that build and answers from the cache first; a new build's cache replaces
   the old one once every tab of the old build is closed. The dev server never registers it. `e2e/offline.spec.ts`
   checks the built site opens and plays with the network off.
+  The start screen loads without the physics engine and PixiJS: each game
+  screen is a dynamic `import()`, so Rapier (about 1.3 MB gzipped, its
+  wasm inlined) and the renderer download on first play. Keep the start
+  and edit screens free of static imports from simulations and the
+  renderer; shared values like `DEFAULT_FEEL` live in small modules.
 - **Paper:** plain white paper and printed sheets with a thin black frame
   both work. Use the frame when present, else the paper edge. Corners are
   always draggable.

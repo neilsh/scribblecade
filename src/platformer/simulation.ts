@@ -12,6 +12,7 @@ import {
 import type { Collider, RigidBody } from "@dimforge/rapier2d-deterministic-compat";
 import { TRANSFORM_STRIDE } from "../scene/scene";
 import type { Actions } from "./actions";
+import { DEFAULT_FEEL, type Feel } from "./feel";
 import type { Box, MovingHazard, PlatformerLevel, Pushable } from "./compile";
 import { JUMP_RULES, type Rules } from "./rules";
 import {
@@ -240,14 +241,6 @@ interface PushableBody {
   /** False once it fell off the bottom, until the level restarts. */
   inPlay: boolean;
 }
-
-/** The kid's tweak: a step of `JUMP_STEPS` and of `SPEED_STEPS`, 1 being as tuned. */
-export interface Feel {
-  readonly jump: 0 | 1 | 2;
-  readonly speed: 0 | 1 | 2;
-}
-
-export const DEFAULT_FEEL: Feel = { jump: 1, speed: 1 };
 
 /**
  * Builds the physics world for a compiled level, played by `rules`

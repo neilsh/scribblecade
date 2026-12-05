@@ -2,7 +2,7 @@ import type { EntityProps } from "../level/edits";
 import { isGameMode } from "../level/game-mode";
 import { validRules } from "../platformer/rules";
 import { KEY_COLORS, type LevelMap } from "../level/level-map";
-import type { Feel } from "../platformer/simulation";
+import type { Feel } from "../platformer/feel";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import { type Background, fromRuns, toRuns } from "../level/backgrounds";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";

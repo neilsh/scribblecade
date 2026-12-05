@@ -21,14 +21,9 @@ import {
   type ShelfSticker,
 } from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
-import { playLevel, showOops } from "./playScreen";
-import { playGolf } from "./golfScreen";
-import { playHerd } from "./herdScreen";
-import { playPinball } from "./pinballScreen";
-import { playSlingshot } from "./slingshotScreen";
 import { isGameMode } from "../level/game-mode";
 import { validRules } from "../platformer/rules";
-import { DEFAULT_FEEL, type Feel } from "../platformer/simulation";
+import { DEFAULT_FEEL, type Feel } from "../platformer/feel";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
 import { VisionClient } from "./visionClient";
@@ -36,6 +31,7 @@ import { openLevelStore } from "../saving/indexeddb-store";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
 import { decodePicture, encodePicture } from "./pictures";
 import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../saving/level-export";
+import { showOops } from "./oops";
 import { showGalleryScreen } from "./galleryScreen";
 import { lastGame } from "./lastGame";
 import { applyEdits } from "../level/edits";
@@ -767,19 +763,39 @@ export function mountSnapScreen(root: HTMLElement): void {
       else console.error(error);
     };
     if (session.mode === "golf") {
-      playGolf(root, map, back, look).catch(fail);
+      import("./golfScreen")
+        .then(async ({ playGolf }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playGolf(root, map, back, look) : undefined;
+        })
+        .catch(fail);
       return;
     }
     if (session.mode === "herd") {
-      playHerd(root, map, back, look).catch(fail);
+      import("./herdScreen")
+        .then(async ({ playHerd }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playHerd(root, map, back, look) : undefined;
+        })
+        .catch(fail);
       return;
     }
     if (session.mode === "pinball") {
-      playPinball(root, map, back, look).catch(fail);
+      import("./pinballScreen")
+        .then(async ({ playPinball }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playPinball(root, map, back, look) : undefined;
+        })
+        .catch(fail);
       return;
     }
     if (session.mode === "slingshot") {
-      playSlingshot(root, map, back, look).catch(fail);
+      import("./slingshotScreen")
+        .then(async ({ playSlingshot }) => {
+          // Back was tapped while the game loaded: stay where we are.
+          return shown === view ? playSlingshot(root, map, back, look) : undefined;
+        })
+        .catch(fail);
       return;
     }
     const tweak = {
@@ -789,7 +805,16 @@ export function mountSnapScreen(root: HTMLElement): void {
         saveSoon(session, check);
       },
     };
-    playLevel(root, map, back, entityEdits, look, tweak, session.rules).catch(fail);
+    // Each game loads on first play, so the start screen downloads without
+    // the physics engine and renderer.
+    import("./playScreen")
+      .then(async ({ playLevel }) => {
+        // Back was tapped while the game loaded: stay where we are.
+        return shown === view
+          ? playLevel(root, map, back, entityEdits, look, tweak, session.rules)
+          : undefined;
+      })
+      .catch(fail);
   }
 
   /** The corners again, to fix them or pick a new photo. */
