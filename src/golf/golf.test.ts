@@ -88,6 +88,16 @@ describe("golf", () => {
     sim.free();
   });
 
+  it("lets a ball drawn on water roll out of it", async () => {
+    const sim = await createGolfSimulation(
+      compileGolf(levelMapFromRows(page({ 6: "ggg", 7: "grg", 8: "ggg" }))),
+    );
+    const events = run(sim, RIGHT);
+    expect(events.map((event) => event.type)).toEqual(["hit", "ready"]);
+    expect(sim.strokes).toBe(1);
+    sim.free();
+  });
+
   it("is the same every time for the same hits", async () => {
     const rows = page({ 3: "......pp", 4: "......pp", 7: "..gg", 8: "..gg" });
     const play = async (): Promise<string> => {

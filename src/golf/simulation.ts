@@ -106,6 +106,8 @@ export async function createGolfSimulation(level: GolfLevel): Promise<GolfSimula
   let blocks: RigidBody[] = [];
   let lastSpot = ballStart;
   let rolling = false;
+  /** Whether the ball has been off water since it was last hit. */
+  let dryOnce = true;
   let slowTicks = 0;
   let strokes = 0;
   let won = false;
@@ -171,6 +173,7 @@ export async function createGolfSimulation(level: GolfLevel): Promise<GolfSimula
         const velocity = hitVelocity(pull);
         if (velocity.x !== 0 || velocity.y !== 0) {
           lastSpot = ball.translation();
+          dryOnce = !inside(level.water, lastSpot);
           ball.setLinvel(velocity, true);
           rolling = true;
           slowTicks = 0;
@@ -179,11 +182,19 @@ export async function createGolfSimulation(level: GolfLevel): Promise<GolfSimula
         }
       }
       world.step();
-      if (!rolling) return;
       const at = ball.translation();
       const velocity = ball.linvel();
       const speed = Math.hypot(velocity.x, velocity.y);
-      if (inside(level.water, at)) {
+      // A block can knock a stopped ball: it rolls again.
+      if (!rolling) {
+        if (speed < STOP_SPEED) return;
+        rolling = true;
+        slowTicks = 0;
+      }
+      const wet = inside(level.water, at);
+      // A ball hit from water only splashes once it has been on dry paper.
+      if (!wet) dryOnce = true;
+      if (wet && dryOnce) {
         strokes += 1;
         events.push({ type: "splash", strokes, x: at.x, y: at.y });
         ball.setTranslation(lastSpot, true);
