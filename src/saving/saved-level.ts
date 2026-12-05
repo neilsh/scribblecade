@@ -3,7 +3,7 @@ import type { EntityProps } from "../level/edits";
 import type { Background } from "../level/backgrounds";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import type { Rules } from "../platformer/rules";
-import type { Feel } from "../platformer/simulation";
+import type { Feel } from "../platformer/feel";
 import type { KeyColor, LevelMap } from "../level/level-map";
 import type { Corners } from "../vision/flatten";
 import type { ColorKey } from "../vision/read-colors";

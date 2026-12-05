@@ -38,7 +38,7 @@ import { checkPinball } from "../pinball/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
 import { JUMP_RULES, presetOf, type Rules, stepRule } from "../platformer/rules";
-import type { Feel } from "../platformer/simulation";
+import type { Feel } from "../platformer/feel";
 import { INK_COLORS } from "../scene/palette";
 import type { RgbaImage } from "../vision/image";
 import type { ReadPage } from "../vision/read-level";

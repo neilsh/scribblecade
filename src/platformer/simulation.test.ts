@@ -4,7 +4,8 @@ import type { Actions } from "./actions";
 import { noActions } from "./actions";
 import { compilePlatformer } from "./compile";
 import type { PlatformerLevel } from "./compile";
-import type { Feel, Position, PlatformerEvent, PlatformerSimulation } from "./simulation";
+import type { Feel } from "./feel";
+import type { Position, PlatformerEvent, PlatformerSimulation } from "./simulation";
 import { createPlatformerSimulation } from "./simulation";
 
 // Every level here is 32 cells wide, so one cell is 0.5 world units and the

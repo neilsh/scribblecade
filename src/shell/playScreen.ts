@@ -9,12 +9,8 @@ import { createFixedStepper } from "../loop/fixed-step";
 import { compilePlatformer } from "../platformer/compile";
 import type { PlatformerLevel } from "../platformer/compile";
 import { goalSpriteId, platformerScene, pushableSpriteId } from "../platformer/scene";
-import {
-  createPlatformerSimulation,
-  DEFAULT_FEEL,
-  type Feel,
-  type PlatformerEvent,
-} from "../platformer/simulation";
+import { createPlatformerSimulation, type PlatformerEvent } from "../platformer/simulation";
+import { DEFAULT_FEEL, type Feel } from "../platformer/feel";
 import { JUMP_RULES, type Rules } from "../platformer/rules";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
@@ -23,6 +19,7 @@ import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
 import type { RgbaImage } from "../vision/image";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
+import { showOops } from "./oops";
 import { mountTouchControls, watchForTouch } from "./touchControls";
 
 /** Most simulation steps to run for one animation frame. */
@@ -295,27 +292,6 @@ export async function playLevel(
     frameRequest = requestAnimationFrame(frame);
   };
   frameRequest = requestAnimationFrame(frame);
-}
-
-/**
- * Replaces the game with a friendly message after something broke, with a
- * Back button when there is somewhere to go back to.
- */
-export function showOops(root: HTMLElement, error: unknown, onBack?: () => void): void {
-  console.error(error);
-  document.body.classList.remove("playing");
-  const message = el("p", "oops");
-  message.textContent = "Oops! The game stopped.";
-  root.replaceChildren(message);
-  if (onBack) {
-    const back = el("button", "back-button");
-    back.type = "button";
-    back.textContent = "Back";
-    back.addEventListener("click", onBack);
-    root.append(back);
-  } else {
-    message.textContent += " Try reloading the page.";
-  }
 }
 
 /** Shows every hero piece, pushable and goal again, after a restart. */
