@@ -89,6 +89,19 @@ describe("pinball", () => {
     sim.free();
   });
 
+  it("keeps a ball kicked sideways on the page", async () => {
+    const sim = await table({
+      6: "..gg............................",
+      7: "..gg............................",
+      8: "....rr..........................",
+      9: "....rr..........................",
+    });
+    const events = run(sim, 0.6);
+    expect(events.some((event) => event.type === "bumped")).toBe(true);
+    expect(ballAt(sim).x).toBeGreaterThan(0);
+    sim.free();
+  });
+
   it("wins when every target is hit", async () => {
     const sim = await table({
       2: "...gg...........................",

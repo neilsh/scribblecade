@@ -126,7 +126,14 @@ export async function createPinballSimulation(level: PinballLevel): Promise<Pinb
     world = new World({ x: 0, y: GRAVITY });
     world.timestep = DT;
     owners = new Map();
-    for (const box of level.walls) {
+    // The left, right and top page edges are walls, as in the platformer.
+    const { pageWidth, pageHeight } = level;
+    const edges: Box[] = [
+      { x: -1, y: -1, width: 1, height: pageHeight + 2 },
+      { x: pageWidth, y: -1, width: 1, height: pageHeight + 2 },
+      { x: -1, y: -1, width: pageWidth + 2, height: 1 },
+    ];
+    for (const box of [...edges, ...level.walls]) {
       world.createCollider(boxDesc(box, { x: 0, y: 0 }).setRestitution(0.3).setFriction(0.1));
     }
     for (const bumper of level.bumpers) {
@@ -242,6 +249,7 @@ export async function createPinballSimulation(level: PinballLevel): Promise<Pinb
           ball.body.setTranslation(ball.start, true);
           ball.body.setLinvel({ x: 0, y: 0 }, true);
           ball.body.setAngvel(0, true);
+          ball.cooldown = 0;
           events.push({ type: "lost", ball: index, x: at.x, y: level.pageHeight });
         }
       });

@@ -410,14 +410,15 @@ Issue 100 (2026-12-05). A side-on table with gravity pulling down the page,
 gentler than a fall (0.9 page long edges per second squared). First rules;
 tune them with the kids.
 
-| Drawn                     | Becomes                                                                                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Black line, shape or text | Static walls the ball bounces off.                                                                                                                                                                           |
-| Green figure              | A **ball**, a circle half as wide as the figure's smaller side (kept between 1.2% and 3.5% of the page's long edge), starting where drawn. Several green figures are several balls. It rolls from the start. |
-| Red shape                 | A **bumper**: static, and a ball that touches it is kicked straight away from its middle at 1.1 page long edges per second.                                                                                  |
-| Purple shape              | A **flipper**, turning on the middle of its end nearer the page's side. Those on the left half of the page are the left flippers; the rest are the right ones. Held, it swings up 0.6 radians; let go, back. |
-| Blue shape                | A **target**: a ball passing over it hits it and it vanishes. Hit them all to win. With none it plays for fun.                                                                                               |
-| Ball off the bottom edge  | Back at its start, at rest. No game over and no lives.                                                                                                                                                       |
+| Drawn                     | Becomes                                                                                                                                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Black line, shape or text | Static walls the ball bounces off.                                                                                                                                                                                                       |
+| Green figure              | A **ball**, a circle as wide as the figure's smaller side (kept between 1.2% and 3.5% of the page's long edge), starting where drawn. Several green figures are several balls. It rolls from the start; its sprite keeps the drawn look. |
+| Red shape                 | A **bumper**: static, and a ball that touches it is kicked straight away from its middle at 1.1 page long edges per second.                                                                                                              |
+| Purple shape              | A **flipper**, turning on the middle of its end nearer the page's side. Those on the left half of the page are the left flippers; the rest are the right ones. Held, it swings up 0.6 radians; let go, back.                             |
+| Blue shape                | A **target**: a ball passing over it hits it and it vanishes. Hit them all to win. With none it plays for fun.                                                                                                                           |
+| Left, right and top edges | Walls.                                                                                                                                                                                                                                   |
+| Ball off the bottom edge  | Back at its start, at rest. No game over and no lives.                                                                                                                                                                                   |
 
 - **Controls:** hold the left or right half of the screen for that side's
   flippers; on a keyboard, Left/A/Z and Right/D/M, and Space, Up or W for
