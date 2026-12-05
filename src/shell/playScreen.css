@@ -330,3 +330,32 @@ body.playing #app .aim line {
 body.playing #app .corner-button.pressed {
   background: #c8f0c8;
 }
+
+/* Herd: the kid's live ink over the page, and how much is left. */
+body.playing #app .herd-ink {
+  position: absolute;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+body.playing #app .ink-meter {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(40vw, 220px);
+  height: 24px;
+  overflow: hidden;
+  border: 3px solid #222;
+  border-radius: 12px;
+  background: #fff;
+}
+
+body.playing #app .ink-meter > div {
+  height: 100%;
+  background: #222;
+  transition: width 0.1s;
+}
+
+body.playing #app .corner-button[aria-pressed="true"] {
+  background: #ffd84d;
+}

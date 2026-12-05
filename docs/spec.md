@@ -183,8 +183,8 @@ The platformer's world rules above are the **Jump** preset of a few rule
 toggles (Neil, 2026-12-04, issue 88). Each toggle has a level-wide value,
 saved with the level (`rules`; Jump when missing). A named preset is shown
 to the kid as a game: the editor's game button steps through Jump, Maze,
-Roll, Throw (the slingshot, a separate game on its own engine), Pinball and
-Golf (each also on its own engine); "My rules" goes
+Roll, Throw (the slingshot, a separate game on its own engine), Pinball,
+Golf and Herd (each also on its own engine); "My rules" goes
 on to Maze, replacing them. In Detailed mode
 the editor also shows each toggle as a button that steps its value; rules
 that match no preset show on the game button as "My rules".
@@ -467,6 +467,38 @@ drop in. A ball hit from where red overlaps it splashes only after it has
 been on dry paper, so it can always get out; black inside the ball is a
 wall, as everywhere, for the kid to erase.
 
+## Herd rules table
+
+Issue 105 (2026-12-05). A crowd game seen side-on: walkers march out of
+the green figures and the kid draws black lines while they walk, to lead
+them home. Neil chose drawing live over handing out jobs. First rules; tune
+them with the kids. Walkers are not Rapier bodies: each is a one-cell-wide
+column on the level map (2% of the page's long edge tall), so dozens stay
+cheap and every run is the same.
+
+| Drawn                     | Becomes                                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Black line, shape or text | Ground and walls.                                                                                                                |
+| Green figure              | A **door**: 20 walkers leave the green figures in turn, one a second, from each figure's feet, heading toward the page's middle. |
+| Blue shape                | **Home**: a walker that touches it is saved. 15 home wins.                                                                       |
+| Red shape                 | A walker that touches it is lost.                                                                                                |
+| Purple shape              | A **trampoline**: solid, and a walker on it bounces up (12% of the long edge). A fall onto it never hurts.                       |
+| Left, right and top edges | Walls.                                                                                                                           |
+| Off the bottom edge       | The walker is lost.                                                                                                              |
+
+- **Walkers** walk at 0.07 page long edges per second, step up ledges up to
+  half their height, and turn at anything taller. Off a ledge they fall
+  straight on; a fall longer than 18% of the long edge loses them.
+- **Drawing live:** a finger or mouse on the page draws black ink, which
+  walkers stand on at once. It only goes on bare paper and never on a
+  walker. Ink is limited (1.5% of the long edge squared, in cells, about one
+  page width of line); a meter shows what's left. Restart wipes it.
+- **End:** "You win!" when 15 are home; "Try again!" as soon as too few are
+  left to make it. Walkers stuck pacing never end the game; the kid draws
+  more or taps Restart.
+- **Buttons:** Pause, and fast-forward (three times as fast).
+- The editor's per-thing choices and the rule toggles don't apply to Herd.
+
 ## Level format
 
 Versioned JSON. Marked **unstable, no migrations** until step 3.
@@ -497,7 +529,7 @@ with the photo (downscaled as loaded), page and evened page as JPEG files
 (quality 0.9, so a reopened level's pictures are close to, not exactly, the
 originals), the corners, teach taps,
 color key, read level map, edits and per-entity properties, the kid's jump
-and speed tweak, the **game mode** (`platformer`, `slingshot` or `pinball`; the
+and speed tweak, the **game mode** (`platformer`, `slingshot`, `pinball`, `golf` or `herd`; the
 platformer when missing), and the platformer's **rule toggles** (Jump when
 missing). A level started from a **Background** (see Worlds) has no photo
 and no corners, and records the background's id; its page and evened page

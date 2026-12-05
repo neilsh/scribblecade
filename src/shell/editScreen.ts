@@ -33,6 +33,7 @@ import {
 } from "../level/level-map";
 import { checkLevel, type LevelProblem } from "../platformer/check";
 import { checkGolf } from "../golf/check";
+import { checkHerd } from "../herd/check";
 import { checkPinball } from "../pinball/check";
 import { checkSlingshot } from "../slingshot/check";
 import type { GameMode } from "../level/game-mode";
@@ -97,6 +98,7 @@ function gameName(mode: GameMode | undefined, rules: Rules | undefined): string 
   if (mode === "slingshot") return "Throw";
   if (mode === "pinball") return "Pinball";
   if (mode === "golf") return "Golf";
+  if (mode === "herd") return "Herd";
   const preset = presetOf(rules ?? JUMP_RULES);
   const names = { jump: "Jump", maze: "Maze", roll: "Roll" } as const;
   return preset === undefined ? "My rules" : names[preset];
@@ -130,6 +132,13 @@ const GOLF_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>>
   ok: "Looks good! Tap Play to putt.",
 };
 
+/** Herd's hints, where they differ from the platformer's. */
+const HERD_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
+  "no-hero": "Draw a green door for the walkers to come out of!",
+  "no-goal": "No blue home yet. Draw one for the walkers!",
+  ok: "Looks good! Draw lines to lead them home. Tap Play!",
+};
+
 /** Pinball's hints, where they differ from the platformer's. */
 const PINBALL_HINTS: Readonly<Partial<Record<LevelProblem["kind"] | "ok", string>>> = {
   "no-hero": "No green ball yet. Paint one in green!",
@@ -145,7 +154,9 @@ function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined):
         ? PINBALL_HINTS
         : mode === "golf"
           ? GOLF_HINTS
-          : undefined;
+          : mode === "herd"
+            ? HERD_HINTS
+            : undefined;
   return own?.[kind] ?? HINTS[kind];
 }
 
@@ -246,7 +257,9 @@ export function showEditScreen(
           ? checkPinball
           : session.mode === "golf"
             ? checkGolf
-            : checkLevel;
+            : session.mode === "herd"
+              ? checkHerd
+              : checkLevel;
     const problems = check(applyEdits(read, edits));
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
@@ -788,7 +801,12 @@ export function showEditScreen(
           pickedRow.append(choice);
         }
       }
-      if (current.color === "purple" && session.mode !== "pinball" && session.mode !== "golf") {
+      if (
+        current.color === "purple" &&
+        session.mode !== "pinball" &&
+        session.mode !== "golf" &&
+        session.mode !== "herd"
+      ) {
         const staysPut =
           propsOf(entityEdits, current.cells).staysPut ??
           (session.rules ?? JUMP_RULES).purple === "staysPut";
@@ -916,7 +934,9 @@ export function showEditScreen(
           ? "Paint something green to throw first!"
           : session.mode === "pinball" || session.mode === "golf"
             ? "Paint a green ball first!"
-            : "Paint a green hero first!";
+            : session.mode === "herd"
+              ? "Paint a green door first!"
+              : "Paint a green hero first!";
       tool = "green";
       showChoices();
       return;
@@ -929,7 +949,7 @@ export function showEditScreen(
   const buttons = el("div", { className: "buttons" });
   const showButtons = (): void => {
     // Which game the drawing plays as: one button that steps through Jump,
-    // Maze, Roll, Throw, Pinball and Golf. Jump, Maze and Roll are presets of the rule toggles.
+    // Maze, Roll, Throw, Pinball, Golf and Herd. Jump, Maze and Roll are presets of the rule toggles.
     const name = gameName(session.mode, session.rules);
     const game = button(name, () => {
       const next = nextGame(session.mode, session.rules);
