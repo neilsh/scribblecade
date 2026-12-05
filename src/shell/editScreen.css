@@ -421,9 +421,15 @@
   }
 }
 
-@media (max-width: 360px), (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px) {
   .edit .thumb {
     width: 52px;
+  }
+}
+
+@media (max-width: 360px) {
+  .edit .thumb {
+    width: 48px;
   }
 }
 
