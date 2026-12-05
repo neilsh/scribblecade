@@ -55,6 +55,7 @@ export function showCheckScreen(
   // Laid out like the edit step's page: as big as fits, keeping its shape.
   board.style.setProperty("--ratio", String(session.page.width / session.page.height));
   const chooser = el("div", { className: "tools picked" });
+  const buttonsRow = el("div", { className: "buttons" });
   chooser.hidden = true;
   const undo = button("Undo", () => {
     void untrain();
@@ -76,6 +77,7 @@ export function showCheckScreen(
     tapped = undefined;
     ring.hidden = true;
     chooser.hidden = true;
+    buttonsRow.hidden = false;
   };
 
   /**
@@ -140,6 +142,8 @@ export function showCheckScreen(
 
   board.addEventListener("click", (event) => {
     if (busy) return;
+    // A wrong spot is easiest to fix where its color shows.
+    if (peeking) peek.click();
     const box = board.getBoundingClientRect();
     const x = (event.clientX - box.left - board.clientLeft) / board.clientWidth;
     const y = (event.clientY - box.top - board.clientTop) / board.clientHeight;
@@ -149,19 +153,32 @@ export function showCheckScreen(
     ring.style.top = `${String(y * 100)}%`;
     ring.hidden = false;
     chooser.hidden = false;
+    // The color choice stands in for the buttons, so the page keeps its room.
+    buttonsRow.hidden = true;
     hint.textContent = "What color is it really?";
   });
+
+  // Flips between the colors read and the photo alone, so the kid can see
+  // which spots read wrong without guessing through the faded page.
+  let peeking = false;
+  const peek = button("👀 Photo", () => {
+    peeking = !peeking;
+    board.classList.toggle("peeking", peeking);
+    peek.setAttribute("aria-pressed", String(peeking));
+  });
+  peek.setAttribute("aria-pressed", "false");
 
   const done = button("Looks good!", () => {
     if (!busy) actions.onDone();
   });
   done.classList.add("go");
+  buttonsRow.append(button("Fix corners", actions.onBack), peek, undo, done);
   root.replaceChildren(
     el("div", { className: "snap edit check" }, [
       hint,
       el("div", { className: "edit-stage" }, [board]),
       chooser,
-      el("div", { className: "buttons" }, [button("Fix corners", actions.onBack), undo, done]),
+      buttonsRow,
     ]),
   );
   drawInk();

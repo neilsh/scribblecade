@@ -493,3 +493,28 @@
 .game-picker .game-card-goal {
   font-size: 1rem;
 }
+
+/* The check step's peek: the photo alone, at full strength. */
+.check-board.peeking .edit-page {
+  opacity: 1;
+}
+
+.check-board.peeking .edit-ink {
+  visibility: hidden;
+}
+
+/* Narrow phones: the check step's four buttons go two by two, so the
+   words fit. */
+@media (max-width: 480px) {
+  .snap.check .buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+  }
+}
+
+/* The check step hides its buttons while the color choice shows. */
+.snap.check .buttons[hidden] {
+  display: none;
+}
