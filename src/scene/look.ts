@@ -66,7 +66,7 @@ const NEIGHBORS = [
  * `OPAQUE_BELOW_WHITE`), keeping exactly the photo's shade over white.
  *
  * Shapes follow the marker's own edge, not the cell grid: a dark enough
- * pixel in a paper cell (see `MIN_SPILL`) joins the nearest ink cell among
+ * pixel in a cell read as paper (see `MIN_SPILL`) joins the nearest ink cell among
  * the eight beside it, if that cell is as the photo read it, and moves with
  * it. The level map, and so the physics, stay on the cell grid.
  */
@@ -87,6 +87,8 @@ export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look 
       let code = map.cells[cell] ?? EMPTY_CELL;
       const i = (y * width + x) * 4;
       if (code === EMPTY_CELL) {
+        // Ink the kid erased stays erased.
+        if ((read.cells[cell] ?? EMPTY_CELL) !== EMPTY_CELL) continue;
         const darkest = Math.min(data[i] ?? 255, data[i + 1] ?? 255, data[i + 2] ?? 255);
         if (255 - darkest < MIN_SPILL * OPAQUE_BELOW_WHITE) continue;
         const px = ((x + 0.5) * map.width) / width;

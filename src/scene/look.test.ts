@@ -104,6 +104,20 @@ describe("photoLook", () => {
     expect(pixel(painted, 3, 0)[3]).toBe(0);
   });
 
+  it("keeps erased ink clear, even beside ink", () => {
+    const page = image([[GREEN, GREEN, GREEN, GREEN]]);
+    const look = photoLook(page, levelMapFromRows(["gg"]), levelMapFromRows(["g."]));
+    expect([...(look.owners ?? [])]).toEqual([0, 0, -1, -1]);
+  });
+
+  it("cuts by cell when a look has no owners", () => {
+    const page = image([[GREEN, GREEN, GREEN, GREEN]]);
+    const map = levelMapFromRows([".g"]);
+    const { owners: _owners, ...plain } = photoLook(page, map, map);
+    const piece = cutLook(plain, 4, 2, [{ x: 2, y: 0, width: 2, height: 2 }], { x: 0, y: 0 });
+    expect(piece).toMatchObject({ x: 2, width: 2 });
+  });
+
   it("refuses maps of different sizes", () => {
     const page = image([[GREEN]]);
     expect(() => photoLook(page, levelMapFromRows(["g"]), levelMapFromRows(["gg"]))).toThrow(
