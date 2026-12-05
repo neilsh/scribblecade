@@ -90,7 +90,7 @@ body.playing {
   top: max(12px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
   min-width: 64px;
-  min-height: 48px;
+  min-height: 52px;
   padding: 8px 20px;
   border: 3px solid #222;
   border-radius: 16px;
@@ -182,7 +182,7 @@ body.playing #app .goal-counter {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 52px;
   padding: 4px 18px 4px 10px;
   border: 3px solid #222;
   border-radius: 24px;

@@ -236,7 +236,7 @@
 .gallery-screen .small-button {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
+  min-height: 52px;
   padding: 6px 10px;
   font-size: 1rem;
 }

@@ -226,14 +226,14 @@
   }
 
   .edit .tool {
-    min-width: 48px;
-    height: 48px;
+    min-width: 52px;
+    height: 52px;
     padding: 0 6px;
     font-size: 0.85rem;
   }
 
   .edit .swatch {
-    width: 48px;
+    width: 52px;
   }
 
   .edit .buttons {
@@ -241,7 +241,7 @@
   }
 
   .edit .buttons .big-button {
-    min-height: 48px;
+    min-height: 52px;
     padding: 6px 12px;
     font-size: 1.1rem;
   }
@@ -264,7 +264,7 @@
   }
 
   .edit .buttons .big-button {
-    min-height: 44px;
+    min-height: 52px;
     padding: 4px;
     font-size: 1rem;
     white-space: nowrap;
@@ -348,8 +348,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   box-sizing: border-box;
   border: 4px solid #fff;
   border-radius: 50%;
@@ -423,7 +423,7 @@
 
 @media (max-width: 360px), (orientation: landscape) and (max-height: 560px) {
   .edit .thumb {
-    width: 48px;
+    width: 52px;
   }
 }
 

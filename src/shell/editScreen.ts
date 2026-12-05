@@ -82,7 +82,7 @@ const MIN_HANDLE_REACH = 48;
  * thing's corner, and stays this close to the page's edges (editScreen.css).
  */
 const HANDLE_SHIFT = 14;
-const HANDLE_HALF = 22;
+const HANDLE_HALF = 26;
 /** How much one arrow key press grows a thing (or shrinks it, inverted). */
 const KEY_SCALE = 1.25;
 
