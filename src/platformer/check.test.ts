@@ -155,6 +155,12 @@ describe("findWalledInGoals", () => {
     expect(findWalledInGoals(wallLevel(1))).toHaveLength(9);
   });
 
+  it("handles a tiny hero in the top row, whose box pokes above the page", () => {
+    const rows = Array.from({ length: 20 }, () => ".".repeat(200));
+    rows[0] = `g${".".repeat(198)}b`;
+    expect(findWalledInGoals(levelMapFromRows(rows))).toEqual([]);
+  });
+
   it("finds nothing without a hero or a goal", () => {
     expect(findWalledInGoals(levelMapFromRows(["g..k..."]))).toEqual([]);
     expect(findWalledInGoals(levelMapFromRows(["...k..b"]))).toEqual([]);

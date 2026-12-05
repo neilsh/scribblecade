@@ -83,8 +83,8 @@ export function findWalledInGoals(map: LevelMap): number[] {
   const open = new Uint8Array(width * height);
   const queue: number[] = [];
   for (const box of starts) {
-    const x = Math.min(width - 1, Math.floor((box.x + box.width / 2) / cellSize));
-    const y = Math.min(height - 1, Math.floor((box.y + box.height / 2) / cellSize));
+    const x = clampCell(width, Math.floor((box.x + box.width / 2) / cellSize));
+    const y = clampCell(height, Math.floor((box.y + box.height / 2) / cellSize));
     const index = y * width + x;
     // A start already in black stays put; it reaches only what it touches.
     if (open[index] === 0) {
@@ -92,24 +92,28 @@ export function findWalledInGoals(map: LevelMap): number[] {
       queue.push(index);
     }
   }
+  const visit = (next: number): void => {
+    if (next < 0 || next >= open.length || open[next] === 1 || blocked[next] === 1) return;
+    open[next] = 1;
+    queue.push(next);
+  };
   for (let head = 0; head < queue.length; head++) {
     const index = queue[head] ?? 0;
     const x = index % width;
-    for (const next of [
-      x > 0 ? index - 1 : -1,
-      x < width - 1 ? index + 1 : -1,
-      index - width,
-      index + width,
-    ]) {
-      if (next < 0 || next >= open.length || open[next] === 1 || blocked[next] === 1) continue;
-      open[next] = 1;
-      queue.push(next);
-    }
+    visit(x > 0 ? index - 1 : -1);
+    visit(x < width - 1 ? index + 1 : -1);
+    visit(index - width);
+    visit(index + width);
   }
   const touched = grow(open, width, height, reach + 1);
   return goals
     .filter((goal) => !goal.cells.some((cell) => touched[cell] === 1))
     .flatMap((goal) => goal.cells);
+}
+
+/** `value` kept within the cells 0 to `size - 1`. */
+function clampCell(size: number, value: number): number {
+  return Math.max(0, Math.min(size - 1, value));
 }
 
 /** `mask` grown by `by` cells in every direction (a square), as a new mask. */
