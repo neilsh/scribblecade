@@ -61,16 +61,15 @@ export class VisionClient {
   }
 
   /**
-   * Flattens the page inside `corners`, reads its colors with `colorKey` and
-   * builds the level map. The photo is copied, not moved.
+   * Flattens the page inside `corners`, finds its color key, reads its
+   * colors and builds the level map. The photo is copied, not moved.
    */
   async readPage(
     photo: RgbaImage,
     corners: Corners,
-    colorKey: ColorKey,
   ): Promise<PageColors & { readonly map: LevelMap }> {
-    const answer = await this.ask({ kind: "read", photo, corners, colorKey }, () => {
-      const read = readPageColors(photo, corners, colorKey);
+    const answer = await this.ask({ kind: "read", photo, corners }, () => {
+      const read = readPageColors(photo, corners);
       return { kind: "read", ...read, map: buildLevel(read.colors) };
     });
     if (answer.kind !== "read") throw new Error("The worker answered the wrong question.");

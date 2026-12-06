@@ -4,9 +4,9 @@ import type { Background } from "../level/backgrounds";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import type { Rules } from "../platformer/rules";
 import type { Feel } from "../platformer/feel";
-import type { KeyColor, LevelMap } from "../level/level-map";
+import { KEY_COLORS, type KeyColor, type LevelMap } from "../level/level-map";
 import type { Corners } from "../vision/flatten";
-import type { ColorKey } from "../vision/read-colors";
+import type { ColorKey, Shade } from "../vision/read-colors";
 
 /** Saved levels' format version. Unstable, with no migrations, until step 3 ends. */
 export const SAVED_LEVEL_VERSION = 1;
@@ -75,6 +75,32 @@ export interface LevelStore {
   /** The kid's backgrounds (Worlds), hidden ones too. */
   getBackgrounds(): Promise<Background[]>;
   putBackgrounds(backgrounds: readonly Background[]): Promise<void>;
+}
+
+/**
+ * A stored color key as today's, or `undefined` when it isn't one. Levels
+ * saved before a key color could have several anchors kept one shade per
+ * key color; that shade becomes its only anchor.
+ */
+export function openColorKey(stored: unknown): ColorKey | undefined {
+  if (typeof stored !== "object" || stored === null) return undefined;
+  const fields = stored as Partial<Record<KeyColor, unknown>>;
+  const anchors = (color: KeyColor): readonly Shade[] | undefined => {
+    const value = fields[color];
+    if (isShade(value)) return [value];
+    return Array.isArray(value) && value.every(isShade) ? value : undefined;
+  };
+  const [black, green, blue, red, purple] = KEY_COLORS.map(anchors);
+  if (!black || !green || !blue || !red || !purple) return undefined;
+  return { black, green, blue, red, purple };
+}
+
+function isShade(value: unknown): value is Shade {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((channel) => typeof channel === "number" && Number.isFinite(channel))
+  );
 }
 
 /** Whether a stored record is a level this version can open. */

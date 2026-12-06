@@ -33,15 +33,23 @@ One of the five marker colors the app reads: black, green, blue, red, purple.
 _Avoid_: Label, class
 
 **Color key**:
-The customizable table of **Key colors** and their reference shades.
+The customizable table of **Key colors** and their **Anchors**. Each
+**Photo** gets its own, found from its **Ink groups**.
 _Avoid_: Palette
 
 **Anchor**:
-The reference shade for one **Key color**. **Teach taps** move it; later
-versions also adapt it to each **Photo**.
+A reference shade that reads as one **Key color**. A **Key color** has one
+per marker that reads as it, so it can have several.
+
+**Ink group**:
+The ink in one **Photo** that shares a hue: one marker, as far as the photo
+shows. Each is matched to a **Key color** as a whole.
+_Avoid_: Cluster
 
 **Teach tap**:
-A tap on a **Photo** that moves one **Anchor** to the tapped shade.
+A tap on a **Photo** that says what **Key color** the ink there is. It
+moves that marker's **Anchor** to the **Key color**, or adds the tapped
+shade as a new **Anchor**.
 _Avoid_: Calibration
 
 ## Levels

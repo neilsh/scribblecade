@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { levelMapFromRows } from "../level/level-map";
 import { DEFAULT_COLOR_KEY } from "../vision/read-colors";
-import { memoryLevelStore, newestFirst, SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";
+import {
+  memoryLevelStore,
+  newestFirst,
+  openColorKey,
+  SAVED_LEVEL_VERSION,
+  type SavedLevel,
+} from "./saved-level";
 
 function level(id: string, savedAt: number): SavedLevel {
   const picture = new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" });
@@ -61,5 +67,38 @@ describe("the level store", () => {
         level("ok", 1),
       ]).map((l) => l.id),
     ).toEqual(["from-world", "ok"]);
+  });
+});
+
+describe("openColorKey", () => {
+  it("opens today's color key as it is", () => {
+    expect(openColorKey(DEFAULT_COLOR_KEY)).toEqual(DEFAULT_COLOR_KEY);
+    const taught = {
+      ...DEFAULT_COLOR_KEY,
+      blue: [
+        [35, 155, 215],
+        [31, 35, 93],
+      ],
+      purple: [],
+    };
+    expect(openColorKey(taught)).toEqual(taught);
+  });
+
+  it("opens a key saved with one shade per key color", () => {
+    const old = {
+      black: [55, 52, 48],
+      green: [60, 140, 65],
+      blue: [35, 155, 215],
+      red: [210, 70, 70],
+      purple: [118, 118, 208],
+    };
+    expect(openColorKey(old)).toEqual(DEFAULT_COLOR_KEY);
+  });
+
+  it("turns down anything else", () => {
+    expect(openColorKey(undefined)).toBeUndefined();
+    expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: undefined })).toBeUndefined();
+    expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: [[1, 2]] })).toBeUndefined();
+    expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: [1, 2, "3"] })).toBeUndefined();
   });
 });

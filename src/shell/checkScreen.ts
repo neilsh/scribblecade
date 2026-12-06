@@ -1,7 +1,8 @@
 import { KEY_COLORS, type KeyColor, type LevelMap } from "../level/level-map";
 import { INK_COLORS } from "../scene/palette";
 import type { Point, RgbaImage } from "../vision/image";
-import { type ColorKey, DEFAULT_COLOR_KEY } from "../vision/read-colors";
+import { findColorKey } from "../vision/find-color-key";
+import type { ColorKey } from "../vision/read-colors";
 import { teachColor } from "../vision/read-level";
 import { button, el } from "./dom";
 import { COLOR_NAMES, cssColor, fillInk, toolButton } from "./editScreen";
@@ -28,8 +29,8 @@ export interface CheckSession {
 
 /**
  * The check step: the colors read from the page, drawn over it. The kid
- * taps a spot that reads wrong and picks its real color; that color's
- * anchor moves to the spot's shade and the page is read again.
+ * taps a spot that reads wrong and picks its real color; the marker drawn
+ * there takes that color (see `teachColor`) and the page is read again.
  */
 export function showCheckScreen(
   root: HTMLElement,
@@ -188,11 +189,11 @@ export function showCheckScreen(
 const START_HINT = "Are the colors right? Tap a wrong spot to fix it.";
 
 /**
- * The color key the default becomes after `taps`, in order. A tap on bare
- * paper teaches nothing.
+ * The color key the page's own (see `findColorKey`) becomes after `taps`,
+ * in order. A tap on bare paper teaches nothing.
  */
 function replayTaps(light: RgbaImage, taps: readonly TeachTap[]): ColorKey {
-  let colorKey = DEFAULT_COLOR_KEY;
+  let colorKey = findColorKey(light);
   for (const tap of taps) colorKey = teachColor(colorKey, light, tap, tap.color) ?? colorKey;
   return colorKey;
 }

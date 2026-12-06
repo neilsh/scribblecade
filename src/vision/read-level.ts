@@ -3,7 +3,8 @@ import { cleanUp } from "./clean-up";
 import { type Corners, flattenPage } from "./flatten";
 import type { Point, RgbaImage } from "./image";
 import { normalizeLight } from "./light";
-import { type ColorKey, DEFAULT_COLOR_KEY, readColors, type Shade } from "./read-colors";
+import { findColorKey, sameMarker } from "./find-color-key";
+import { anchorOf, type ColorKey, readColors, type Shade } from "./read-colors";
 
 /*
  * The vision pipeline's three phases, split where the kid checks the
@@ -11,9 +12,9 @@ import { type ColorKey, DEFAULT_COLOR_KEY, readColors, type Shade } from "./read
  *
  * 1. find the page (`findPageCorners` in find-page.ts), then the kid drags
  *    the corners;
- * 2. `readPageColors`: flatten, even out the light and read colors, then
- *    the kid checks them and teaches (`teachColor`, then `readColors` again
- *    on the same light);
+ * 2. `readPageColors`: flatten, even out the light, find the page's markers
+ *    (`findColorKey`) and read colors, then the kid checks them and teaches
+ *    (`teachColor`, then `readColors` again on the same light);
  * 3. `buildLevel`: clean up into the level map, then the editor.
  */
 
@@ -44,19 +45,21 @@ export interface PageColors {
   readonly page: RgbaImage;
   /** The flattened page with its light evened out: what colors are read from. */
   readonly light: RgbaImage;
-  /** The colors read, before clean-up. */
+  /** The color key found for the page's own markers (see `findColorKey`). */
+  readonly colorKey: ColorKey;
+  /** The colors read with it, before clean-up. */
   readonly colors: LevelMap;
 }
 
-/** Phase 2: flattens the page inside `corners`, evens out its light and reads its colors. */
-export function readPageColors(
-  photo: RgbaImage,
-  corners: Corners,
-  colorKey: ColorKey = DEFAULT_COLOR_KEY,
-): PageColors {
+/**
+ * Phase 2: flattens the page inside `corners`, evens out its light, finds
+ * its markers and reads its colors.
+ */
+export function readPageColors(photo: RgbaImage, corners: Corners): PageColors {
   const page = flattenPage(photo, corners);
   const light = normalizeLight(page);
-  return { page, light, colors: readColors(light, colorKey) };
+  const colorKey = findColorKey(light);
+  return { page, light, colorKey, colors: readColors(light, colorKey) };
 }
 
 /** Phase 3: cleans the read colors up into the level map (see `cleanUp`). */
@@ -68,14 +71,17 @@ export function buildLevel(colors: LevelMap): LevelMap {
  * Reads a flattened page into a level map: phases 2 and 3 without the
  * kid's check in between.
  */
-export function readLevelMap(page: RgbaImage, colorKey: ColorKey = DEFAULT_COLOR_KEY): LevelMap {
-  return buildLevel(readColors(normalizeLight(page), colorKey));
+export function readLevelMap(page: RgbaImage): LevelMap {
+  const light = normalizeLight(page);
+  return buildLevel(readColors(light, findColorKey(light)));
 }
 
 /**
- * A teach tap: `colorKey` with `color`'s anchor moved to the ink's shade
- * at `at` on the evened-out page, so ink of that shade reads as `color`.
- * `null` when there is no ink there, only paper.
+ * A teach tap: `colorKey` changed so the ink at `at` on the evened-out page
+ * reads as `color`. When that ink is one of the key's markers, read as
+ * another key color, the marker's anchor moves to `color`, so everything
+ * drawn with it follows. Otherwise the ink's shade joins `color` as a new
+ * anchor. `null` when there is no ink there, only paper.
  */
 export function teachColor(
   colorKey: ColorKey,
@@ -84,7 +90,20 @@ export function teachColor(
   color: KeyColor,
 ): ColorKey | null {
   const shade = inkShadeAt(light, at);
-  return shade ? { ...colorKey, [color]: shade } : null;
+  if (!shade) return null;
+  const read = anchorOf(colorKey, shade);
+  const anchor = read && colorKey[read.color][read.index];
+  // Black's first anchor stays: black ink is on every page, and a dark
+  // stroke of another marker reads as it.
+  const fixed = read?.color === "black" && read.index === 0;
+  if (!read || !anchor || fixed || read.color === color || !sameMarker(anchor, shade)) {
+    return { ...colorKey, [color]: [...colorKey[color], shade] };
+  }
+  return {
+    ...colorKey,
+    [read.color]: colorKey[read.color].filter((_, index) => index !== read.index),
+    [color]: [...colorKey[color], anchor],
+  };
 }
 
 /**

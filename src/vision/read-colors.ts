@@ -13,20 +13,34 @@ export const LEVEL_MAP_LONG_EDGE = 512;
 /** An RGB shade, 0 to 255 per channel, on a page whose paper is white. */
 export type Shade = readonly [number, number, number];
 
-/** The reference shade for each key color (its anchor). Teach taps move these. */
-export type ColorKey = Readonly<Record<KeyColor, Shade>>;
+/**
+ * The reference shades (anchors) of each key color. A key color has one
+ * anchor per marker that reads as it: `findColorKey` finds a page's
+ * markers, and teach taps move anchors between key colors or add one.
+ */
+export type ColorKey = Readonly<Record<KeyColor, readonly Shade[]>>;
 
 /**
  * Marker shades measured on the fixtures after `normalizeLight`, so on white
  * paper. Purple is the blue-violet these markers draw, which sits close to
- * blue in hue but has much more red in it.
+ * blue in hue but has much more red in it. A key color keeps this shade
+ * when a page shows no marker of its own for it.
  */
-export const DEFAULT_COLOR_KEY: ColorKey = {
+export const DEFAULT_SHADES: Readonly<Record<KeyColor, Shade>> = {
   black: [55, 52, 48],
   green: [60, 140, 65],
   blue: [35, 155, 215],
   red: [210, 70, 70],
   purple: [118, 118, 208],
+};
+
+/** The color key of a page read with no markers of its own: one default anchor each. */
+export const DEFAULT_COLOR_KEY: ColorKey = {
+  black: [DEFAULT_SHADES.black],
+  green: [DEFAULT_SHADES.green],
+  blue: [DEFAULT_SHADES.blue],
+  red: [DEFAULT_SHADES.red],
+  purple: [DEFAULT_SHADES.purple],
 };
 
 const PAPER: Shade = [255, 255, 255];
@@ -67,7 +81,7 @@ export function readColors(
   const scale = longEdge / Math.max(page.width, page.height);
   const width = Math.max(1, Math.round(page.width * scale));
   const height = Math.max(1, Math.round(page.height * scale));
-  const inks = KEY_COLORS.map((color) => ink(color, colorKey[color]));
+  const inks = inksOf(colorKey);
 
   // Each pixel's key color code, or EMPTY_CELL for paper.
   const { data } = page;
@@ -81,7 +95,7 @@ export function readColors(
   const xs = pixelRanges(width, page.width);
   const ys = pixelRanges(height, page.height);
   const cells = new Uint8Array(width * height);
-  const votes = new Uint32Array(inks.length + 1);
+  const votes = new Uint32Array(KEY_COLORS.length + 1);
   for (let cy = 0; cy < height; cy++) {
     for (let cx = 0; cx < width; cx++) {
       votes.fill(0);
@@ -96,7 +110,7 @@ export function readColors(
       let best = EMPTY_CELL;
       let bestVotes = 0;
       let inkVotes = 0;
-      for (const { code } of inks) {
+      for (let code = 1; code < votes.length; code++) {
         const count = votes[code] ?? 0;
         inkVotes += count;
         if (count > bestVotes) {
@@ -114,7 +128,7 @@ export function readColors(
  * For each of `cells` cells along one axis, the pixel range [start, end) it
  * covers, as pairs. Every range holds at least one pixel.
  */
-function pixelRanges(cells: number, pixels: number): Uint32Array {
+export function pixelRanges(cells: number, pixels: number): Uint32Array {
   const ranges = new Uint32Array(cells * 2);
   for (let c = 0; c < cells; c++) {
     const start = Math.min(pixels - 1, Math.floor((c * pixels) / cells));
@@ -126,6 +140,8 @@ function pixelRanges(cells: number, pixels: number): Uint32Array {
 
 interface Ink {
   readonly code: number;
+  readonly color: KeyColor;
+  /** The very shade in the color key, so it can be found there again. */
   readonly anchor: Shade;
   /** From paper to the anchor. */
   readonly dr: number;
@@ -135,13 +151,34 @@ interface Ink {
   readonly length2: number;
 }
 
-function ink(color: KeyColor, [r, g, b]: Shade): Ink {
+/** Every anchor of `colorKey` as an ink, key colors in their usual order. */
+function inksOf(colorKey: ColorKey): Ink[] {
+  return KEY_COLORS.flatMap((color) => colorKey[color].map((shade) => ink(color, shade)));
+}
+
+/**
+ * Which anchor of `colorKey` ink of `shade` reads as: its key color and its
+ * place in that key color's anchors. `null` when the shade reads as paper.
+ */
+export function anchorOf(
+  colorKey: ColorKey,
+  [r, g, b]: Shade,
+): { readonly color: KeyColor; readonly index: number } | null {
+  const found = nearestInk(r, g, b, inksOf(colorKey));
+  if (!found) return null;
+  const index = colorKey[found.color].indexOf(found.anchor);
+  return index === -1 ? null : { color: found.color, index };
+}
+
+function ink(color: KeyColor, shade: Shade): Ink {
+  const [r, g, b] = shade;
   const dr = r - PAPER[0];
   const dg = g - PAPER[1];
   const db = b - PAPER[2];
   return {
     code: keyColorCode(color),
-    anchor: [r, g, b],
+    color,
+    anchor: shade,
     dr,
     dg,
     db,
@@ -174,13 +211,18 @@ function offDarkLine(r: number, g: number, b: number, line: Ink): number {
   return or * or + og * og + ob * ob;
 }
 
-/**
- * The key color code of one pixel, or `EMPTY_CELL` for paper. Each key
- * color is a path from paper through its anchor on to black. The pixel
- * takes the key color whose path passes closest to it, then counts as ink
- * only if it is at least `MIN_INK` of the way from paper to the anchor.
- */
+/** The key color code of one pixel (see `nearestInk`), or `EMPTY_CELL` for paper. */
 function classifyPixel(r: number, g: number, b: number, inks: readonly Ink[]): number {
+  return nearestInk(r, g, b, inks)?.code ?? EMPTY_CELL;
+}
+
+/**
+ * The ink one pixel reads as, or `undefined` for paper. Each anchor is a
+ * path from paper through it on to black. The pixel takes the anchor whose
+ * path passes closest to it, then counts as ink only if it is at least
+ * `MIN_INK` of the way from paper to the anchor.
+ */
+function nearestInk(r: number, g: number, b: number, inks: readonly Ink[]): Ink | undefined {
   const pr = r - PAPER[0];
   const pg = g - PAPER[1];
   const pb = b - PAPER[2];
@@ -198,6 +240,6 @@ function classifyPixel(r: number, g: number, b: number, inks: readonly Ink[]): n
       bestOff = off;
     }
   }
-  if (!best || bestAlong < MIN_INK) return EMPTY_CELL;
-  return bestOff <= MAX_OFF_LINE * MAX_OFF_LINE * best.length2 ? best.code : EMPTY_CELL;
+  if (!best || bestAlong < MIN_INK) return undefined;
+  return bestOff <= MAX_OFF_LINE * MAX_OFF_LINE * best.length2 ? best : undefined;
 }
