@@ -486,6 +486,39 @@
   border-width: 2px;
 }
 
+.game-card .fix-picture {
+  width: min(100%, 120px, 16vh);
+  height: auto;
+}
+
+/* The play screen's Fix it picker: its three pictures side by side, small
+   enough for a phone held either way. */
+.fix-picker .game-cards {
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+
+.fix-picker .game-card {
+  padding: 6px;
+}
+
+.fix-picker .game-card-name {
+  font-size: 1.1rem;
+}
+
+.fix-picker .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+@media (max-height: 420px) {
+  .fix-picker h2 {
+    margin-bottom: 6px;
+    font-size: 1.4rem;
+  }
+}
+
 .game-card-name {
   font-size: 1.5rem;
   font-weight: 700;

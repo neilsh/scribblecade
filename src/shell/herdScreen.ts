@@ -12,6 +12,7 @@ import { button, el } from "./dom";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
 import { watchForTouch } from "./touchControls";
+import { menuCornerButtons, menuEndButtons, type PlayMenu } from "./playMenu";
 
 /** How many steps fast-forward runs per normal step. */
 const FAST = 3;
@@ -22,13 +23,13 @@ const MAX_STEPS_PER_FRAME = 5 * FAST;
  * Plays a level map as Herd (docs/spec.md, Herd rules table), filling
  * `root`: walkers march out of the green figures and the kid draws black
  * lines on the page, while the ink lasts, to lead them home. Pause and
- * fast-forward buttons sit with Back and Restart. With `onBack`, a Back
- * button stops the game and calls it.
+ * fast-forward buttons sit with Back and Restart. With `menu`, Back, Fix it and
+ * the game switch stop the game and leave (see `PlayMenu`).
  */
 export async function playHerd(
   root: HTMLElement,
   map: LevelMap,
-  onBack?: () => void,
+  menu?: PlayMenu,
   photo?: PlayPhoto,
 ): Promise<void> {
   document.body.classList.add("playing");
@@ -46,13 +47,13 @@ export async function playHerd(
   let stop = (): void => {
     stopped = true;
   };
-  const goBack = (): void => {
+  const leave = (then: () => void): void => {
     stop();
     document.body.classList.remove("playing");
-    onBack?.();
+    then();
   };
   const cornerButtons = el("div", { className: "corner-buttons" });
-  if (onBack) cornerButtons.append(cornerButton("Back", goBack));
+  if (menu) cornerButtons.append(...menuCornerButtons(root, menu, leave));
   root.append(cornerButtons);
 
   const simulation = createHerdSimulation(map);
@@ -173,7 +174,7 @@ export async function playHerd(
     end.replaceChildren(
       el("p", { className: "win-title" }, title),
       button("Play again", playAgain),
-      ...(onBack ? [button("Back", goBack)] : []),
+      ...(menu ? menuEndButtons(root, menu, leave) : []),
     );
     end.hidden = false;
     cornerButtons.hidden = true;

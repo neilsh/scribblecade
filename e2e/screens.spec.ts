@@ -291,7 +291,9 @@ test("the play screen fits, with the right controls", async ({ page, hasTouch, v
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   await expectFits(page, { picture: ".stage canvas", anySize: true });
 
-  // The jump and speed tweak steps up with each tap, in its own panel.
+  // The jump and speed tweak steps up with each tap, in its own panel,
+  // opened from Fix it.
+  await page.getByRole("button", { name: "Fix it" }).click();
   await page.getByRole("button", { name: "Jump and speed" }).click();
   const jump = page.getByRole("button", { name: /^Jump:/ });
   await expect(jump).toHaveAccessibleName("Jump: middle");
@@ -321,10 +323,42 @@ test("the play screen fits, with the right controls", async ({ page, hasTouch, v
   if (hasTouch || !roomForHint) await expect(keyHint).toBeHidden();
   else await expect(keyHint).toBeVisible();
 
-  // Back returns to the edit step, which still fits.
-  await page.getByRole("button", { name: "Back" }).click();
+  // Fix it shows a picture for each fix; Draw on it opens the edit step,
+  // which still fits.
+  await page.getByRole("button", { name: "Fix it" }).click();
+  const fixes = page.getByRole("dialog", { name: "Fix it" });
+  for (const name of ["Wrong shape", "Wrong colors", "Draw on it", "Game: Jump", "Back"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one picture at a time reads clearer
+    await expect(fixes.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  }
+  await fixes.getByRole("button", { name: "Draw on it" }).click();
   await expect(page.locator(".edit-board")).toBeVisible();
   await expectFits(page, { picture: ".edit-board" });
+});
+
+test("the play screen switches game, and Back goes to the game's page", async ({ page }) => {
+  test.slow();
+  await openPhoto(page, false);
+  await page.getByRole("button", { name: "Play!" }).click();
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Fix it" }).click();
+  await page.getByRole("button", { name: "Game: Jump" }).click();
+  await page
+    .getByRole("dialog", { name: "Pick a game" })
+    .getByRole("button", { name: "Golf" })
+    .click();
+  await expect(page.getByLabel("Strokes")).toBeVisible({ timeout: 30_000 });
+  // Wrong colors goes to the check step.
+  await page.getByRole("button", { name: "Fix it" }).click();
+  await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
+  await page.getByRole("button", { name: "Wrong colors" }).click();
+  await expect(page.getByRole("button", { name: "Fix corners" })).toBeVisible();
+  await page.getByRole("button", { name: "Looks good!" }).click();
+  await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
+  await page.getByRole("button", { name: "Play!" }).click();
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "Golf" })).toBeVisible();
 });
 
 test("a picked thing grows with its size handle, and with a pinch", async ({ page, hasTouch }) => {
@@ -455,12 +489,12 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
   await expect(page.locator(".aim")).toBeVisible();
   await page.mouse.up();
   await expect(page.locator(".aim")).toBeHidden();
-  // Back keeps the game chosen.
   // This drawing has one shot, so the game ends ("Try again!" or "You win!"),
   // whose own Back hides the corner's: take whichever Back is showing.
   await expect(page.getByText(/Try again!|You win!/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  await expect(page.getByRole("button", { name: "Game: Throw" })).toBeVisible();
+  // Back goes to the game\'s page.
+  await expect(page.getByRole("heading", { name: "Throw" })).toBeVisible();
 });
 
 test("the Pinball game plays the drawing with flippers", async ({ page }) => {
@@ -485,9 +519,9 @@ test("the Pinball game plays the drawing with flippers", async ({ page }) => {
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5);
   await page.mouse.down();
   await page.mouse.up();
-  // Back keeps the game chosen.
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  await expect(page.getByRole("button", { name: "Game: Pinball" })).toBeVisible();
+  // Back goes to the game\'s page.
+  await expect(page.getByRole("heading", { name: "Pinball" })).toBeVisible();
 });
 
 test("the Golf game plays the drawing as mini golf", async ({ page }) => {
@@ -511,7 +545,8 @@ test("the Golf game plays the drawing as mini golf", async ({ page }) => {
   await page.mouse.up();
   await expect(strokes).not.toHaveText("0");
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
+  // Back goes to the game\'s page.
+  await expect(page.getByRole("heading", { name: "Golf" })).toBeVisible();
 });
 
 test("the Herd game lets the kid draw lines for the walkers", async ({ page }) => {
@@ -542,7 +577,8 @@ test("the Herd game lets the kid draw lines for the walkers", async ({ page }) =
     .poll(() => meter.evaluate((node) => node.getBoundingClientRect().width))
     .toBeLessThan(full);
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  await expect(page.getByRole("button", { name: "Game: Herd" })).toBeVisible();
+  // Back goes to the game\'s page.
+  await expect(page.getByRole("heading", { name: "Herd" })).toBeVisible();
 });
 
 test("the game picker shows every game and Back keeps the game", async ({ page }) => {
@@ -683,12 +719,13 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   await expect(level).toBeVisible();
   // The level cards are the pictures here, so only the hint is checked as one.
   await expectFits(page, { picture: ".gallery-screen .hint", anySize: true });
-  // A level opens to play; Back goes on to edit it.
+  // A level opens to play; Fix it, Draw on it goes on to edit it.
   await level.click();
   // The play screen's own canvas: the gallery's cards are canvases too, and
   // its Back would go to the start screen instead.
   await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Back" }).first().click();
+  await page.getByRole("button", { name: "Fix it" }).click();
+  await page.getByRole("button", { name: "Draw on it" }).click();
   await expect(page.locator(".edit-board")).toBeVisible({ timeout: 30_000 });
   // The red stroke is back: Undo is empty, but the stroke is in the ink.
   const red = await page.locator("canvas.edit-ink").evaluate((canvas: HTMLCanvasElement) => {

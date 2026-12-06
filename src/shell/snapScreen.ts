@@ -22,7 +22,7 @@ import {
 } from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
 import { isGameMode } from "../level/game-mode";
-import { GAME_CHOICES, type GameChoice, validRules } from "../platformer/rules";
+import { GAME_CHOICES, type GameChoice, gameName, validRules } from "../platformer/rules";
 import { DEFAULT_FEEL, type Feel } from "../platformer/feel";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
@@ -35,7 +35,8 @@ import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../s
 import { showOops } from "./oops";
 import { showGalleryScreen } from "./galleryScreen";
 import { gameCard } from "./gamePicker";
-import { lastGame, rememberGame } from "./lastGame";
+import { gameNamed, lastGame, rememberGame } from "./lastGame";
+import type { PlayMenu } from "./playMenu";
 import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
 import { collectStickers } from "../level/stickers";
@@ -827,7 +828,11 @@ export function mountSnapScreen(root: HTMLElement): void {
     });
   }
 
-  /** Plays the fixed map; Back returns to the edit step with the edits kept. */
+  /**
+   * Plays the fixed map. Back goes to the game's page; Fix it goes to the
+   * corners, the colors or the edit step; the game switch plays it as
+   * another game. The level is saved first.
+   */
   function play(
     map: LevelMap,
     entityEdits: ReadonlyMap<number, EntityProps>,
@@ -836,8 +841,36 @@ export function mountSnapScreen(root: HTMLElement): void {
   ): void {
     const shown = ++view;
     void saveNow(session, check);
+    const source = sources.get(session);
+    const shot = source?.shot;
+    const name = gameName(session.mode, session.rules);
     const back = (): void => {
-      showEdit(session, check);
+      showPick(gameNamed(name) ?? pickedGame);
+    };
+    const menu: PlayMenu = {
+      onBack: back,
+      fixes: shot ? ["shape", "colors", "draw"] : ["draw"],
+      onFix: (fix) => {
+        if (fix === "draw" || !shot) {
+          showEdit(session, check);
+          return;
+        }
+        // The level may have been opened from My levels: fix that one.
+        photo = shot.photo;
+        lastCorners = shot.corners;
+        levelId = source.id;
+        pickedGame = gameNamed(name) ?? pickedGame;
+        if (fix === "shape") showCorners(shot.photo, shot.corners);
+        else showCheck(check);
+      },
+      hasPainting: session.edits.size > 0,
+      game: name,
+      onSwitchGame: (game) => {
+        rememberGame(game);
+        pickedGame = game;
+        useGame(session, game);
+        play(map, entityEdits, session, check);
+      },
     };
     const look = {
       evenPage: session.evenPage,
@@ -853,7 +886,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       import("./golfScreen")
         .then(async ({ playGolf }) => {
           // Back was tapped while the game loaded: stay where we are.
-          return shown === view ? playGolf(root, map, back, look) : undefined;
+          return shown === view ? playGolf(root, map, menu, look) : undefined;
         })
         .catch(fail);
       return;
@@ -862,7 +895,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       import("./herdScreen")
         .then(async ({ playHerd }) => {
           // Back was tapped while the game loaded: stay where we are.
-          return shown === view ? playHerd(root, map, back, look) : undefined;
+          return shown === view ? playHerd(root, map, menu, look) : undefined;
         })
         .catch(fail);
       return;
@@ -871,7 +904,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       import("./pinballScreen")
         .then(async ({ playPinball }) => {
           // Back was tapped while the game loaded: stay where we are.
-          return shown === view ? playPinball(root, map, back, look) : undefined;
+          return shown === view ? playPinball(root, map, menu, look) : undefined;
         })
         .catch(fail);
       return;
@@ -880,7 +913,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       import("./slingshotScreen")
         .then(async ({ playSlingshot }) => {
           // Back was tapped while the game loaded: stay where we are.
-          return shown === view ? playSlingshot(root, map, back, look) : undefined;
+          return shown === view ? playSlingshot(root, map, menu, look) : undefined;
         })
         .catch(fail);
       return;
@@ -898,7 +931,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       .then(async ({ playLevel }) => {
         // Back was tapped while the game loaded: stay where we are.
         return shown === view
-          ? playLevel(root, map, back, entityEdits, look, tweak, session.rules)
+          ? playLevel(root, map, menu, entityEdits, look, tweak, session.rules)
           : undefined;
       })
       .catch(fail);
