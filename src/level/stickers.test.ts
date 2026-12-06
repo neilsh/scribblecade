@@ -144,6 +144,8 @@ describe("retypeSticker", () => {
     const goal = retypeSticker(sticker, "blue");
     expect(goal.color).toBe("blue");
     expect(goal.ink).toBe(sticker.ink);
+    expect(goal.drawnAs).toBe("red");
+    expect(retypeSticker(goal, "red").drawnAs).toBeUndefined();
     expect([...goal.cells]).toEqual(
       [...sticker.cells].map((v) => (v === EMPTY_CELL ? EMPTY_CELL : keyColorCode("blue"))),
     );

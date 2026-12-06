@@ -528,7 +528,8 @@ export function showEditScreen(
     const before = chosen;
     chosen = before && shown.find((sticker) => sameSticker(sticker, before));
     chosen ??= shown[0];
-    loadInk(chosen);
+    // Every shown sticker's ink loads now, so a stamp right after choosing has it.
+    for (const sticker of shown) loadInk(sticker);
     stickerRow.replaceChildren();
     shown.forEach((sticker, n) => {
       const thumb = toolButton(`Object ${String(n + 1)}`, "", () => {

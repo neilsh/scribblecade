@@ -105,6 +105,28 @@ describe("exporting and importing levels", () => {
     expect(back?.staysPut).toBeUndefined();
   });
 
+  it("keeps a sticker's real ink and the color it was drawn in", async () => {
+    const sticker = {
+      color: "blue" as const,
+      drawnAs: "red" as const,
+      box: { x: 0, y: 0, width: 1, height: 1 },
+      cells: new Uint8Array([3]),
+      size: 0.1,
+      level: "a",
+      savedAt: 1,
+      starred: false,
+      ink: "data:image/png;base64,AAAA",
+    };
+    expect(importLevels(await exportLevels([], [sticker])).stickers).toEqual([sticker]);
+  });
+
+  it("keeps a level's stamped ink", async () => {
+    const stamped: SavedLevel = { ...level("s", 4), stampInk: picture(7), stampCodes: [[0, 3]] };
+    const [back] = importLevels(await exportLevels([stamped])).levels;
+    expect(back?.stampCodes).toEqual([[0, 3]]);
+    expect(back?.stampInk).toBeInstanceOf(Blob);
+  });
+
   it("brings back a level with no photo, and the backgrounds", async () => {
     const { photo: _photo, corners: _corners, ...rest } = level("w", 4);
     const fromWorld: SavedLevel = { ...rest, background: "world-1" };

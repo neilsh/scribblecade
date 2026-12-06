@@ -258,7 +258,8 @@ export function mountSnapScreen(root: HTMLElement): void {
       level.photo && decodePicture(level.photo),
       decodePicture(level.page),
       decodePicture(level.evenPage),
-      level.stampInk && decodePicture(level.stampInk),
+      // Ink that won't decode leaves the stamps flat, never the level unopened.
+      level.stampInk && decodePicture(level.stampInk).catch(() => undefined),
     ]);
     // The kid moved on while it opened.
     if (shown !== view) return;

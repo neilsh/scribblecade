@@ -175,7 +175,9 @@ function readLevel(record: unknown): SavedLevel | undefined {
 function readSticker(record: unknown): ShelfSticker | undefined {
   if (typeof record !== "object" || record === null) return undefined;
   const fields = record as Partial<Record<keyof ShelfSticker, unknown>>;
-  const { color, box, cells, size, level, savedAt, starred, hidden, staysPut, picture } = fields;
+  const { color, box, cells, size, level, savedAt, starred, hidden, staysPut, picture, ink } =
+    fields;
+  const drawnAs = KEY_COLORS.find((key) => key === fields.drawnAs && key !== "black");
   const colorName = KEY_COLORS.find((key) => key === color);
   if (!colorName || colorName === "black" || typeof box !== "object" || box === null) {
     return undefined;
@@ -201,6 +203,8 @@ function readSticker(record: unknown): ShelfSticker | undefined {
     ...(hidden === true ? { hidden } : {}),
     ...(staysPut === true && colorName === "purple" ? { staysPut } : {}),
     ...(isPictureUrl(picture) ? { picture } : {}),
+    ...(isPictureUrl(ink) ? { ink } : {}),
+    ...(drawnAs && drawnAs !== colorName ? { drawnAs } : {}),
   };
 }
 

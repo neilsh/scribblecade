@@ -36,6 +36,13 @@ export interface Sticker {
    * was drawn in whatever type it plays as. Missing for stickers from before.
    */
   readonly ink?: string;
+  /** The color it was drawn in, once the kid gave it another type; repeats are found by it. */
+  readonly drawnAs?: KeyColor;
+}
+
+/** The color `sticker` was drawn in, whatever type it is now. */
+export function readAs(sticker: Sticker): KeyColor {
+  return sticker.drawnAs ?? sticker.color;
 }
 
 /** The types a sticker can be saved as: every key color but black, which is always terrain. */
@@ -47,10 +54,11 @@ export const STICKER_TYPES = KEY_COLORS.filter((color) => color !== "black");
  */
 export function retypeSticker(sticker: Sticker, color: KeyColor): Sticker {
   const code = keyColorCode(color);
-  const { staysPut, ...rest } = sticker;
+  const { staysPut, drawnAs: _drawnAs, ...rest } = sticker;
   return {
     ...rest,
     color,
+    ...(readAs(sticker) === color ? {} : { drawnAs: readAs(sticker) }),
     cells: sticker.cells.map((value) => (value === EMPTY_CELL ? EMPTY_CELL : code)),
     ...(staysPut && color === "purple" ? { staysPut } : {}),
   };
