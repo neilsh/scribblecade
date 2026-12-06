@@ -1,4 +1,5 @@
 import type { Background } from "../level/backgrounds";
+import { isStarter } from "../level/starters";
 import { button, el } from "./dom";
 import { fillInk } from "./editScreen";
 
@@ -31,8 +32,7 @@ export function showWorldsScreen(
   const hint = el("p", { className: "hint" });
   const grid = el("div", { className: "gallery" });
   const render = (): void => {
-    hint.textContent =
-      shown.length > 0 ? "Pick a world to start a new level on!" : "No worlds left.";
+    hint.textContent = shown.length > 0 ? "Pick a world, then add your things!" : "No worlds left.";
     grid.replaceChildren(
       ...shown.map((world, n) => {
         const name = `World ${String(n + 1)}`;
@@ -65,9 +65,10 @@ export function showWorldsScreen(
           }, DISARM_MS);
         });
         hide.setAttribute("aria-label", `Hide ${name}`);
+        // Starter worlds ship with the app: they can't be starred or hidden.
         return el("div", { className: "level-slot" }, [
           card,
-          el("div", { className: "level-tools" }, [star, hide]),
+          ...(isStarter(world) ? [] : [el("div", { className: "level-tools" }, [star, hide])]),
         ]);
       }),
     );

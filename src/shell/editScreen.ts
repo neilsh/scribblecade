@@ -22,6 +22,7 @@ import {
   type ShelfSticker,
 } from "../level/repeat-stickers";
 import { type StampSize, stampCells, stampPlace } from "../level/stamp";
+import { isStarter, STARTER_THINGS } from "../level/starters";
 import { cutSticker, retypeSticker, STICKER_TYPES, type Sticker } from "../level/stickers";
 import { emptyStampInk, pasteInk, photoLook, type StampInk } from "../scene/look";
 import { decodePicture } from "./pictures";
@@ -238,7 +239,9 @@ export function showEditScreen(
 ): void {
   const { page, read, edits, entityEdits, undo } = session;
   const hasHero = (): boolean => findEntities(applyEdits(read, edits), "green").length > 0;
-  let tool: Tool = hasHero() ? (session.brush?.tool ?? "eraser") : "green";
+  // A new level on a world opens on My things; otherwise a level with no hero opens on green.
+  let tool: Tool =
+    hasHero() || session.brush?.tool === "stickers" ? (session.brush?.tool ?? "eraser") : "green";
   let size: BrushSize = session.brush?.size ?? "thick";
 
   const hint = el("p", { className: "hint" });
@@ -416,7 +419,7 @@ export function showEditScreen(
   board.append(previewCanvas);
   let chosen: ShelfSticker | undefined;
   /** The tool to go back to when the shelf closes. */
-  let beforeStickers: Exclude<Tool, "stickers"> = "pick";
+  let beforeStickers: Exclude<Tool, "stickers"> = hasHero() ? "pick" : "green";
   let stampSize: StampSize = "drawn";
   let flip = false;
   /** The finger placing a sticker. */
@@ -529,7 +532,8 @@ export function showEditScreen(
       stickerRow.append(thumb);
     });
     const current = chosen;
-    if (current) {
+    // Starters ship with the app: they can't be starred, hidden or retyped.
+    if (current && !isStarter(current)) {
       // Starred stickers come first and are never hidden by the cap.
       const star = toolButton("Star", current.starred ? "\u2605" : "\u2606", () => {
         chosen = editShelf(current, { starred: !current.starred });
@@ -1210,7 +1214,7 @@ function applyShelfChange(change: ShelfChange): void {
 }
 
 function visibleShelf(): ShelfSticker[] {
-  return shelf.filter((sticker) => sticker.hidden !== true);
+  return [...shelf.filter((sticker) => sticker.hidden !== true), ...STARTER_THINGS];
 }
 
 /** Stars, hides or retypes `target`, keeps the shelf, and returns `target` as it is now. */

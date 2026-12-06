@@ -518,8 +518,8 @@ picture, name and goal line), the game last picked on this device first,
 then **My levels** once there is a saved level, and **How to draw**. The
 cards scroll when they don't all fit. Tapping a game remembers it as the
 last game and opens its game page (step 2): the game's name and goal line,
-then its start buttons, **Take a photo**, **Pick a photo**, **Worlds** once
-there is one, and **Back** to Home, then the game's How to draw picture and
+then its start buttons, **Take a photo**, **Pick a photo**, **From my
+things** (step 7), and **Back** to Home, then the game's How to draw picture and
 one line per color. The buttons come first so they show without scrolling;
 the guide below scrolls when it doesn't fit. A new level made there
 plays that game; the editor's game button can still change it.
@@ -1020,13 +1020,20 @@ terrain gets reused.
   `backgrounds`), one shared set per device, with the shelf's star, hide
   and cap rules: starred first, then newest; beyond 100 unstarred the
   oldest are hidden, not deleted.
-- **Only starts a new level.** A game's game page shows **Worlds** once there
-  is one. That screen shows each world as a picture, with ☆/★ and Hide
+- **Only starts a new level.** A game's game page always shows **From my
+  things**. That screen lists the kid's worlds, then the starter worlds. It shows each world as a picture, with ☆/★ and Hide
   (a second tap, "Sure?", hides it) under it. Tapping one opens the editor
   on white paper with only that black, as an ordinary edit session, saved
   with no photo (see Level format). There is no check step for it: its
   editor's Back button leaves to Home instead of Fix colors.
-  Hiding a world never breaks a level made from it.
+  Hiding a world never breaks a level made from it. A level started from a
+  world opens on the My objects tool, ready to stamp a hero, goals and more.
+- **Starters.** The app ships a few starter worlds (hills, towers, a walled
+  room) and starter things (a hero, a star goal, red spikes, a box), drawn in
+  code from simple shapes (`src/level/starters.ts`; original art, no outside
+  assets). They are never stored or exported: worlds list them after the
+  kid's own, and My objects fills its row with them after the kid's own. They
+  have no star, hide or type buttons.
 
 ## Fixtures and tests
 

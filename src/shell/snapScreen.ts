@@ -48,6 +48,7 @@ import {
   mergeBackgrounds,
   shownBackgrounds,
 } from "../level/backgrounds";
+import { STARTER_WORLDS } from "../level/starters";
 import { showWorldsScreen } from "./worldsScreen";
 import { guideColors, showGuideScreen } from "./guideScreen";
 import { guidePicture } from "./guidePicture";
@@ -563,6 +564,9 @@ export function mountSnapScreen(root: HTMLElement): void {
     const startButtons = el("div", { className: "buttons" }, [
       fileButton("Take a photo", true, onFile),
       fileButton("Pick a photo", false, onFile),
+      button("From my things", () => {
+        showWorlds(game);
+      }),
       back,
     ]);
     const guide = GUIDES.find((g) => g.name === game.name);
@@ -582,19 +586,6 @@ export function mountSnapScreen(root: HTMLElement): void {
           : []),
       ]),
     );
-    // Worlds to start a new level from, once there are any.
-    const offerWorlds = async (): Promise<void> => {
-      const worlds = shownBackgrounds(await (await store).getBackgrounds());
-      if (worlds.length === 0 || shown !== view) return;
-      back.before(
-        button("Worlds", () => {
-          showWorlds(game);
-        }),
-      );
-    };
-    offerWorlds().catch((error: unknown) => {
-      console.error(error);
-    });
   }
 
   /** The kid's Worlds: tapping one starts a new level on its black. */
@@ -603,7 +594,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     void (async () => {
       const worlds = await (await store).getBackgrounds();
       if (shown !== view) return;
-      showWorldsScreen(root, shownBackgrounds(worlds), {
+      showWorldsScreen(root, [...shownBackgrounds(worlds), ...STARTER_WORLDS], {
         onOpen: startFromWorld,
         onBack: () => {
           showPick(game);
@@ -645,6 +636,8 @@ export function mountSnapScreen(root: HTMLElement): void {
     useGame(session, pickedGame);
     // Its black is the world's own: saving it unchanged keeps no new one.
     sources.set(session, { id: levelId, background: world.id, keptBlack: blackCells(map) });
+    // It opens on My things, ready to stamp a hero, goals and more.
+    session.brush = { tool: "stickers", size: "thick" };
     showEdit(session, check);
     void saveNow(session, check);
   }
