@@ -85,6 +85,8 @@ export async function playLevel(
     stopped = true;
   };
   const leave = (then: () => void): void => {
+    // Already left: a second tap must not stop the game twice.
+    if (stopped) return;
     stop();
     document.body.classList.remove("playing");
     then();
@@ -293,14 +295,8 @@ export async function playLevel(
       renderer.render(transforms);
     } catch (error) {
       stop();
-      showOops(
-        root,
-        error,
-        menu &&
-          (() => {
-            leave(menu.onBack);
-          }),
-      );
+      document.body.classList.remove("playing");
+      showOops(root, error, menu?.onBack);
       return;
     }
     frameRequest = requestAnimationFrame(frame);

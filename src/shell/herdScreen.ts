@@ -48,6 +48,8 @@ export async function playHerd(
     stopped = true;
   };
   const leave = (then: () => void): void => {
+    // Already left: a second tap must not stop the game twice.
+    if (stopped) return;
     stop();
     document.body.classList.remove("playing");
     then();

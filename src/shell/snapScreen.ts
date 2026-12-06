@@ -94,6 +94,11 @@ export function mountSnapScreen(root: HTMLElement): void {
   // The game picked on Home, for a new level; kept here as well as in
   // storage, so it holds even when storage is blocked.
   let pickedGame: GameChoice = lastGame() ?? JUMP;
+  /**
+   * The level being fixed from play, so its game, rules and feel carry over
+   * to the edit step that the corners or colors step makes afresh.
+   */
+  let fixing: EditSession | undefined;
   const vision = new VisionClient();
   let photo: RgbaImage | undefined;
   // The corners the photo was last read with, to start from on the way back.
@@ -444,6 +449,7 @@ export function mountSnapScreen(root: HTMLElement): void {
    */
   function showHome(): void {
     const shown = ++view;
+    fixing = undefined;
     photo = undefined;
     lastCorners = undefined;
     const message = el("p", { className: "note" });
@@ -505,6 +511,7 @@ export function mountSnapScreen(root: HTMLElement): void {
   function showPick(game: GameChoice): void {
     const shown = ++view;
     pickedGame = game;
+    fixing = undefined;
     photo = undefined;
     lastCorners = undefined;
     const message = el("p", { className: "note" });
@@ -795,7 +802,11 @@ export function mountSnapScreen(root: HTMLElement): void {
           evenPage: check.light,
           map: check.map,
         });
-        useGame(session, pickedGame);
+        if (fixing) {
+          if (fixing.mode) session.mode = fixing.mode;
+          if (fixing.rules) session.rules = fixing.rules;
+          if (fixing.feel) session.feel = fixing.feel;
+        } else useGame(session, pickedGame);
         if (photo && lastCorners) {
           levelId ??= crypto.randomUUID();
           sources.set(session, { id: levelId, shot: { photo, corners: lastCorners } });
@@ -860,6 +871,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         lastCorners = shot.corners;
         levelId = source.id;
         pickedGame = gameNamed(name) ?? pickedGame;
+        fixing = session;
         if (fix === "shape") showCorners(shot.photo, shot.corners);
         else showCheck(check);
       },
