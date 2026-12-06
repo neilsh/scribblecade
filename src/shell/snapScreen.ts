@@ -48,7 +48,7 @@ import {
   mergeBackgrounds,
   shownBackgrounds,
 } from "../level/backgrounds";
-import { STARTER_WORLDS } from "../level/starters";
+import { isStarter, STARTER_BACKGROUNDS } from "../level/starters";
 import { showWorldsScreen } from "./worldsScreen";
 import { guideColors, showGuideScreen } from "./guideScreen";
 import { guidePicture } from "./guidePicture";
@@ -594,7 +594,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     void (async () => {
       const worlds = await (await store).getBackgrounds();
       if (shown !== view) return;
-      showWorldsScreen(root, [...shownBackgrounds(worlds), ...STARTER_WORLDS], {
+      showWorldsScreen(root, [...shownBackgrounds(worlds), ...STARTER_BACKGROUNDS], {
         onOpen: startFromWorld,
         onBack: () => {
           showPick(game);
@@ -635,7 +635,12 @@ export function mountSnapScreen(root: HTMLElement): void {
     const session = createEditSession({ page: paper, evenPage: paper, map });
     useGame(session, pickedGame);
     // Its black is the world's own: saving it unchanged keeps no new one.
-    sources.set(session, { id: levelId, background: world.id, keptBlack: blackCells(map) });
+    // A starter world is never stored, so the level doesn't point at it.
+    sources.set(session, {
+      id: levelId,
+      ...(isStarter(world) ? {} : { background: world.id }),
+      keptBlack: blackCells(map),
+    });
     // It opens on My things, ready to stamp a hero, goals and more.
     session.brush = { tool: "stickers", size: "thick" };
     showEdit(session, check);

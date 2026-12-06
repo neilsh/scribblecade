@@ -41,20 +41,20 @@ function worldMap(bars: readonly Bar[]): LevelMap {
   return { width: WIDTH, height: HEIGHT, cells };
 }
 
-function world(id: string, bars: readonly Bar[]): Background {
+function background(id: string, bars: readonly Bar[]): Background {
   return { id: `starter-${id}`, level: STARTER, savedAt: 0, starred: false, map: worldMap(bars) };
 }
 
 /** The starter worlds: open hills to jump on, towers to climb, and a walled room. */
-export const STARTER_WORLDS: readonly Background[] = [
-  world("hills", [
+export const STARTER_BACKGROUNDS: readonly Background[] = [
+  background("hills", [
     [0, 0.93, 1],
     [0.18, 0.75, 0.16],
     [0.42, 0.58, 0.16],
     [0.66, 0.42, 0.16],
     [0.84, 0.25, 0.16],
   ]),
-  world("towers", [
+  background("towers", [
     [0, 0.93, 0.4],
     [0.6, 0.93, 0.4],
     [0.25, 0.55, 0.03, 0.4],
@@ -64,7 +64,7 @@ export const STARTER_WORLDS: readonly Background[] = [
     [0.48, 0.3, 0.24],
     [0.8, 0.6, 0.14],
   ]),
-  world("room", [
+  background("room", [
     [0, 0, 1],
     [0, 0.97, 1],
     [0, 0, 0.02, 1],

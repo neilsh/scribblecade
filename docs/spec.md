@@ -519,7 +519,7 @@ then **My levels** once there is a saved level, and **How to draw**. The
 cards scroll when they don't all fit. Tapping a game remembers it as the
 last game and opens its game page (step 2): the game's name and goal line,
 then its start buttons, **Take a photo**, **Pick a photo**, **From my
-things** (step 7), and **Back** to Home, then the game's How to draw picture and
+things**, and **Back** to Home, then the game's How to draw picture and
 one line per color. The buttons come first so they show without scrolling;
 the guide below scrolls when it doesn't fit. A new level made there
 plays that game; the editor's game button can still change it.
@@ -1032,7 +1032,8 @@ terrain gets reused.
   room) and starter things (a hero, a star goal, red spikes, a box), drawn in
   code from simple shapes (`src/level/starters.ts`; original art, no outside
   assets). They are never stored or exported: worlds list them after the
-  kid's own, and My objects fills its row with them after the kid's own. They
+  kid's own, and My objects shows them after
+  the kid's newest four. They
   have no star, hide or type buttons.
 
 ## Fixtures and tests

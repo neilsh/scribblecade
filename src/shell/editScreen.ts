@@ -163,9 +163,7 @@ const TYPE_NAMES: Readonly<Record<KeyColor, string>> = {
 
 /** The hint with the Stickers tool, when nothing is wrong. */
 const STICKER_HINT = "Pick one of your objects, then tap the page.";
-/** The hint with the Stickers tool when there are none yet. */
-const NO_STICKERS_HINT = "No objects yet. Big drawn things show up here!";
-/** Stickers shown on the shelf at once, so the row fits. */
+/** The kid's own stickers shown on the shelf at once, before the starters. */
 const SHELF_SHOWN = 4;
 /** The whole shelf, hidden stickers too, as the app last loaded or saved it (see `setShelf`). */
 let shelf: ShelfSticker[] = [];
@@ -261,9 +259,7 @@ export function showEditScreen(
       kind !== "ok"
         ? hintFor(kind, session.mode)
         : tool === "stickers"
-          ? visibleShelf().length > 0
-            ? STICKER_HINT
-            : NO_STICKERS_HINT
+          ? STICKER_HINT
           : tool !== "pick"
             ? hintFor(kind, session.mode)
             : picked
@@ -513,7 +509,8 @@ export function showEditScreen(
     toolsRow.hidden = open || picked !== undefined;
     buttons.hidden = open || picked !== undefined;
     if (!open) return;
-    const shown = shelfOrder(visibleShelf()).slice(0, SHELF_SHOWN);
+    // The kid's own first, then the starters, which are always there.
+    const shown = [...shelfOrder(visibleShelf()).slice(0, SHELF_SHOWN), ...STARTER_THINGS];
     // The shelf may have been read again since: keep the same sticker chosen.
     const before = chosen;
     chosen = before && shown.find((sticker) => sameSticker(sticker, before));
@@ -1214,7 +1211,7 @@ function applyShelfChange(change: ShelfChange): void {
 }
 
 function visibleShelf(): ShelfSticker[] {
-  return [...shelf.filter((sticker) => sticker.hidden !== true), ...STARTER_THINGS];
+  return shelf.filter((sticker) => sticker.hidden !== true);
 }
 
 /** Stars, hides or retypes `target`, keeps the shelf, and returns `target` as it is now. */
