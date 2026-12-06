@@ -22,7 +22,7 @@ import {
 } from "../level/repeat-stickers";
 import { loadPhoto } from "./loadPhoto";
 import { isGameMode } from "../level/game-mode";
-import { validRules } from "../platformer/rules";
+import { GAME_CHOICES, type GameChoice, validRules } from "../platformer/rules";
 import { DEFAULT_FEEL, type Feel } from "../platformer/feel";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./snapScreen.css";
@@ -34,7 +34,8 @@ import { photoLook } from "../scene/look";
 import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../saving/level-export";
 import { showOops } from "./oops";
 import { showGalleryScreen } from "./galleryScreen";
-import { lastGame } from "./lastGame";
+import { gameCard } from "./gamePicker";
+import { lastGame, rememberGame } from "./lastGame";
 import { applyEdits } from "../level/edits";
 import { findEntities } from "../level/entities";
 import { collectStickers } from "../level/stickers";
@@ -327,7 +328,7 @@ export function mountSnapScreen(root: HTMLElement): void {
           gallery.say("Can't open that one. Try another!");
         });
       },
-      onBack: showPick,
+      onBack: showHome,
       onDelete: (level) => {
         void (async () => {
           await (await store).delete(level.id);
@@ -430,7 +431,68 @@ export function mountSnapScreen(root: HTMLElement): void {
     return gallery;
   }
 
-  function showPick(): void {
+  /**
+   * Home: every game as a big card, the last one played first, then My
+   * levels (once there are any) and How to draw. Tapping a game opens its
+   * start step, and a new level made there plays that game.
+   */
+  function showHome(): void {
+    const shown = ++view;
+    photo = undefined;
+    lastCorners = undefined;
+    const message = el("p", { className: "note" });
+    const cards = el(
+      "div",
+      { className: "game-cards" },
+      gamesLastFirst().map((game) => {
+        const card = gameCard(game);
+        card.addEventListener("click", () => {
+          rememberGame(game);
+          showPick(game);
+        });
+        return card;
+      }),
+    );
+    const homeButtons = el("div", { className: "buttons" }, [
+      button("How to draw", () => {
+        ++view;
+        showGuideScreen(root, showHome);
+      }),
+    ]);
+    root.replaceChildren(
+      el("div", { className: "snap start home" }, [
+        el("h1", {}, "Scribblecade"),
+        el("p", { className: "hint" }, "Pick a game!"),
+        cards,
+        homeButtons,
+        message,
+      ]),
+    );
+    // Saved levels, once there are any.
+    let opening = false;
+    const offerLevels = async (): Promise<void> => {
+      const levels = await (await store).list();
+      if (levels.length === 0 || shown !== view) return;
+      homeButtons.prepend(
+        button("My levels", () => {
+          if (opening) return;
+          opening = true;
+          message.textContent = "Opening…";
+          showGallery().catch((error: unknown) => {
+            console.error(error);
+            opening = false;
+            if (shown === view) message.textContent = "Can't open your levels. Pick a game!";
+          });
+        }),
+      );
+    };
+    offerLevels().catch((error: unknown) => {
+      console.error(error);
+    });
+  }
+
+  /** A game's start step: a photo of a drawing, or a World, makes a new level of it. */
+  function showPick(game: GameChoice): void {
     const shown = ++view;
     photo = undefined;
     lastCorners = undefined;
@@ -455,48 +517,29 @@ export function mountSnapScreen(root: HTMLElement): void {
       input.value = "";
       if (file) void open(file);
     };
+    const back = button("Back", showHome);
     const startButtons = el("div", { className: "buttons" }, [
       fileButton("Take a photo", true, onFile),
       fileButton("Pick a photo", false, onFile),
-      button("How to draw", () => {
-        ++view;
-        showGuideScreen(root, showPick);
-      }),
+      back,
     ]);
     root.replaceChildren(
       el("div", { className: "snap start" }, [
-        el("h1", {}, "Scribblecade"),
+        el("h1", {}, game.name),
         el("p", { className: "hint" }, "Snap a photo of your drawing."),
         startButtons,
         message,
       ]),
     );
-    // Saved levels, once there are any.
-    let opening = false;
-    const offerLevels = async (): Promise<void> => {
-      const levels = await (await store).list();
-      if (levels.length === 0 || shown !== view) return;
-      startButtons.append(
-        button("My levels", () => {
-          if (opening) return;
-          opening = true;
-          message.textContent = "Opening…";
-          showGallery().catch((error: unknown) => {
-            console.error(error);
-            opening = false;
-            if (shown === view) message.textContent = "Can't open your levels. Snap a new photo!";
-          });
-        }),
-      );
-    };
-    offerLevels().catch((error: unknown) => {
-      console.error(error);
-    });
     // Worlds to start a new level from, once there are any.
     const offerWorlds = async (): Promise<void> => {
       const worlds = shownBackgrounds(await (await store).getBackgrounds());
       if (worlds.length === 0 || shown !== view) return;
-      startButtons.append(button("Worlds", showWorlds));
+      back.before(
+        button("Worlds", () => {
+          showWorlds(game);
+        }),
+      );
     };
     offerWorlds().catch((error: unknown) => {
       console.error(error);
@@ -504,14 +547,16 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   /** The kid's Worlds: tapping one starts a new level on its black. */
-  function showWorlds(): void {
+  function showWorlds(game: GameChoice): void {
     const shown = ++view;
     void (async () => {
       const worlds = await (await store).getBackgrounds();
       if (shown !== view) return;
       showWorldsScreen(root, shownBackgrounds(worlds), {
         onOpen: startFromWorld,
-        onBack: showPick,
+        onBack: () => {
+          showPick(game);
+        },
         onChange: (world, change) => {
           changeBackgrounds((backgrounds) => changeBackground(backgrounds, world, change)).catch(
             (error: unknown) => {
@@ -522,7 +567,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       });
     })().catch((error: unknown) => {
       console.error(error);
-      if (shown === view) showPick();
+      if (shown === view) showPick(game);
     });
   }
 
@@ -699,7 +744,8 @@ export function mountSnapScreen(root: HTMLElement): void {
         el("div", { className: "photo-stage" }, [frame]),
         el("div", { className: "buttons" }, [
           button("New photo", () => {
-            showPick();
+            // Back to the start step of the game this photo was for.
+            showPick(lastGame() ?? JUMP);
           }),
           done,
         ]),
@@ -752,7 +798,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       onBack: () => {
         if (noPhoto) {
           void saveNow(session, check);
-          showPick();
+          showHome();
         } else showCheck(check);
       },
       ...(noPhoto ? { backLabel: "Back" } : {}),
@@ -842,10 +888,10 @@ export function mountSnapScreen(root: HTMLElement): void {
   /** The corners again, to fix them or pick a new photo. */
   function backToCorners(): void {
     if (photo) showCorners(photo, lastCorners);
-    else showPick();
+    else showHome();
   }
 
-  showPick();
+  showHome();
 }
 
 /**
@@ -951,6 +997,15 @@ function fileButton(
     onFile(input);
   });
   return el("label", { className: "big-button" }, [label, input]);
+}
+
+/** The first game, for when none was picked. */
+const JUMP: GameChoice = GAME_CHOICES[0] ?? { name: "Jump", mode: "platformer" };
+
+/** Every game, the one the kid last picked first. */
+function gamesLastFirst(): GameChoice[] {
+  const last = lastGame();
+  return last ? [last, ...GAME_CHOICES.filter((game) => game !== last)] : [...GAME_CHOICES];
 }
 
 /** A new level plays the game the kid last picked. */

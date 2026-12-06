@@ -297,3 +297,37 @@
   font-weight: normal;
   color: #555;
 }
+
+/* Home: the game cards fill the room left by the title and buttons, and
+   scroll when they don't all fit. */
+.snap.start.home {
+  justify-content: flex-start;
+  height: 100dvh;
+  gap: 12px;
+}
+
+.home .game-cards {
+  flex: 1 1 0;
+  min-height: 0;
+  align-self: stretch;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  align-content: start;
+  gap: 14px;
+  padding: 4px;
+  max-width: 1100px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .home .game-cards {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  }
+
+  .snap.start.home h1 {
+    display: none;
+  }
+}

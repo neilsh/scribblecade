@@ -14,7 +14,7 @@ test("after one visit, the built app opens and plays with no network", async ({
   });
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Take a photo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Jump", exact: true })).toBeVisible();
   await page.goto(`${SITE}#play`);
   await page.reload();
   await expect(page.locator("canvas").first()).toBeVisible();
