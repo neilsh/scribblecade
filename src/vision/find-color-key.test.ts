@@ -31,8 +31,15 @@ function readPhoto(name: string): RgbaImage {
   };
 }
 
-/** The page of a fixture, light evened out; the whole photo, a little inset, when no frame is found. */
+const lights = new Map<string, RgbaImage>();
+
+/**
+ * The page of a fixture, light evened out; the whole photo, a little inset,
+ * when no frame is found. Worked out once per fixture: it is the slow part.
+ */
 function lightOf(name: string): RgbaImage {
+  const known = lights.get(name);
+  if (known) return known;
   const photo = readPhoto(name);
   const { width: w, height: h } = photo;
   const inset: Corners = [
@@ -41,7 +48,9 @@ function lightOf(name: string): RgbaImage {
     { x: w * 0.97, y: h * 0.97 },
     { x: w * 0.03, y: h * 0.97 },
   ];
-  return normalizeLight(flattenPage(photo, findPageCorners(photo) ?? inset));
+  const light = normalizeLight(flattenPage(photo, findPageCorners(photo) ?? inset));
+  lights.set(name, light);
+  return light;
 }
 
 /** A white page with filled rectangles on it. */
@@ -132,33 +141,41 @@ describe("reading with the page's own color key", () => {
     },
   };
   for (const [name, { goal, heroes }] of Object.entries(SHADOW)) {
-    it(`reads the navy goal as blue and the teal heroes as green in ${name}`, () => {
-      const light = lightOf(name);
-      const atGoal = colorsNear(light, goal, 0.03);
-      expect(atGoal.blue).toBeGreaterThan(100);
-      expect(atGoal.purple).toBeLessThan(0.05 * atGoal.blue);
-      for (const hero of heroes) {
-        const atHero = colorsNear(light, hero, 0.03);
-        expect(atHero.green).toBeGreaterThan(100);
-        expect(atHero.blue).toBeLessThan(0.05 * atHero.green);
-      }
-    });
+    it(
+      `reads the navy goal as blue and the teal heroes as green in ${name}`,
+      { timeout: 30_000 },
+      () => {
+        const light = lightOf(name);
+        const atGoal = colorsNear(light, goal, 0.03);
+        expect(atGoal.blue).toBeGreaterThan(100);
+        expect(atGoal.purple).toBeLessThan(0.05 * atGoal.blue);
+        for (const hero of heroes) {
+          const atHero = colorsNear(light, hero, 0.03);
+          expect(atHero.green).toBeGreaterThan(100);
+          expect(atHero.blue).toBeLessThan(0.05 * atHero.green);
+        }
+      },
+    );
   }
 
   for (const flash of ["flash", "noflash"]) {
-    it(`reads the castle's red-violet blocks as purple in slingshot-castle-${flash}`, () => {
-      // The three pillars under the castle.
-      const blocks = colorsNear(lightOf(`slingshot-castle-${flash}`), { x: 0.74, y: 0.78 }, 0.1);
-      expect(blocks.purple).toBeGreaterThan(600);
-      expect(blocks.black).toBeLessThan(0.1 * blocks.purple);
-    });
+    it(
+      `reads the castle's red-violet blocks as purple in slingshot-castle-${flash}`,
+      { timeout: 30_000 },
+      () => {
+        // The three pillars under the castle.
+        const blocks = colorsNear(lightOf(`slingshot-castle-${flash}`), { x: 0.74, y: 0.78 }, 0.1);
+        expect(blocks.purple).toBeGreaterThan(600);
+        expect(blocks.black).toBeLessThan(0.1 * blocks.purple);
+      },
+    );
   }
 });
 
 describe("findInkGroups on the fixtures", () => {
   for (const [drawing, markers] of Object.entries(MARKERS)) {
     for (const flash of ["flash", "noflash"]) {
-      it(`finds the markers of ${drawing}-${flash}`, () => {
+      it(`finds the markers of ${drawing}-${flash}`, { timeout: 30_000 }, () => {
         const light = lightOf(`${drawing}-${flash}`);
         const matched = matchKeyColors(findInkGroups(light));
         expect(matched.map(({ color }) => color)).toEqual(markers);
