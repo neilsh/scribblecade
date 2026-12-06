@@ -22,6 +22,7 @@ import {
   type ShelfSticker,
 } from "../level/repeat-stickers";
 import { type StampSize, stampCells, stampPlace } from "../level/stamp";
+import { isStarter, STARTER_THINGS } from "../level/starters";
 import { cutSticker, retypeSticker, STICKER_TYPES, type Sticker } from "../level/stickers";
 import { emptyStampInk, pasteInk, photoLook, type StampInk } from "../scene/look";
 import { decodePicture } from "./pictures";
@@ -162,9 +163,7 @@ const TYPE_NAMES: Readonly<Record<KeyColor, string>> = {
 
 /** The hint with the Stickers tool, when nothing is wrong. */
 const STICKER_HINT = "Pick one of your objects, then tap the page.";
-/** The hint with the Stickers tool when there are none yet. */
-const NO_STICKERS_HINT = "No objects yet. Big drawn things show up here!";
-/** Stickers shown on the shelf at once, so the row fits. */
+/** The kid's own stickers shown on the shelf at once, before the starters. */
 const SHELF_SHOWN = 4;
 /** The whole shelf, hidden stickers too, as the app last loaded or saved it (see `setShelf`). */
 let shelf: ShelfSticker[] = [];
@@ -238,7 +237,9 @@ export function showEditScreen(
 ): void {
   const { page, read, edits, entityEdits, undo } = session;
   const hasHero = (): boolean => findEntities(applyEdits(read, edits), "green").length > 0;
-  let tool: Tool = hasHero() ? (session.brush?.tool ?? "eraser") : "green";
+  // A new level on a world opens on My things; otherwise a level with no hero opens on green.
+  let tool: Tool =
+    hasHero() || session.brush?.tool === "stickers" ? (session.brush?.tool ?? "eraser") : "green";
   let size: BrushSize = session.brush?.size ?? "thick";
 
   const hint = el("p", { className: "hint" });
@@ -258,9 +259,7 @@ export function showEditScreen(
       kind !== "ok"
         ? hintFor(kind, session.mode)
         : tool === "stickers"
-          ? visibleShelf().length > 0
-            ? STICKER_HINT
-            : NO_STICKERS_HINT
+          ? STICKER_HINT
           : tool !== "pick"
             ? hintFor(kind, session.mode)
             : picked
@@ -416,7 +415,7 @@ export function showEditScreen(
   board.append(previewCanvas);
   let chosen: ShelfSticker | undefined;
   /** The tool to go back to when the shelf closes. */
-  let beforeStickers: Exclude<Tool, "stickers"> = "pick";
+  let beforeStickers: Exclude<Tool, "stickers"> = hasHero() ? "pick" : "green";
   let stampSize: StampSize = "drawn";
   let flip = false;
   /** The finger placing a sticker. */
@@ -510,7 +509,8 @@ export function showEditScreen(
     toolsRow.hidden = open || picked !== undefined;
     buttons.hidden = open || picked !== undefined;
     if (!open) return;
-    const shown = shelfOrder(visibleShelf()).slice(0, SHELF_SHOWN);
+    // The kid's own first, then the starters, which are always there.
+    const shown = [...shelfOrder(visibleShelf()).slice(0, SHELF_SHOWN), ...STARTER_THINGS];
     // The shelf may have been read again since: keep the same sticker chosen.
     const before = chosen;
     chosen = before && shown.find((sticker) => sameSticker(sticker, before));
@@ -529,7 +529,8 @@ export function showEditScreen(
       stickerRow.append(thumb);
     });
     const current = chosen;
-    if (current) {
+    // Starters ship with the app: they can't be starred, hidden or retyped.
+    if (current && !isStarter(current)) {
       // Starred stickers come first and are never hidden by the cap.
       const star = toolButton("Star", current.starred ? "\u2605" : "\u2606", () => {
         chosen = editShelf(current, { starred: !current.starred });

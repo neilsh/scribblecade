@@ -806,7 +806,11 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   const level = page.getByRole("button", { name: "Level 1" });
   await expect(level).toBeVisible();
   // The level cards are the pictures here, so only the hint is checked as one.
-  await expectFits(page, { picture: ".gallery-screen .hint", anySize: true });
+  await expectFits(page, {
+    picture: ".gallery-screen .hint",
+    anySize: true,
+    scroller: ".gallery-screen .gallery",
+  });
   // A level opens to play; Fix it, Draw on it goes on to edit it.
   await level.click();
   // The play screen's own canvas: the gallery's cards are canvases too, and
@@ -831,16 +835,26 @@ test("a World starts a new level with only its black, saved with no photo", asyn
   await openPhoto(page, false);
   await waitForSavedLevels(page, 1);
   await startJump(page);
-  const worlds = page.getByRole("button", { name: "Worlds" });
+  const worlds = page.getByRole("button", { name: "From my things" });
   await expect(worlds).toBeVisible();
   await worlds.click();
   const world = page.getByRole("button", { name: "World 1", exact: true });
   await expect(world).toBeVisible();
-  await expectFits(page, { picture: ".gallery-screen .hint", anySize: true });
+  // The starter worlds come after the kid's own, with no Hide.
+  await expect(page.getByRole("button", { name: "Starter hills" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(1);
+  await expectFits(page, {
+    picture: ".gallery-screen .hint",
+    anySize: true,
+    scroller: ".gallery-screen .gallery",
+  });
   await world.click();
   await expect(page.locator(".edit-board")).toBeVisible();
   // Only black: no colors to fix, and no hero until the kid draws one.
   await expect(page.getByRole("button", { name: "Fix colors" })).toHaveCount(0);
+  // It opens on the things shelf, starters included; Done goes back to the tools.
+  await expect(page.getByRole("button", { name: /^Object / })).toHaveCount(4);
+  await page.getByRole("button", { name: "Done" }).click();
   const board = await page.locator(".edit-board").boundingBox();
   if (!board) throw new Error("The board has no box");
   await page.getByRole("button", { name: "Green" }).click();
@@ -858,7 +872,7 @@ test("a World starts a new level with only its black, saved with no photo", asyn
 
   // Hiding the World never breaks the level made from it.
   await startJump(page);
-  await page.getByRole("button", { name: "Worlds" }).click();
+  await page.getByRole("button", { name: "From my things" }).click();
   // Its black was left as it was, so it made no copy of the World.
   await expect(page.getByRole("button", { name: "World 2", exact: true })).toHaveCount(0);
   const hide = page.getByRole("button", { name: "Hide World 1" });
