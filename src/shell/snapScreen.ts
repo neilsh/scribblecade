@@ -65,6 +65,8 @@ interface LevelSource {
   readonly background?: string;
   /** Whether this level's stickers went on the shelf yet: on its first win. */
   stickersKept?: boolean;
+  /** Whether they are on the shelf for sure: what a save records. */
+  stickersOnShelf?: boolean;
   /** The pictures encoded, once per level. */
   pictures?: Promise<Pick<SavedLevel, "photo" | "page" | "evenPage">> | undefined;
   /** The black last kept as its background, so a save that didn't change it skips that. */
@@ -206,7 +208,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         ...(session.feel ? { feel: session.feel } : {}),
         ...(session.mode ? { mode: session.mode } : {}),
         ...(session.rules ? { rules: session.rules } : {}),
-        stickersKept: source.stickersKept === true,
+        stickersKept: source.stickersOnShelf === true,
         ...(session.stamped
           ? {
               stampInk: await encodeClearPicture(session.stamped.image),
@@ -265,6 +267,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       console.error("Couldn't keep stickers:", error);
       return;
     }
+    source.stickersOnShelf = true;
     await saveNow(session, check);
   }
   function saveSoon(session: EditSession, check: CheckSession): void {
@@ -326,6 +329,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       }),
       // Levels saved before stickers waited for a win kept them on first save.
       stickersKept: level.stickersKept ?? true,
+      stickersOnShelf: level.stickersKept ?? true,
       keptBlack: blackCells(applyEdits(level.map, session.edits)),
     });
     const map = applyEdits(session.read, session.edits);
@@ -825,7 +829,13 @@ export function mountSnapScreen(root: HTMLElement): void {
         } else useGame(session, pickedGame);
         if (photo && lastCorners) {
           levelId ??= crypto.randomUUID();
-          sources.set(session, { id: levelId, shot: { photo, corners: lastCorners } });
+          const before = fixing && sources.get(fixing);
+          sources.set(session, {
+            id: levelId,
+            shot: { photo, corners: lastCorners },
+            // Fixing a level that already shelved its things doesn't shelve them again.
+            ...(before?.stickersOnShelf ? { stickersKept: true, stickersOnShelf: true } : {}),
+          });
         }
         showEdit(session, check);
         void saveNow(session, check);
