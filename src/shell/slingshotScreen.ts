@@ -235,6 +235,7 @@ export async function playSlingshot(
         renderer.effect("destroyed", event.x, event.y, "red");
         break;
       case "won":
+        menu?.onWin?.();
         renderer.effect("win", level.pageWidth / 2, 0, "blue");
         showEnd("You win!");
         break;

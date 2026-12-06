@@ -198,6 +198,7 @@ export async function playHerd(
         renderer.effect("land", event.x, event.y, "purple");
         break;
       case "won":
+        menu?.onWin?.();
         sounds.play("win");
         renderer.effect("win", scene.width / 2, 0, "blue");
         finish("You win!");

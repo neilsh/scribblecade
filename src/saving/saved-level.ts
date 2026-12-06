@@ -58,6 +58,12 @@ export interface SavedLevel {
   readonly stampInk?: Blob;
   /** Where that ink is drawn: `[cell, key color code]` pairs. */
   readonly stampCodes?: readonly (readonly [number, number])[];
+  /**
+   * False until the level is first won: then its things go on the My things
+   * shelf, so a wrong color guess fixed before then never lands there.
+   * Missing on levels saved before this rule, whose things are on the shelf.
+   */
+  readonly stickersKept?: boolean;
 }
 
 /** Where saved levels are kept. */

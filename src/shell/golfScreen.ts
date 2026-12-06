@@ -223,6 +223,7 @@ export async function playGolf(
         showStrokes();
         break;
       case "sunk":
+        menu?.onWin?.();
         sounds.play("win");
         if (level.ball) renderer.setVisible(0, false);
         renderer.effect("collect", event.x, event.y, "blue");

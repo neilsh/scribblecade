@@ -245,6 +245,7 @@ export async function playPinball(
       case "launched":
         break;
       case "won":
+        menu?.onWin?.();
         renderer.effect("win", level.pageWidth / 2, 0, "blue");
         end.replaceChildren(
           el("p", "win-title", "You win!"),
