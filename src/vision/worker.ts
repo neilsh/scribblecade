@@ -18,7 +18,6 @@ export type VisionTask =
       readonly kind: "read";
       readonly photo: RgbaImage;
       readonly corners: Corners;
-      readonly colorKey: ColorKey;
     }
   | { readonly kind: "recolor"; readonly light: RgbaImage; readonly colorKey: ColorKey };
 
@@ -66,17 +65,14 @@ self.addEventListener("message", (event: MessageEvent<VisionRequest>) => {
       self.postMessage(response);
       return;
     }
-    const { page, light, colors } = readPageColors(
-      request.photo,
-      request.corners,
-      request.colorKey,
-    );
+    const { page, light, colorKey, colors } = readPageColors(request.photo, request.corners);
     const response: VisionResponse = {
       id,
       ok: true,
       kind: "read",
       page,
       light,
+      colorKey,
       colors,
       map: buildLevel(colors),
     };

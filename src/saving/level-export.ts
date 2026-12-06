@@ -5,7 +5,7 @@ import { KEY_COLORS, type LevelMap } from "../level/level-map";
 import type { Feel } from "../platformer/feel";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import { type Background, fromRuns, toRuns } from "../level/backgrounds";
-import { SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";
+import { openColorKey, SAVED_LEVEL_VERSION, type SavedLevel } from "./saved-level";
 
 /** An export file: saved levels as JSON, their pictures as data URLs. */
 const FORMAT = "scribblecade-levels";
@@ -128,6 +128,7 @@ function readLevel(record: unknown): SavedLevel | undefined {
   const map = readMap(fields.map);
   const [photo, page, evenPage] = [fields.photo, fields.page, fields.evenPage].map(fromDataUrl);
   const { id, savedAt, version, corners, teachTaps, colorKey, edits, entityEdits } = fields;
+  const openedKey = openColorKey(colorKey);
   // A level started from a background has neither photo nor corners.
   const noPhoto = fields.photo === undefined && corners === undefined;
   if (
@@ -139,7 +140,7 @@ function readLevel(record: unknown): SavedLevel | undefined {
     typeof id !== "string" ||
     typeof savedAt !== "number" ||
     !isList<SavedLevel["teachTaps"][number]>(teachTaps, isTeachTap) ||
-    !isColorKey(colorKey) ||
+    !openedKey ||
     !isList<SavedLevel["edits"][number]>(edits, (edit) =>
       isPair(edit, map.cells.length, (value) => isWhole(value) && value < CELL_VALUES),
     ) ||
@@ -160,7 +161,7 @@ function readLevel(record: unknown): SavedLevel | undefined {
     evenPage,
     ...(typeof fields.background === "string" ? { background: fields.background } : {}),
     teachTaps,
-    colorKey,
+    colorKey: openedKey,
     map,
     edits,
     entityEdits,
@@ -268,15 +269,6 @@ function isTeachTap(value: unknown): boolean {
   if (!isPoint(value) || !("color" in value)) return false;
   const { color } = value;
   return KEY_COLORS.some((key) => key === color);
-}
-
-function isColorKey(value: unknown): value is SavedLevel["colorKey"] {
-  if (typeof value !== "object" || value === null) return false;
-  const shades = value as Partial<Record<string, unknown>>;
-  return KEY_COLORS.every((color) => {
-    const shade = shades[color];
-    return Array.isArray(shade) && shade.length === 3 && shade.every(Number.isFinite);
-  });
 }
 
 function isProps(value: unknown): boolean {

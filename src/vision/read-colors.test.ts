@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CELL, keyColorCode } from "../level/level-map";
 import type { RgbaImage } from "./image";
-import { DEFAULT_COLOR_KEY, readColors, type Shade } from "./read-colors";
+import { anchorOf, DEFAULT_COLOR_KEY, DEFAULT_SHADES, readColors, type Shade } from "./read-colors";
 
 const WHITE: Shade = [255, 255, 255];
 
@@ -44,7 +44,7 @@ describe("readColors", () => {
         y: 0,
         w: 100,
         h: 100,
-        shade: DEFAULT_COLOR_KEY[color],
+        shade: DEFAULT_SHADES[color],
       })),
     );
     const map = readColors(image, DEFAULT_COLOR_KEY, 5);
@@ -55,7 +55,7 @@ describe("readColors", () => {
     // A light green stroke is nearer purple than green as a shade, but it
     // lies on the line from paper to green.
     const image = paint(100, 100, [
-      { x: 0, y: 0, w: 100, h: 100, shade: mix(DEFAULT_COLOR_KEY.green, 0.6) },
+      { x: 0, y: 0, w: 100, h: 100, shade: mix(DEFAULT_SHADES.green, 0.6) },
     ]);
     expect(readColors(image, DEFAULT_COLOR_KEY, 1).cells[0]).toBe(keyColorCode("green"));
   });
@@ -74,8 +74,8 @@ describe("readColors", () => {
 
   it("reads faint marks, pencil and odd colors as paper", () => {
     const image = paint(300, 100, [
-      { x: 0, y: 0, w: 100, h: 100, shade: mix(DEFAULT_COLOR_KEY.black, 0.3) },
-      { x: 100, y: 0, w: 100, h: 100, shade: mix(DEFAULT_COLOR_KEY.red, 0.3) },
+      { x: 0, y: 0, w: 100, h: 100, shade: mix(DEFAULT_SHADES.black, 0.3) },
+      { x: 100, y: 0, w: 100, h: 100, shade: mix(DEFAULT_SHADES.red, 0.3) },
       // Yellow is no key color.
       { x: 200, y: 0, w: 100, h: 100, shade: [240, 220, 40] },
     ]);
@@ -86,14 +86,14 @@ describe("readColors", () => {
     // Each cell is 10 by 10 pixels. A 4 pixel stroke covers 40% of a cell,
     // a 2 pixel one 20%.
     const image = paint(20, 10, [
-      { x: 3, y: 0, w: 4, h: 10, shade: DEFAULT_COLOR_KEY.black },
-      { x: 13, y: 0, w: 2, h: 10, shade: DEFAULT_COLOR_KEY.black },
+      { x: 3, y: 0, w: 4, h: 10, shade: DEFAULT_SHADES.black },
+      { x: 13, y: 0, w: 2, h: 10, shade: DEFAULT_SHADES.black },
     ]);
     expect([...readColors(image, DEFAULT_COLOR_KEY, 2).cells]).toEqual([keyColorCode("black"), 0]);
   });
 
   it("fills every cell when the page has fewer pixels than the map has cells", () => {
-    const image = paint(40, 30, [{ x: 0, y: 10, w: 40, h: 10, shade: DEFAULT_COLOR_KEY.black }]);
+    const image = paint(40, 30, [{ x: 0, y: 10, w: 40, h: 10, shade: DEFAULT_SHADES.black }]);
     const map = readColors(image, DEFAULT_COLOR_KEY, 64);
     expect([map.width, map.height]).toEqual([64, 48]);
     const black = keyColorCode("black");
@@ -101,11 +101,30 @@ describe("readColors", () => {
     expect(row.every((cell) => cell === black)).toBe(true);
   });
 
-  it("follows a moved anchor, as a teach tap would", () => {
+  it("follows an added anchor, as a teach tap would", () => {
     const yellow: Shade = [240, 220, 40];
     const image = paint(10, 10, [{ x: 0, y: 0, w: 10, h: 10, shade: yellow }]);
     expect(readColors(image, DEFAULT_COLOR_KEY, 1).cells[0]).toBe(EMPTY_CELL);
-    const taught = { ...DEFAULT_COLOR_KEY, red: yellow };
+    const taught = { ...DEFAULT_COLOR_KEY, red: [...DEFAULT_COLOR_KEY.red, yellow] };
     expect(readColors(image, taught, 1).cells[0]).toBe(keyColorCode("red"));
+  });
+
+  it("reads every anchor of a key color as that key color", () => {
+    const navy: Shade = [30, 34, 91];
+    const image = paint(20, 10, [
+      { x: 0, y: 0, w: 10, h: 10, shade: navy },
+      { x: 10, y: 0, w: 10, h: 10, shade: DEFAULT_SHADES.blue },
+    ]);
+    const key = { ...DEFAULT_COLOR_KEY, blue: [DEFAULT_SHADES.blue, navy], purple: [] };
+    const blue = keyColorCode("blue");
+    expect([...readColors(image, key, 2).cells]).toEqual([blue, blue]);
+  });
+
+  it("finds the anchor a shade reads as", () => {
+    expect(anchorOf(DEFAULT_COLOR_KEY, mix(DEFAULT_SHADES.green, 0.8))).toEqual({
+      color: "green",
+      index: 0,
+    });
+    expect(anchorOf(DEFAULT_COLOR_KEY, [250, 250, 250])).toBeNull();
   });
 });

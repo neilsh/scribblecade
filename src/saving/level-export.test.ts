@@ -160,6 +160,21 @@ describe("exporting and importing levels", () => {
     expect(skipped).toBe(2);
   });
 
+  it("opens a level exported with one shade per key color", async () => {
+    const file: unknown = JSON.parse(await exportLevels([level("a", 1)]));
+    if (typeof file !== "object" || file === null || !("levels" in file))
+      throw new Error("no levels");
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test made this file just above
+    const { levels: list } = file as { levels: Record<string, unknown>[] };
+    const old = Object.fromEntries(
+      Object.entries(DEFAULT_COLOR_KEY).map(([color, anchors]) => [color, anchors[0]]),
+    );
+    list[0] = { ...list[0], colorKey: old };
+    const { levels, skipped } = importLevels(JSON.stringify(file));
+    expect(skipped).toBe(0);
+    expect(levels[0]?.colorKey).toEqual(DEFAULT_COLOR_KEY);
+  });
+
   it("skips levels with broken insides", async () => {
     const text = await exportLevels([level("a", 1)]);
     const file: unknown = JSON.parse(text);

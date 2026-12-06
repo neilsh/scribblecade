@@ -127,9 +127,9 @@ The notes below are what the preset was built from.
   parts (the lollipop stick, the sun's rays) must merge with their target.
 - **Purple** is the castle: pillars and beams drawn as outlines, which should
   become solid blocks. The page uses two purple markers: a blue-violet dome
-  around the castle and red-violet blocks. The color key must accept both as
-  purple, and the blue-violet is close to blue, so the dome risks reading as
-  a target. One big dynamic arch over everything is also odd; the dome may be
+  around the castle and red-violet blocks. The color key holds both as
+  purple, each with its own anchor (see Color reading in v1). The
+  blue-violet is close to blue, so the dome risks reading as a target. One big dynamic arch over everything is also odd; the dome may be
   better static.
 - **Black** is static: the ground, a winged creature drawn on top of the dome
   (probably meant as the boss), and one stray stroke inside the dome. As
@@ -589,15 +589,16 @@ Layers, each testable on its own:
 1. **Vision pipeline** (Web Worker). Three swappable phases, split only where
    the user checks the result:
    1. find the page, then the user adjusts corners;
-   2. flatten, normalize light, read colors, then the user confirms or
-      teaches colors;
+   2. flatten, normalize light, find the page's markers, read colors, then
+      the user confirms or teaches colors;
    3. clean up and build the level, then the editor.
 
    Each phase is a pure function over typed arrays, so it runs in a Worker and
    in Vitest under Node. Implementations (hand-written TypeScript, OpenCV.js,
    Rust/wasm) can be swapped behind the phase interface. Color reading uses
-   five anchored key colors; tap-to-teach moves an anchor. v1 starts from
-   fixed anchors; adapting them to each photo comes later. In v1 the
+   five key colors, each with one anchor per marker found on the page;
+   tap-to-teach moves a marker's anchor to another key color or adds one.
+   In v1 the
    phases are `findPageCorners`, `readPageColors` (which keeps the
    evened-out page, so a teach tap reads colors again without flattening
    the photo again) and `buildLevel`; the vision worker runs them.
@@ -644,15 +645,40 @@ What `src/vision/` does today, from the flattened page to the level map:
    counts when it is nearly as bright as the paper around it. A fill
    more than four times the size of the bare paper would wash out. Paper comes out white, a shadow does not
    read as black, and marker colors come out the same with or without flash.
-2. **Read colors.** Each pixel takes the key color whose line from white
-   paper to its anchor passes closest to it, and counts as ink when it is
+2. **Find the markers.** Markers differ from box to box: a navy blue in
+   one photo has the hue a blue-violet purple has in another, so no fixed
+   set of anchors reads both. Within one photo they are far apart. So each
+   cell with ink gives one shade (the middle of its darkest quarter of
+   pixels), and the colored ones (OKLab chroma of 0.045 or more) are
+   counted by OKLab hue in 5° bins. Each peak in the smoothed count that
+   reaches 12 cells and 0.4% of the colored cells is an **ink group**: one
+   marker. Two peaks stay apart only when the count between them dips to
+   60% of the lower peak or less. Only hue is grouped, since a stroke's
+   soft edge and heavy scribble change how light and strong a marker's
+   color is but hardly its hue. A group's shade is the middle shade of its
+   darker half. Each group takes the key color whose stretch of hue holds
+   it: red 10° to 50°, green 125° to 200°, blue 200° to 276°, purple 276°
+   to 355°. A group outside them (orange, yellow, the pinks between purple
+   and red) is no key color and gets no anchor, so it reads as it would
+   with the default shades, mostly as paper. A group within 15° of hue of
+   its key color's default shade keeps that default as its anchor, which
+   the thresholds below were tuned on; any other group's own shade becomes
+   an anchor. Black always keeps its default anchor, and so does a key
+   color with no group, so a mark too small to be a group still reads. A
+   page with one navy and no other blue or purple goes by the 276° border
+   alone and can read wrong until taught. On the ten
+   fixture photos this finds exactly the markers drawn with: the navy goal
+   and teal heroes of `shadow` read blue and green, and the castle's
+   red-violet blocks read purple.
+3. **Read colors.** Each pixel takes the anchor whose line from white
+   paper to it passes closest, reads as that anchor's key color, and counts as ink when it is
    at least halfway along that line. So the soft edge of a stroke, or a
    light marker, keeps its hue instead of snapping to whichever anchor its
-   washed-out shade is nearest. Past its anchor, each key color's line
+   washed-out shade is nearest. Past the anchor, each line
    bends halfway on toward black, so heavy scribble in dark green still
    reads green; anything darker reads black. A cell takes the color most of its ink
    pixels have, when at least 30% of its pixels are ink.
-3. **Clean up.** Remove the printed frame: when thin black runs (6 cells or
+4. **Clean up.** Remove the printed frame: when thin black runs (6 cells or
    fewer, starting within 2% of the long edge) hug at least 3 edges along
    30% of each, clear the outer part of each run as thick as the frame line,
    so a ground line drawn touching the frame stays. Fix the lens's one-cell
@@ -685,8 +711,9 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   slower: at 45° it covers about half the sideways distance.
 - Colliders are merged cell rectangles, for terrain and purple objects alike.
   Upgrade to traced outlines only if play feels bad.
-- Corners: auto-guess plus drag. Colors: fixed anchors plus tap-to-teach plus
-  a paint brush. Clever detection comes later, measured on holdout photos.
+- Corners: auto-guess plus drag. Colors: the page's own markers grouped by hue,
+  plus tap-to-teach plus a paint brush. Cleverer detection comes later,
+  measured on holdout photos.
 - The corners step guesses the page (in the vision worker) and shows four
   big handles to drag, by finger or mouse. The guess is the printed frame
   when at least three of its sides show, each side a straight line fitted
@@ -701,9 +728,17 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   colors over the faded page. The Photo button flips to the photo alone at
   full strength and back, so the kid can spot what read wrong; a tap on the
   page flips back to the colors. A teach tap on a wrong spot, then a color
-  choice (shown in place of the buttons), moves that color's anchor to the middle shade of the darkest
-  quarter of the pixels near the tap, and the page's colors are read
-  again; a tap on bare paper teaches nothing and says so. Undo drops the
+  choice (shown in place of the buttons), takes the middle shade of the darkest
+  quarter of the pixels near the tap. When that ink is one of the page's
+  markers (the anchor it read as is within 15° of its hue, and no other
+  anchor is nearer in hue) and read as another key color, that anchor
+  moves to the chosen key color, so everything drawn with that marker
+  follows the one tap. Otherwise the tapped shade is added to the chosen
+  key color as a new anchor: for gray ink such as black, for ink between
+  two markers, and for ink whose marker already reads as the chosen color.
+  A shade the chosen color already has changes nothing, and the hint says
+  to use the paint brush. The
+  page's colors are then read again; a tap on bare paper teaches nothing and says so. Undo drops the
   last teach tap. Teach taps stay with the level while the kid moves
   between the check, edit and play steps; dragging the corners again
   starts the check step over without them. Looks good goes on to the edit

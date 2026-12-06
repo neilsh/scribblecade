@@ -1,9 +1,10 @@
-import type { KeyColor, LevelMap } from "../level/level-map";
+import { KEY_COLORS, type KeyColor, type LevelMap } from "../level/level-map";
 import { cleanUp } from "./clean-up";
 import { type Corners, flattenPage } from "./flatten";
 import type { Point, RgbaImage } from "./image";
 import { normalizeLight } from "./light";
-import { type ColorKey, DEFAULT_COLOR_KEY, readColors, type Shade } from "./read-colors";
+import { findColorKey, hueBetween, sameMarker } from "./find-color-key";
+import { anchorOf, type ColorKey, readColors, type Shade } from "./read-colors";
 
 /*
  * The vision pipeline's three phases, split where the kid checks the
@@ -11,9 +12,9 @@ import { type ColorKey, DEFAULT_COLOR_KEY, readColors, type Shade } from "./read
  *
  * 1. find the page (`findPageCorners` in find-page.ts), then the kid drags
  *    the corners;
- * 2. `readPageColors`: flatten, even out the light and read colors, then
- *    the kid checks them and teaches (`teachColor`, then `readColors` again
- *    on the same light);
+ * 2. `readPageColors`: flatten, even out the light, find the page's markers
+ *    (`findColorKey`) and read colors, then the kid checks them and teaches
+ *    (`teachColor`, then `readColors` again on the same light);
  * 3. `buildLevel`: clean up into the level map, then the editor.
  */
 
@@ -44,19 +45,21 @@ export interface PageColors {
   readonly page: RgbaImage;
   /** The flattened page with its light evened out: what colors are read from. */
   readonly light: RgbaImage;
-  /** The colors read, before clean-up. */
+  /** The color key found for the page's own markers (see `findColorKey`). */
+  readonly colorKey: ColorKey;
+  /** The colors read with it, before clean-up. */
   readonly colors: LevelMap;
 }
 
-/** Phase 2: flattens the page inside `corners`, evens out its light and reads its colors. */
-export function readPageColors(
-  photo: RgbaImage,
-  corners: Corners,
-  colorKey: ColorKey = DEFAULT_COLOR_KEY,
-): PageColors {
+/**
+ * Phase 2: flattens the page inside `corners`, evens out its light, finds
+ * its markers and reads its colors.
+ */
+export function readPageColors(photo: RgbaImage, corners: Corners): PageColors {
   const page = flattenPage(photo, corners);
   const light = normalizeLight(page);
-  return { page, light, colors: readColors(light, colorKey) };
+  const colorKey = findColorKey(light);
+  return { page, light, colorKey, colors: readColors(light, colorKey) };
 }
 
 /** Phase 3: cleans the read colors up into the level map (see `cleanUp`). */
@@ -68,14 +71,21 @@ export function buildLevel(colors: LevelMap): LevelMap {
  * Reads a flattened page into a level map: phases 2 and 3 without the
  * kid's check in between.
  */
-export function readLevelMap(page: RgbaImage, colorKey: ColorKey = DEFAULT_COLOR_KEY): LevelMap {
-  return buildLevel(readColors(normalizeLight(page), colorKey));
+export function readLevelMap(page: RgbaImage): LevelMap {
+  const light = normalizeLight(page);
+  return buildLevel(readColors(light, findColorKey(light)));
 }
 
 /**
- * A teach tap: `colorKey` with `color`'s anchor moved to the ink's shade
- * at `at` on the evened-out page, so ink of that shade reads as `color`.
- * `null` when there is no ink there, only paper.
+ * A teach tap: `colorKey` changed so the ink at `at` on the evened-out page
+ * reads as `color`. When that ink is one of the key's markers (the anchor
+ * it read as is the nearest of all in hue, and near enough to be the same
+ * marker) and reads as another key color, that anchor moves to `color`, so
+ * everything drawn with the marker follows. Otherwise the ink's shade joins
+ * `color` as a new anchor: gray ink, ink between two markers, and ink that
+ * already reads as `color` but sits in a cell that doesn't. The same
+ * `colorKey` comes back when that shade is an anchor of `color` already,
+ * and `null` when there is no ink there, only paper.
  */
 export function teachColor(
   colorKey: ColorKey,
@@ -84,7 +94,31 @@ export function teachColor(
   color: KeyColor,
 ): ColorKey | null {
   const shade = inkShadeAt(light, at);
-  return shade ? { ...colorKey, [color]: shade } : null;
+  if (!shade) return null;
+  const read = anchorOf(colorKey, shade);
+  const anchor = read && colorKey[read.color][read.index];
+  if (read && anchor && read.color !== color && isMarkerOf(colorKey, anchor, shade)) {
+    return {
+      ...colorKey,
+      [read.color]: colorKey[read.color].filter((_, index) => index !== read.index),
+      [color]: [...colorKey[color], anchor],
+    };
+  }
+  const known = colorKey[color].some((have) => have.every((channel, c) => channel === shade[c]));
+  return known ? colorKey : { ...colorKey, [color]: [...colorKey[color], shade] };
+}
+
+/**
+ * Whether `shade` is ink of the marker `anchor` stands for: the same marker
+ * by hue, with no other anchor of the key nearer in hue. Black's default
+ * anchor is too gray to be anyone's marker, so it never moves.
+ */
+function isMarkerOf(colorKey: ColorKey, anchor: Shade, shade: Shade): boolean {
+  if (!sameMarker(anchor, shade)) return false;
+  const gap = hueBetween(anchor, shade) ?? Infinity;
+  return KEY_COLORS.every((color) =>
+    colorKey[color].every((other) => (hueBetween(other, shade) ?? Infinity) >= gap),
+  );
 }
 
 /**

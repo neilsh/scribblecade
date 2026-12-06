@@ -4,9 +4,9 @@ import type { Background } from "../level/backgrounds";
 import type { ShelfSticker } from "../level/repeat-stickers";
 import type { Rules } from "../platformer/rules";
 import type { Feel } from "../platformer/feel";
-import type { KeyColor, LevelMap } from "../level/level-map";
+import { KEY_COLORS, type KeyColor, type LevelMap } from "../level/level-map";
 import type { Corners } from "../vision/flatten";
-import type { ColorKey } from "../vision/read-colors";
+import type { ColorKey, Shade } from "../vision/read-colors";
 
 /** Saved levels' format version. Unstable, with no migrations, until step 3 ends. */
 export const SAVED_LEVEL_VERSION = 1;
@@ -75,6 +75,39 @@ export interface LevelStore {
   /** The kid's backgrounds (Worlds), hidden ones too. */
   getBackgrounds(): Promise<Background[]>;
   putBackgrounds(backgrounds: readonly Background[]): Promise<void>;
+}
+
+/**
+ * A stored color key as today's, or `undefined` when it isn't one. A level
+ * read straight from the store may still hold the old shape, whatever its
+ * type says, so open its key with this. Levels
+ * saved before a key color could have several anchors kept one shade per
+ * key color; that shade becomes its only anchor.
+ */
+export function openColorKey(stored: unknown): ColorKey | undefined {
+  if (typeof stored !== "object" || stored === null) return undefined;
+  const fields = stored as Partial<Record<KeyColor, unknown>>;
+  const anchors = (color: KeyColor): readonly Shade[] | undefined => {
+    const value = fields[color];
+    if (isShade(value)) return [value];
+    return Array.isArray(value) && value.length <= MAX_ANCHORS && value.every(isShade)
+      ? value
+      : undefined;
+  };
+  const [black, green, blue, red, purple] = KEY_COLORS.map(anchors);
+  if (!black || !green || !blue || !red || !purple) return undefined;
+  return { black, green, blue, red, purple };
+}
+
+/** More anchors per key color than any page's markers and teach taps add up to. */
+const MAX_ANCHORS = 64;
+
+function isShade(value: unknown): value is Shade {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((channel) => typeof channel === "number" && channel >= 0 && channel <= 255)
+  );
 }
 
 /** Whether a stored record is a level this version can open. */

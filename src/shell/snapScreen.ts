@@ -28,7 +28,7 @@ import { DEFAULT_FEEL, type Feel } from "../platformer/feel";
 import "./snapScreen.css";
 import { VisionClient } from "./visionClient";
 import { openLevelStore } from "../saving/indexeddb-store";
-import { SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
+import { openColorKey, SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
 import { decodePicture, encodeClearPicture, encodePicture } from "./pictures";
 import { photoLook } from "../scene/look";
 import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../saving/level-export";
@@ -270,7 +270,8 @@ export function mountSnapScreen(root: HTMLElement): void {
       page,
       light: evenPage,
       teachTaps: [...level.teachTaps],
-      colorKey: level.colorKey,
+      earlierKeys: [],
+      colorKey: openColorKey(level.colorKey) ?? DEFAULT_COLOR_KEY,
       map: level.map,
     };
     const session = createEditSession({ page, evenPage, map: level.map });
@@ -540,6 +541,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       page: paper,
       light: paper,
       teachTaps: [],
+      earlierKeys: [],
       colorKey: DEFAULT_COLOR_KEY,
       map,
     };
@@ -654,7 +656,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     async function read(ordered: Corners): Promise<void> {
       let result: PageColors & { readonly map: LevelMap };
       try {
-        result = await vision.readPage(current, ordered, DEFAULT_COLOR_KEY);
+        result = await vision.readPage(current, ordered);
       } catch (error) {
         console.error(error);
         if (shown === view) showCorners(current, ordered, "Oops, that didn't work. Try again.");
@@ -666,7 +668,8 @@ export function mountSnapScreen(root: HTMLElement): void {
         page: result.page,
         light: result.light,
         teachTaps: [],
-        colorKey: DEFAULT_COLOR_KEY,
+        earlierKeys: [],
+        colorKey: result.colorKey,
         map: result.map,
       });
     }
