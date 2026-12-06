@@ -245,8 +245,11 @@ test("Home shows the games, the last one played first", async ({ page }) => {
   // A game opens its start step, which fits; Back goes home with it first.
   await cards.filter({ hasText: "Golf" }).click();
   await expect(page.getByRole("heading", { name: "Golf" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Take a photo" })).toBeVisible();
-  await expectFits(page, { picture: "h1", anySize: true });
+  await expect(page.getByRole("button", { name: "Take a photo" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Pick a photo" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "How to draw" })).toBeVisible();
+  await expect(page.locator(".game-page .guide-colors li")).toHaveCount(5);
+  await expectFits(page, { picture: "h1", anySize: true, scroller: ".game-page .guide-body" });
   await page.getByRole("button", { name: "Back" }).click();
   await expect(cards.first()).toHaveAccessibleName("Golf");
 });

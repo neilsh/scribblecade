@@ -517,8 +517,11 @@ Home (issue 126, step 1) shows every game as a big card (its How to draw
 picture, name and goal line), the game last picked on this device first,
 then **My levels** once there is a saved level, and **How to draw**. The
 cards scroll when they don't all fit. Tapping a game remembers it as the
-last game and opens its start step: **Take a photo**, **Pick a photo**,
-**Worlds** once there is one, and **Back** to Home. A new level made there
+last game and opens its game page (step 2): the game's name and goal line,
+then its start buttons, **Take a photo**, **Pick a photo**, **Worlds** once
+there is one, and **Back** to Home, then the game's How to draw picture and
+one line per color. The buttons come first so they show without scrolling;
+the guide below scrolls when it doesn't fit. A new level made there
 plays that game; the editor's game button can still change it.
 
 ## How to draw
