@@ -5,7 +5,7 @@ import { findPageCorners } from "../vision/find-page";
 import { flattenPage } from "../vision/flatten";
 import { readLevelMap } from "../vision/read-level";
 import { EMPTY_CELL, keyColorCode, type LevelMap, levelMapFromRows } from "./level-map";
-import { collectStickers, cutSticker, stickerCells } from "./stickers";
+import { collectStickers, cutSticker, retypeSticker, stickerCells } from "./stickers";
 
 /** A `size` by `size` map, empty but for what `draw` puts in it. */
 function page(size: number, draw: (set: (x: number, y: number, letter: string) => void) => void) {
@@ -127,5 +127,39 @@ describe("stickerCells", () => {
       size: 0.1,
     };
     expect(stickerCells(sticker, 10)).toEqual([12, 23]);
+  });
+});
+
+describe("retypeSticker", () => {
+  it("plays the same drawing as another type, keeping its ink", () => {
+    const map = levelMapFromRows([".....", ".rr..", ".r...", "....."]);
+    const sticker = {
+      ...cutSticker(map, {
+        color: "red",
+        bounds: { x: 1, y: 1, width: 2, height: 2 },
+        cells: [6, 7, 11],
+      }),
+      ink: "data:image/png;base64,",
+    };
+    const goal = retypeSticker(sticker, "blue");
+    expect(goal.color).toBe("blue");
+    expect(goal.ink).toBe(sticker.ink);
+    expect([...goal.cells]).toEqual(
+      [...sticker.cells].map((v) => (v === EMPTY_CELL ? EMPTY_CELL : keyColorCode("blue"))),
+    );
+  });
+
+  it("drops stay put unless it stays purple", () => {
+    const map = levelMapFromRows(["...", ".p.", "..."]);
+    const box = {
+      ...cutSticker(map, {
+        color: "purple",
+        bounds: { x: 1, y: 1, width: 1, height: 1 },
+        cells: [4],
+      }),
+      staysPut: true as const,
+    };
+    expect(retypeSticker(box, "red").staysPut).toBeUndefined();
+    expect(retypeSticker(box, "purple").staysPut).toBe(true);
   });
 });

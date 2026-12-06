@@ -6,8 +6,8 @@ import { createFixedStepper } from "../loop/fixed-step";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
 import { photoLook } from "../scene/look";
+import type { PlayPhoto } from "./playScreen";
 import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
-import type { RgbaImage } from "../vision/image";
 import { button, el } from "./dom";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
@@ -29,7 +29,7 @@ export async function playHerd(
   root: HTMLElement,
   map: LevelMap,
   onBack?: () => void,
-  photo?: { readonly evenPage: RgbaImage; readonly read: LevelMap },
+  photo?: PlayPhoto,
 ): Promise<void> {
   document.body.classList.add("playing");
   const stage = el("div", { className: "stage" });
@@ -59,7 +59,7 @@ export async function playHerd(
   const scene = herdScene(map, simulation.spawns);
   const renderer: Renderer = await createPixiRenderer(
     stage,
-    photo ? { ...scene, look: photoLook(photo.evenPage, photo.read, map) } : scene,
+    photo ? { ...scene, look: photoLook(photo.evenPage, photo.read, map, photo.stamped) } : scene,
   );
   if (isStopped()) {
     renderer.destroy();

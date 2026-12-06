@@ -54,6 +54,10 @@ export interface SavedLevel {
   readonly mode?: GameMode;
   /** The platformer's rule toggles; the Jump preset when missing. */
   readonly rules?: Rules;
+  /** Stickers' real ink stamped on the page, as a PNG the size of `evenPage` (see `StampInk`). */
+  readonly stampInk?: Blob;
+  /** Where that ink is drawn: `[cell, key color code]` pairs. */
+  readonly stampCodes?: readonly (readonly [number, number])[];
 }
 
 /** Where saved levels are kept. */

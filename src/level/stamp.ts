@@ -24,15 +24,11 @@ export function stampCells(
   sticker: Sticker,
   width: number,
   height: number,
-  { x, y, size, flip }: Stamp,
+  stamp: Stamp,
 ): number[] {
   const { box, cells } = sticker;
-  const long = Math.max(box.width, box.height);
-  const scale = (sticker.size * Math.max(width, height) * STAMP_SCALES[size]) / long;
-  const w = Math.max(1, Math.round(box.width * scale));
-  const h = Math.max(1, Math.round(box.height * scale));
-  const left = Math.round(x - w / 2);
-  const top = Math.round(y - h / 2);
+  const { flip } = stamp;
+  const { left, top, width: w, height: h } = stampPlace(sticker, width, height, stamp);
   const out: number[] = [];
   for (let j = 0; j < h; j++) {
     const my = top + j;
@@ -47,4 +43,22 @@ export function stampCells(
     }
   }
   return out;
+}
+
+/**
+ * Where stamping `sticker` on a `width` by `height` level map puts its box,
+ * in cells, before cutting it to the page.
+ */
+export function stampPlace(
+  sticker: Sticker,
+  width: number,
+  height: number,
+  { x, y, size }: Stamp,
+): { left: number; top: number; width: number; height: number } {
+  const { box } = sticker;
+  const long = Math.max(box.width, box.height);
+  const scale = (sticker.size * Math.max(width, height) * STAMP_SCALES[size]) / long;
+  const w = Math.max(1, Math.round(box.width * scale));
+  const h = Math.max(1, Math.round(box.height * scale));
+  return { left: Math.round(x - w / 2), top: Math.round(y - h / 2), width: w, height: h };
 }

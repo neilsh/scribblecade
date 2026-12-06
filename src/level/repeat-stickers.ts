@@ -47,10 +47,16 @@ export function capShelf(
 export function changeSticker(
   shelf: readonly ShelfSticker[],
   target: ShelfSticker,
-  change: Partial<Pick<ShelfSticker, "starred" | "hidden">>,
+  change:
+    | Partial<Pick<ShelfSticker, "starred" | "hidden">>
+    | ((sticker: ShelfSticker) => ShelfSticker),
 ): ShelfSticker[] {
   return shelf.map((sticker) =>
-    sameSticker(sticker, target) ? { ...sticker, ...change } : sticker,
+    sameSticker(sticker, target)
+      ? typeof change === "function"
+        ? change(sticker)
+        : { ...sticker, ...change }
+      : sticker,
   );
 }
 

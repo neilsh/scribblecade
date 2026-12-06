@@ -42,10 +42,11 @@ export async function exportLevels(
 ): Promise<string> {
   const records = await Promise.all(
     levels.map(async (level) => {
-      const [photo, page, evenPage] = await Promise.all([
+      const [photo, page, evenPage, stampInk] = await Promise.all([
         level.photo && toDataUrl(level.photo),
         toDataUrl(level.page),
         toDataUrl(level.evenPage),
+        level.stampInk && toDataUrl(level.stampInk),
       ]);
       // A level map's cells are a typed array; JSON keeps them as a plain list.
       return {
@@ -53,6 +54,7 @@ export async function exportLevels(
         ...(photo === undefined ? {} : { photo }),
         page,
         evenPage,
+        ...(stampInk === undefined ? {} : { stampInk }),
         map: { ...level.map, cells: [...level.map.cells] },
       };
     }),
@@ -163,6 +165,7 @@ function readLevel(record: unknown): SavedLevel | undefined {
     edits,
     entityEdits,
     ...(isFeel(fields.feel) ? { feel: fields.feel } : {}),
+    ...stampInkOf(fields.stampInk, fields.stampCodes, map.cells.length),
     ...(isGameMode(fields.mode) ? { mode: fields.mode } : {}),
     ...(fields.rules === undefined ? {} : { rules: validRules(fields.rules) }),
   };
@@ -317,4 +320,21 @@ export function withFreshIds(
     taken.add(id);
     return id === level.id ? level : { ...level, id };
   });
+}
+
+/** A level's stamped sticker ink from an export file, when it reads as one. */
+function stampInkOf(
+  file: unknown,
+  codes: unknown,
+  cells: number,
+): Pick<SavedLevel, "stampInk" | "stampCodes"> {
+  const stampInk = typeof file === "string" ? fromDataUrl(file) : undefined;
+  if (
+    !stampInk ||
+    !isList<NonNullable<SavedLevel["stampCodes"]>[number]>(codes, (pair) =>
+      isPair(pair, cells, (value) => isWhole(value) && value > 0 && value < CELL_VALUES),
+    )
+  )
+    return {};
+  return { stampInk, stampCodes: codes };
 }

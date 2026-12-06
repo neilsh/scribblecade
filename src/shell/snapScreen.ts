@@ -29,7 +29,8 @@ import "./snapScreen.css";
 import { VisionClient } from "./visionClient";
 import { openLevelStore } from "../saving/indexeddb-store";
 import { SAVED_LEVEL_VERSION, type SavedLevel } from "../saving/saved-level";
-import { decodePicture, encodePicture } from "./pictures";
+import { decodePicture, encodeClearPicture, encodePicture } from "./pictures";
+import { photoLook } from "../scene/look";
 import { exportLevels, importLevels, MAX_IMPORT_BYTES, withFreshIds } from "../saving/level-export";
 import { showOops } from "./oops";
 import { showGalleryScreen } from "./galleryScreen";
@@ -193,6 +194,12 @@ export function mountSnapScreen(root: HTMLElement): void {
         ...(session.feel ? { feel: session.feel } : {}),
         ...(session.mode ? { mode: session.mode } : {}),
         ...(session.rules ? { rules: session.rules } : {}),
+        ...(session.stamped
+          ? {
+              stampInk: await encodeClearPicture(session.stamped.image),
+              stampCodes: codePairs(session.stamped.codes),
+            }
+          : {}),
       };
       const levelStore = await store;
       await levelStore.put(level);
@@ -207,6 +214,7 @@ export function mountSnapScreen(root: HTMLElement): void {
                 source.shot ? session.page : undefined,
                 session.entityEdits,
                 session.rules,
+                photoLook(session.evenPage, session.read, session.read),
               ),
             ),
             source.id,
@@ -246,10 +254,11 @@ export function mountSnapScreen(root: HTMLElement): void {
    */
   async function reopen(level: SavedLevel, toPlay = false): Promise<void> {
     const shown = view;
-    const [shownPhoto, page, evenPage] = await Promise.all([
+    const [shownPhoto, page, evenPage, stampInk] = await Promise.all([
       level.photo && decodePicture(level.photo),
       decodePicture(level.page),
       decodePicture(level.evenPage),
+      level.stampInk && decodePicture(level.stampInk),
     ]);
     // The kid moved on while it opened.
     if (shown !== view) return;
@@ -269,6 +278,11 @@ export function mountSnapScreen(root: HTMLElement): void {
     if (level.feel) session.feel = validFeel(level.feel);
     if (isGameMode(level.mode)) session.mode = level.mode;
     if (level.rules) session.rules = validRules(level.rules);
+    if (stampInk && stampInk.width === evenPage.width && stampInk.height === evenPage.height) {
+      const codes = new Uint8Array(level.map.cells.length);
+      for (const [index, code] of level.stampCodes ?? []) codes[index] = code;
+      session.stamped = { image: stampInk, codes };
+    }
     sources.set(session, {
       id: level.id,
       ...(shownPhoto && level.corners
@@ -756,7 +770,11 @@ export function mountSnapScreen(root: HTMLElement): void {
     const back = (): void => {
       showEdit(session, check);
     };
-    const look = { evenPage: session.evenPage, read: session.read };
+    const look = {
+      evenPage: session.evenPage,
+      read: session.read,
+      ...(session.stamped ? { stamped: session.stamped } : {}),
+    };
     const fail = (error: unknown): void => {
       // Back was tapped before the game failed to start: stay where we are.
       if (shown === view) showOops(root, error, back);
@@ -958,4 +976,13 @@ function download(text: string, name: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(link.href);
   }, 1000);
+}
+
+/** The stamped codes as `[cell, code]` pairs, leaving out cells with none. */
+function codePairs(codes: Uint8Array): [number, number][] {
+  const pairs: [number, number][] = [];
+  codes.forEach((code, index) => {
+    if (code !== 0) pairs.push([index, code]);
+  });
+  return pairs;
 }
