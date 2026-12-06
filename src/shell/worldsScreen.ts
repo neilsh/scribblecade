@@ -35,7 +35,10 @@ export function showWorldsScreen(
     hint.textContent = shown.length > 0 ? "Pick a world, then add your things!" : "No worlds left.";
     grid.replaceChildren(
       ...shown.map((world, n) => {
-        const name = `World ${String(n + 1)}`;
+        // Starters go by their own names, so the kid's worlds keep their numbers.
+        const name = isStarter(world)
+          ? `Starter ${world.id.replace("starter-", "")}`
+          : `World ${String(n + 1)}`;
         const card = el("button", { type: "button", className: "level-card" });
         card.setAttribute("aria-label", name);
         card.append(worldPicture(world));
