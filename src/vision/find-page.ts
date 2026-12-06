@@ -72,23 +72,47 @@ interface SideFit {
 type HitKind = "frame" | "edge";
 
 /**
+ * A page found in a photo, with the clues to how sure the guess is
+ * (docs/spec.md, How sure the reading is).
+ */
+export interface FoundPage {
+  readonly corners: Corners;
+  /** Whether the corners came from the printed frame or the paper's edges. */
+  readonly from: HitKind;
+  /** Sides whose line was found: 4, or 3 when one runs off the photo. */
+  readonly sides: number;
+  /**
+   * The least share of a found side's rays that met its line, 0 to 1. Low
+   * when ink, glare or a fold hid much of a side.
+   */
+  readonly agreement: number;
+}
+
+/**
  * Guesses the page's four corners in `photo`: the printed frame's when at
  * least three of its sides show (a side running off the photo is taken to
  * be the photo's edge), else the paper's edges the same way. `null` when neither gives
  * a believable page, so the kid places the corners from scratch.
  */
 export function findPageCorners(photo: RgbaImage): Corners | null {
+  return findPage(photo)?.corners ?? null;
+}
+
+/** `findPageCorners` with the clues to how sure it is. */
+export function findPage(photo: RgbaImage): FoundPage | null {
   const factor = Math.max(1, Math.ceil(Math.max(photo.width, photo.height) / WORK_LONG_EDGE));
   const gray = shrinkToGray(photo, factor);
   for (const kind of ["frame", "edge"] as const) {
-    const corners = cornersFrom(gray, kind);
-    if (corners) return orderCorners(corners.map((p) => ({ x: p.x * factor, y: p.y * factor })));
+    const found = cornersFrom(gray, kind);
+    if (!found) continue;
+    const corners = orderCorners(found.corners.map((p) => ({ x: p.x * factor, y: p.y * factor })));
+    if (corners) return { ...found, corners, from: kind };
   }
   return null;
 }
 
 /** The page's corners from each side's `kind` of line, in `gray`'s pixels. */
-function cornersFrom(gray: Gray, kind: HitKind): Corners | null {
+function cornersFrom(gray: Gray, kind: HitKind): Omit<FoundPage, "from"> | null {
   const { width, height } = gray;
   const fits = SIDES.map((side) => fitSide(gray, side, kind));
   // One side may run off the photo; then the photo's edge stands in for it.
@@ -114,7 +138,9 @@ function cornersFrom(gray: Gray, kind: HitKind): Corners | null {
     (p) => p.x >= -slack && p.y >= -slack && p.x <= width + slack && p.y <= height + slack,
   );
   if (!inside || area(corners) < MIN_PAGE_SHARE * width * height) return null;
-  return corners;
+  const seen = fits.filter((fit): fit is SideFit => fit !== null);
+  const agreement = Math.min(...seen.map((fit) => fit.hits.length / RAYS_PER_SIDE));
+  return { corners, sides: seen.length, agreement };
 }
 
 /** The photo's own edge on `side`, as a side's line. */

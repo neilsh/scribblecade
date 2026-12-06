@@ -1,4 +1,4 @@
-import { findPageCorners } from "../vision/find-page";
+import { findCorners } from "../vision/doubts";
 import type { Corners } from "../vision/flatten";
 import type { RgbaImage } from "../vision/image";
 import type { LevelMap } from "../level/level-map";
@@ -55,7 +55,7 @@ export class VisionClient {
   async findCorners(photo: RgbaImage): Promise<Corners | null> {
     const answer = await this.ask({ kind: "find", photo }, () => ({
       kind: "find",
-      corners: findPageCorners(photo),
+      ...findCorners(photo),
     }));
     return answer.kind === "find" ? answer.corners : null;
   }

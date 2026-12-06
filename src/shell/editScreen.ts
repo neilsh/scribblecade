@@ -33,11 +33,8 @@ import {
   keyColorCode,
   type LevelMap,
 } from "../level/level-map";
-import { checkLevel, type LevelProblem } from "../platformer/check";
-import { checkGolf } from "../golf/check";
-import { checkHerd } from "../herd/check";
-import { checkPinball } from "../pinball/check";
-import { checkSlingshot } from "../slingshot/check";
+import type { LevelProblem } from "../platformer/check";
+import { checkFor } from "./check-level";
 import type { GameMode } from "../level/game-mode";
 import { gameName, JUMP_RULES, type Rules, stepRule } from "../platformer/rules";
 import type { Feel } from "../platformer/feel";
@@ -255,17 +252,7 @@ export function showEditScreen(
    * what is picked.
    */
   const showHint = (): void => {
-    const check =
-      session.mode === "slingshot"
-        ? checkSlingshot
-        : session.mode === "pinball"
-          ? checkPinball
-          : session.mode === "golf"
-            ? checkGolf
-            : session.mode === "herd"
-              ? checkHerd
-              : (map: LevelMap) => checkLevel(map, session.rules ?? JUMP_RULES);
-    const problems = check(applyEdits(read, edits));
+    const problems = checkFor(session.mode, applyEdits(read, edits), session.rules);
     const kind = problems[0]?.kind ?? "ok";
     hint.textContent =
       kind !== "ok"

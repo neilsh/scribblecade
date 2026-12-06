@@ -720,6 +720,28 @@ What `src/vision/` does today, from the flattened page to the level map:
 
 Entities merge same-color cells up to 2 empty or other-color cells apart.
 
+### How sure the reading is
+
+Each phase also says why its guess may be wrong (`src/vision/doubts.ts`),
+so the app can skip the kid's check when there is no doubt (issue #126,
+step 6). No screen uses them yet.
+
+- Finding the page: no page found; corners from the paper's edges instead
+  of a printed frame; one side running off the photo; or a side met by
+  fewer than 60% of its rays (the fixtures' whole frames have 72% to 94%).
+- Reading colors: an ink group within 2 degrees of hue of the green/blue
+  or blue/purple border, or one in no key color's stretch (orange, yellow,
+  pink).
+- Building the level: the game's own check (`checkFor`), as the editor's
+  hint uses it: no hero, no goal, red at the start, and so on.
+
+On the 10 fixtures, 7 have no doubt. `slingshot-castle-flash` (frame off
+the photo, a faint side) and the two `shadow-*` photos (plain paper, no
+page found) doubt the page; `shadow-noflash`'s navy, a degree from purple,
+doubts its colors. Every fixture reads right with its corners, so the
+signal has caught no real misread yet: it needs holdout photos before
+step 6 trusts it.
+
 ### v1 simplifications
 
 - Each merged green figure is one simple capsule hero.
