@@ -134,7 +134,7 @@ async function waitForSavedLevels(page: Page, count: number): Promise<void> {
     .toBe(count);
 }
 
-/** Taps the Jump card on Home, to its start step. */
+/** Taps the Jump card on Home, to its game page. */
 async function startJump(page: Page): Promise<void> {
   await page.goto("./");
   await page.getByRole("button", { name: "Jump", exact: true }).click();
@@ -242,7 +242,7 @@ test("Home shows the games, the last one played first", async ({ page }) => {
   expect(first.height).toBeGreaterThanOrEqual(MIN_TARGET);
   expect(first.y + first.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
 
-  // A game opens its start step, which fits; Back goes home with it first.
+  // A game opens its game page; the buttons show without scrolling; Back goes home with it first.
   await cards.filter({ hasText: "Golf" }).click();
   await expect(page.getByRole("heading", { name: "Golf" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Take a photo" })).toBeInViewport();

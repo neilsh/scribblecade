@@ -118,6 +118,11 @@ A **Photo** used only to measure the vision pipeline, never to tune it.
 
 ## Play
 
+**Game page**:
+The page a game card on Home opens: the game's goal, its start buttons,
+and how to draw it.
+_Avoid_: start step, start screen
+
 **Game mode**:
 A way to play a **Level** (platformer, maze, slingshot, golf, pinball) that assigns
 a role to each **Key color**.

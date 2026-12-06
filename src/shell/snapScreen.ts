@@ -439,7 +439,7 @@ export function mountSnapScreen(root: HTMLElement): void {
   /**
    * Home: every game as a big card, the last one played first, then My
    * levels (once there are any) and How to draw. Tapping a game opens its
-   * start step, and a new level made there plays that game.
+   * game page, and a new level made there plays that game.
    */
   function showHome(): void {
     const shown = ++view;
@@ -763,7 +763,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         el("div", { className: "photo-stage" }, [frame]),
         el("div", { className: "buttons" }, [
           button("New photo", () => {
-            // Back to the start step of the game this photo was for.
+            // Back to the game page of the game this photo was for.
             showPick(pickedGame);
           }),
           done,
