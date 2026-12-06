@@ -140,10 +140,27 @@ async function startJump(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Jump", exact: true }).click();
 }
 
-/** Opens the photo, lets the page be found, and taps Done, as a kid would. */
-async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
+/**
+ * Opens the photo, which reads with no doubt, so What I saw shows it with
+ * a giant Play, fitting the screen.
+ */
+async function openToSeen(page: Page): Promise<void> {
   await startJump(page);
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  await expect(page.getByText("Here's what I saw!")).toBeVisible({ timeout: 30_000 });
+  await expectFits(page, { picture: ".check-board" });
+}
+
+/** Opens the photo, then Fix it and Fix corners, to the corners step. */
+async function openToCorners(page: Page): Promise<void> {
+  await openToSeen(page);
+  await page.getByRole("button", { name: "Fix it" }).click();
+  await page.getByRole("button", { name: "Fix corners" }).click();
+}
+
+/** Opens the photo, goes to the corners step and taps Done, as a kid fixing it would. */
+async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
+  await openToCorners(page);
   const photo = page.locator("canvas.photo");
   await expect(photo).toBeVisible();
   // Finding the page takes a moment; the handles then sit on its corners.
@@ -179,11 +196,29 @@ async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
   await expect(page.locator(".edit-board")).toBeVisible();
 }
 
+test("What I saw plays the photo with no steps, and Fix it opens the check step", async ({
+  page,
+  hasTouch,
+}) => {
+  await openToSeen(page);
+  // Corners and colors were skipped; the level is saved already.
+  await waitForSavedLevels(page, 1);
+  const play = page.getByRole("button", { name: "Play" });
+  if (hasTouch) await play.tap();
+  else await play.click();
+  await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
+  // Back to the game page, and the saved level's Fix it is the play screen's;
+  // a fresh photo's Fix it opens the check step.
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  await page.getByRole("button", { name: "Fix it" }).click({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Looks good!" })).toBeVisible();
+});
+
 test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
   // A mouse drag stands in for a finger; touch drags need a real device.
   test.skip(hasTouch, "Mouse only");
-  await startJump(page);
-  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  await openToCorners(page);
   const done = page.getByRole("button", { name: "Done" });
   await expect(done).toBeEnabled({ timeout: 30_000 });
   const box = await page.locator("canvas.photo").boundingBox();
@@ -206,8 +241,7 @@ test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
 });
 
 test("the check step teaches a color, and Undo takes it back", async ({ page, hasTouch }) => {
-  await startJump(page);
-  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  await openToCorners(page);
   const done = page.getByRole("button", { name: "Done" });
   await expect(done).toBeEnabled({ timeout: 30_000 });
   await done.click();

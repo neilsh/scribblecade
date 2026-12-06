@@ -723,8 +723,8 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
 ### How sure the reading is
 
 Each phase also says why its guess may be wrong (`src/vision/doubts.ts`),
-so the app can skip the kid's check when there is no doubt (issue #126,
-step 6). No screen uses them yet.
+so the app can skip the kid's checks when there is no doubt (issue #126,
+step 6; ADR 0010).
 
 - Finding the page: no page found; corners from the paper's edges instead
   of a printed frame; one side running off the photo; or a side met by
@@ -743,6 +743,18 @@ page found) doubt the page; `shadow-noflash`'s navy, a degree from purple,
 doubts its colors. Every fixture reads right with its corners, so the
 signal has caught no real misread yet: it needs holdout photos before
 step 6 trusts it.
+
+A new photo is read without stopping: the page is found and its colors
+read on their own. With no doubt from either phase and no problem from the
+game's check, it goes to **What I saw**: the page with the colors read on
+it, "Here's what I saw!", a giant **Play** and a small **Fix it** (the check
+step, whose Fix corners goes on to the corners step). The level is saved
+and the game starts downloading as it shows. Any doubt sends the kid to the
+steps instead: no page or a page doubt to the corners step (its handles on
+the corners found, if any), a color doubt or a level problem to the check
+step. Because the signal hasn't caught a real misread yet, What I saw is
+always shown when the steps are skipped, so a wrong guess is in sight
+before playing; any clue at all, even a likely false alarm, keeps the steps.
 
 ### v1 simplifications
 

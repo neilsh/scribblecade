@@ -1,4 +1,4 @@
-import { findCorners } from "../vision/doubts";
+import { type Doubt, findCorners } from "../vision/doubts";
 import type { Corners } from "../vision/flatten";
 import type { RgbaImage } from "../vision/image";
 import type { LevelMap } from "../level/level-map";
@@ -51,13 +51,19 @@ export class VisionClient {
     });
   }
 
-  /** Guesses the page's corners in `photo`; `null` if no page shows. */
-  async findCorners(photo: RgbaImage): Promise<Corners | null> {
+  /**
+   * Guesses the page's corners in `photo` (`null` if no page shows), and
+   * why the guess may be wrong.
+   */
+  async findCorners(
+    photo: RgbaImage,
+  ): Promise<{ readonly corners: Corners | null; readonly doubts: readonly Doubt[] }> {
     const answer = await this.ask({ kind: "find", photo }, () => ({
       kind: "find",
       ...findCorners(photo),
     }));
-    return answer.kind === "find" ? answer.corners : null;
+    if (answer.kind !== "find") throw new Error("The worker answered the wrong question.");
+    return { corners: answer.corners, doubts: answer.doubts };
   }
 
   /**

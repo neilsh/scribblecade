@@ -552,3 +552,27 @@
 .snap.check .buttons[hidden] {
   display: none;
 }
+
+/* What I saw (issue #126, step 6): a giant Play beside a small Fix it. */
+.snap.seen .seen-play {
+  min-width: 200px;
+  min-height: 104px;
+  font-size: 2.25rem;
+}
+
+.snap.seen .small {
+  min-width: 120px;
+  min-height: 64px;
+  font-size: 1.25rem;
+}
+
+/* Narrow phones: Play and Fix it stay side by side, so the page keeps its room. */
+@media (max-width: 400px) {
+  .snap.seen .seen-play {
+    min-width: 160px;
+  }
+
+  .snap.seen .small {
+    min-width: 100px;
+  }
+}

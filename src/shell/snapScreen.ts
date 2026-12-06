@@ -52,6 +52,10 @@ import { showWorldsScreen } from "./worldsScreen";
 import { guideColors, showGuideScreen } from "./guideScreen";
 import { guidePicture } from "./guidePicture";
 import { GUIDES } from "./guides";
+import { checkFor } from "./check-level";
+import { canSkipChecks } from "./quick-read";
+import { fillInk } from "./editScreen";
+import type { GameMode } from "../level/game-mode";
 
 /** How long after the kid's last change the level is saved, in milliseconds. */
 const SAVE_DELAY = 800;
@@ -548,7 +552,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       if (shown !== view) return;
       photo = loaded;
       levelId = crypto.randomUUID();
-      showCorners(loaded);
+      void quickRead(loaded);
     };
     const onFile = (input: HTMLInputElement) => {
       const file = input.files?.[0];
@@ -769,17 +773,14 @@ export function mountSnapScreen(root: HTMLElement): void {
     async function find(): Promise<void> {
       let found: Corners | null = null;
       try {
-        found = await vision.findCorners(current);
+        found = (await vision.findCorners(current)).corners;
       } catch (error) {
         console.error(error);
       }
       if (shown !== view) return;
       // A frame running off the photo can put a corner outside it, where a
       // finger can't reach it: keep the handles on the photo, as a drag does.
-      corners = (found ?? insetCorners(current)).map(({ x, y }) => ({
-        x: clamp(x, 0, current.width),
-        y: clamp(y, 0, current.height),
-      }));
+      corners = [...onPhoto(found ?? insetCorners(current), current)];
       hint.textContent = found ? DRAG_HINT : "Drag the corners to your page's corners.";
       busy = false;
       draw();
@@ -807,6 +808,123 @@ export function mountSnapScreen(root: HTMLElement): void {
     }).observe(canvas);
   }
 
+  /**
+   * A fresh edit session for a checked page: the game picked, or the game,
+   * rules and feel of the level being fixed, and the photo it came from.
+   */
+  function startSession(check: CheckSession): EditSession {
+    const session = createEditSession({ page: check.page, evenPage: check.light, map: check.map });
+    if (fixing) {
+      if (fixing.mode) session.mode = fixing.mode;
+      if (fixing.rules) session.rules = fixing.rules;
+      if (fixing.feel) session.feel = fixing.feel;
+    } else useGame(session, pickedGame);
+    if (photo && lastCorners) {
+      levelId ??= crypto.randomUUID();
+      const before = fixing && sources.get(fixing);
+      sources.set(session, {
+        id: levelId,
+        shot: { photo, corners: lastCorners },
+        // Fixing a level that already shelved its things doesn't shelve them again.
+        ...(before?.stickersOnShelf ? { stickersKept: true, stickersOnShelf: true } : {}),
+      });
+    }
+    return session;
+  }
+
+  /**
+   * A new photo, read without asking (issue #126, step 6): its corners
+   * found and its colors read. With no doubt at all (see `canSkipChecks`)
+   * it goes straight to what I saw; a doubt about the page opens the
+   * corners step, and one about the colors or the level the check step.
+   */
+  async function quickRead(current: RgbaImage): Promise<void> {
+    const shown = ++view;
+    root.replaceChildren(
+      el("div", { className: "snap" }, [
+        el("p", { className: "hint" }, "Looking at your drawing…"),
+      ]),
+    );
+    let found: Awaited<ReturnType<VisionClient["findCorners"]>>;
+    try {
+      found = await vision.findCorners(current);
+    } catch (error) {
+      console.error(error);
+      if (shown === view) showCorners(current);
+      return;
+    }
+    if (shown !== view) return;
+    const { corners } = found;
+    if (!corners || !canSkipChecks(found.doubts, [], [])) {
+      showCorners(current, corners ? onPhoto(corners, current) : undefined);
+      return;
+    }
+    let result: PageColors & { readonly map: LevelMap };
+    try {
+      result = await vision.readPage(current, corners);
+    } catch (error) {
+      console.error(error);
+      if (shown === view) showCorners(current, onPhoto(corners, current));
+      return;
+    }
+    if (shown !== view) return;
+    lastCorners = corners;
+    const check: CheckSession = {
+      page: result.page,
+      light: result.light,
+      teachTaps: [],
+      earlierKeys: [],
+      colorKey: result.colorKey,
+      map: result.map,
+    };
+    const session = startSession(check);
+    const problems = checkFor(session.mode, session.read, session.rules);
+    if (canSkipChecks(found.doubts, result.doubts, problems)) showSeen(session, check);
+    else showCheck(check);
+  }
+
+  /**
+   * What I saw: the page with the colors read on it, a giant Play and a
+   * small Fix it (the check step), shown while the game downloads. It is
+   * always shown after a read that skipped the steps, so a wrong guess is
+   * there to see before playing.
+   */
+  function showSeen(session: EditSession, check: CheckSession): void {
+    const shown = ++view;
+    void saveNow(session, check);
+    preloadGame(session.mode);
+    const pageCanvas = el("canvas", { className: "edit-page" });
+    pageCanvas.width = check.page.width;
+    pageCanvas.height = check.page.height;
+    pageCanvas
+      .getContext("2d")
+      ?.putImageData(new ImageData(check.page.data, check.page.width, check.page.height), 0, 0);
+    const { map } = check;
+    const inkCanvas = el("canvas", { className: "edit-ink" });
+    inkCanvas.width = map.width;
+    inkCanvas.height = map.height;
+    const pixels = new ImageData(map.width, map.height);
+    fillInk(pixels, map);
+    inkCanvas.getContext("2d")?.putImageData(pixels, 0, 0);
+    const board = el("div", { className: "edit-board check-board" }, [pageCanvas, inkCanvas]);
+    board.style.setProperty("--ratio", String(check.page.width / check.page.height));
+    const playButton = button("▶ Play", () => {
+      if (shown === view) play(session.read, session.entityEdits, session, check);
+    });
+    playButton.classList.add("go", "seen-play");
+    const fix = button("🔧 Fix it", () => {
+      showCheck(check);
+    });
+    fix.classList.add("small");
+    root.replaceChildren(
+      el("div", { className: "snap edit check seen" }, [
+        el("p", { className: "hint" }, "Here's what I saw!"),
+        el("div", { className: "edit-stage" }, [board]),
+        el("div", { className: "buttons" }, [fix, playButton]),
+      ]),
+    );
+  }
+
   /** The check step; Looks good moves on to a fresh edit step. */
   function showCheck(check: CheckSession): void {
     const shown = ++view;
@@ -817,26 +935,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         return map;
       },
       onDone: () => {
-        const session = createEditSession({
-          page: check.page,
-          evenPage: check.light,
-          map: check.map,
-        });
-        if (fixing) {
-          if (fixing.mode) session.mode = fixing.mode;
-          if (fixing.rules) session.rules = fixing.rules;
-          if (fixing.feel) session.feel = fixing.feel;
-        } else useGame(session, pickedGame);
-        if (photo && lastCorners) {
-          levelId ??= crypto.randomUUID();
-          const before = fixing && sources.get(fixing);
-          sources.set(session, {
-            id: levelId,
-            shot: { photo, corners: lastCorners },
-            // Fixing a level that already shelved its things doesn't shelve them again.
-            ...(before?.stickersOnShelf ? { stickersKept: true, stickersOnShelf: true } : {}),
-          });
-        }
+        const session = startSession(check);
         showEdit(session, check);
         void saveNow(session, check);
       },
@@ -985,6 +1084,34 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   showHome();
+}
+
+/**
+ * Starts downloading `mode`'s game, so it is ready by the time Play is
+ * tapped. A failed download shows when the game is played.
+ */
+function preloadGame(mode: GameMode | undefined): void {
+  const load: Promise<unknown> =
+    mode === "golf"
+      ? import("./golfScreen")
+      : mode === "herd"
+        ? import("./herdScreen")
+        : mode === "pinball"
+          ? import("./pinballScreen")
+          : mode === "slingshot"
+            ? import("./slingshotScreen")
+            : import("./playScreen");
+  load.catch(() => undefined);
+}
+
+/** `corners` kept on `image`, where a finger can reach them, as a drag does. */
+function onPhoto(corners: Corners, image: RgbaImage): Corners {
+  const keep = ({ x, y }: Point): Point => ({
+    x: clamp(x, 0, image.width),
+    y: clamp(y, 0, image.height),
+  });
+  const [a, b, c, d] = corners;
+  return [keep(a), keep(b), keep(c), keep(d)];
 }
 
 /**
