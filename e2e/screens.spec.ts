@@ -148,7 +148,7 @@ async function openToSeen(page: Page): Promise<void> {
   await startJump(page);
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
   await expect(page.getByText("Here's what I saw!")).toBeVisible({ timeout: 30_000 });
-  await expectFits(page, { picture: ".check-board" });
+  await expectFits(page, { picture: ".seen-board" });
 }
 
 /** Opens the photo, then Fix it and Fix corners, to the corners step. */

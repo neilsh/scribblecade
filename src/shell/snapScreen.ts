@@ -843,6 +843,12 @@ export function mountSnapScreen(root: HTMLElement): void {
     root.replaceChildren(
       el("div", { className: "snap" }, [
         el("p", { className: "hint" }, "Looking at your drawing…"),
+        // A slow read never strands the kid: Back drops its late result.
+        el("div", { className: "buttons" }, [
+          button("New photo", () => {
+            showPick(pickedGame);
+          }),
+        ]),
       ]),
     );
     let found: Awaited<ReturnType<VisionClient["findCorners"]>>;
@@ -868,7 +874,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       return;
     }
     if (shown !== view) return;
-    lastCorners = corners;
+    lastCorners = onPhoto(corners, current);
     const check: CheckSession = {
       page: result.page,
       light: result.light,
@@ -906,7 +912,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     const pixels = new ImageData(map.width, map.height);
     fillInk(pixels, map);
     inkCanvas.getContext("2d")?.putImageData(pixels, 0, 0);
-    const board = el("div", { className: "edit-board check-board" }, [pageCanvas, inkCanvas]);
+    const board = el("div", { className: "edit-board seen-board" }, [pageCanvas, inkCanvas]);
     board.style.setProperty("--ratio", String(check.page.width / check.page.height));
     const playButton = button("▶ Play", () => {
       if (shown === view) play(session.read, session.entityEdits, session, check);
@@ -917,7 +923,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     });
     fix.classList.add("small");
     root.replaceChildren(
-      el("div", { className: "snap edit check seen" }, [
+      el("div", { className: "snap edit seen" }, [
         el("p", { className: "hint" }, "Here's what I saw!"),
         el("div", { className: "edit-stage" }, [board]),
         el("div", { className: "buttons" }, [fix, playButton]),
