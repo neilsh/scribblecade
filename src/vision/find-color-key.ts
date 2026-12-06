@@ -12,9 +12,10 @@ import {
  * Finds the markers a page was drawn with (docs/spec.md, Color reading in
  * v1). Two markers of one key color differ from box to box, and a navy
  * blue in one photo has the hue a purple has in another, so fixed anchors
- * can't tell them apart. Within one photo they can be told apart: its ink
- * falls into a few ink groups by hue, one per marker, and each group is
- * matched to a key color as a whole.
+ * can't tell them apart. Within one photo its ink falls into a few ink
+ * groups by hue, one per marker, and each group is matched to a key color
+ * as a whole, so every stroke of one marker reads alike and one teach tap
+ * can move the whole marker.
  *
  * Only hue is grouped. A stroke's soft edge and a marker's heavy scribble
  * change how light and how strong its color is, which would split one
@@ -31,8 +32,6 @@ const MIN_DEPTH = 90;
  * red-violet, sits at 0.06.
  */
 const MIN_CHROMA = 0.045;
-/** Where blue ends and purple starts on the hue circle, in degrees. */
-const BLUE_TO_PURPLE = 276;
 /** Hue is counted in bins this many degrees wide. */
 const BIN_DEGREES = 5;
 const BINS = 360 / BIN_DEGREES;
@@ -48,27 +47,24 @@ const MIN_PEAK_SHARE = 0.004;
 const MAX_VALLEY = 0.6;
 
 /**
- * Each colored key color's stretch of the hue circle (OKLab hue, degrees),
- * in order around it; purple runs on past 360 to 5. Measured on the
- * fixtures: red 22 to 29, green 140 to 150 and a teal at 180 to 188, blue
- * 217 to 244 and a navy at 264 to 275, purple from a blue-violet at 279
- * through to a red-violet at 349.
+ * Each colored key color's stretch of the hue circle (OKLab hue, degrees).
+ * Measured on the fixtures: red 22 to 29, green 140 to 150 and a teal at
+ * 180 to 188, blue 217 to 244 and a navy at 264 to 275, purple from a
+ * blue-violet at 279 through to a red-violet at 349. The gaps are colors
+ * that are no key color: orange and yellow between red and green, and the
+ * pinks between purple and red, where one marker's hue would land on
+ * either side from photo to photo. Ink there gets no anchor of its own.
  */
-const HUE_RANGES: readonly { readonly color: KeyColor; readonly from: number }[] = [
-  { color: "red", from: 5 },
-  { color: "green", from: 75 },
-  { color: "blue", from: 200 },
-  { color: "purple", from: BLUE_TO_PURPLE },
+const HUE_RANGES: readonly {
+  readonly color: KeyColor;
+  readonly from: number;
+  readonly to: number;
+}[] = [
+  { color: "red", from: 10, to: 50 },
+  { color: "green", from: 125, to: 200 },
+  { color: "blue", from: 200, to: 276 },
+  { color: "purple", from: 276, to: 355 },
 ];
-/**
- * Navy and blue-violet markers meet at blue's border with purple, a few
- * degrees apart, so the border alone can't be trusted there. When two ink
- * groups land on one of the two and the other has none, the group within
- * this many degrees of the border crosses it: on a page with a navy and a
- * purple, the navy is the blue even if its hue reads a little past the
- * border.
- */
-const BORDER_REACH = 25;
 
 /** Ink within this many degrees of hue of an anchor is that marker's ink. */
 const SAME_MARKER_GAP = 15;
@@ -162,26 +158,26 @@ export function findInkGroups(
 
 /**
  * The key color each ink group reads as: the one whose stretch of the hue
- * circle holds the group's hue, then the border rule (`BORDER_REACH`).
+ * circle holds the group's hue. A group in no stretch is left out.
  */
 export function matchKeyColors(
   groups: readonly InkGroup[],
 ): { readonly group: InkGroup; readonly color: KeyColor }[] {
-  const matched = groups.map((group) => ({ group, color: keyColorAt(group.hue) }));
-  const pairs: readonly (readonly [KeyColor, KeyColor])[] = [
-    ["blue", "purple"],
-    ["purple", "blue"],
-  ];
-  for (const [crowded, empty] of pairs) {
-    if (matched.some((match) => match.color === empty)) continue;
-    const sharing = matched.filter((match) => match.color === crowded);
-    if (sharing.length < 2) continue;
-    const gap = (match: (typeof matched)[number]): number =>
-      hueGap(match.group.hue, BLUE_TO_PURPLE);
-    const nearest = sharing.reduce((best, match) => (gap(match) < gap(best) ? match : best));
-    if (gap(nearest) <= BORDER_REACH) nearest.color = empty;
-  }
-  return matched;
+  return groups.flatMap((group) => {
+    const range = HUE_RANGES.find(({ from, to }) => group.hue >= from && group.hue < to);
+    return range ? [{ group, color: range.color }] : [];
+  });
+}
+
+/**
+ * How far apart two shades are in hue, 0 to 180 degrees; `undefined` when
+ * either is too gray to have one.
+ */
+export function hueBetween(a: Shade, b: Shade): number | undefined {
+  const first = hueAndChroma(a);
+  const second = hueAndChroma(b);
+  if (first.chroma < MIN_CHROMA || second.chroma < MIN_CHROMA) return undefined;
+  return hueGap(first.hue, second.hue);
 }
 
 /**
@@ -189,20 +185,7 @@ export function matchKeyColors(
  * further apart than one ink group spreads.
  */
 export function sameMarker(a: Shade, b: Shade): boolean {
-  const first = hueAndChroma(a);
-  const second = hueAndChroma(b);
-  return (
-    first.chroma >= MIN_CHROMA &&
-    second.chroma >= MIN_CHROMA &&
-    hueGap(first.hue, second.hue) <= SAME_MARKER_GAP
-  );
-}
-
-/** The key color whose stretch of the hue circle holds `hue`. */
-function keyColorAt(hue: number): KeyColor {
-  let color: KeyColor = "purple";
-  for (const range of HUE_RANGES) if (hue >= range.from) color = range.color;
-  return color;
+  return (hueBetween(a, b) ?? Infinity) <= SAME_MARKER_GAP;
 }
 
 /** The angle between two hues, 0 to 180 degrees. */

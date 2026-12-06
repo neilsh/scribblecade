@@ -270,6 +270,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       page,
       light: evenPage,
       teachTaps: [...level.teachTaps],
+      earlierKeys: [],
       colorKey: openColorKey(level.colorKey) ?? DEFAULT_COLOR_KEY,
       map: level.map,
     };
@@ -540,6 +541,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       page: paper,
       light: paper,
       teachTaps: [],
+      earlierKeys: [],
       colorKey: DEFAULT_COLOR_KEY,
       map,
     };
@@ -666,6 +668,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         page: result.page,
         light: result.light,
         teachTaps: [],
+        earlierKeys: [],
         colorKey: result.colorKey,
         map: result.map,
       });

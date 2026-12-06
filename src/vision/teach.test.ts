@@ -113,6 +113,42 @@ describe("teachColor on platformer-fire-boat-noflash", () => {
     expect(cellAt(readColors(light, taught), light, spot)).toBe(purple);
   });
 
+  it("moves a marker back with a second tap", () => {
+    const spot = solidSpot(colors, purple, light);
+    if (!spot) throw new Error("No purple spot");
+    const there = teachColor(colorKey, light, spot, "blue");
+    if (!there) throw new Error("Nothing taught");
+    const back = teachColor(there, light, spot, "purple");
+    expect(back?.purple).toEqual(colorKey.purple);
+    expect(back?.blue).toEqual(colorKey.blue);
+  });
+
+  it("leaves a nearer marker's neighbor alone", () => {
+    const spot = solidSpot(colors, purple, light);
+    if (!spot) throw new Error("No purple spot");
+    // A second anchor right at the cart's own shade, read as green: the tap
+    // is that marker's ink, so the page's purple anchor must not move.
+    const shade = teachColor({ ...colorKey, purple: [] }, light, spot, "green")?.green.at(-1);
+    if (!shade) throw new Error("Nothing taught");
+    const twoNear: ColorKey = { ...colorKey, green: [...colorKey.green, shade] };
+    const read = cellAt(readColors(light, twoNear), light, spot);
+    const taught = teachColor(twoNear, light, spot, "red");
+    expect(taught?.purple).toEqual(colorKey.purple);
+    // Whichever of the two it read as, only the nearer one may move.
+    expect(read === purple ? taught?.red.at(-1) : taught?.green).toEqual(
+      read === purple ? shade : colorKey.green,
+    );
+  });
+
+  it("gives the same key back for a shade it already has", () => {
+    const spot = solidSpot(colors, purple, light);
+    if (!spot) throw new Error("No purple spot");
+    const once = teachColor(colorKey, light, spot, "purple");
+    if (!once) throw new Error("Nothing taught");
+    expect(once.purple).toHaveLength(colorKey.purple.length + 1);
+    expect(teachColor(once, light, spot, "purple")).toBe(once);
+  });
+
   it("teaches nothing from a tap on bare paper", () => {
     const paper = solidSpot(colors, EMPTY_CELL, light);
     expect(paper).not.toBeNull();

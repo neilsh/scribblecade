@@ -190,6 +190,34 @@ describe("findInkGroups", () => {
     expect(groups[1]?.shade).toEqual(navy);
   });
 
+  it("gives a color that is no key color no anchor", () => {
+    const yellow: Shade = [240, 215, 40];
+    const page = paint(200, 100, [
+      { x: 10, y: 10, w: 80, h: 60, shade: yellow },
+      { x: 110, y: 10, w: 80, h: 60, shade: [31, 35, 93] },
+    ]);
+    expect(findInkGroups(page, 100)).toHaveLength(2);
+    const key = findColorKey(page, 100);
+    expect(key).toEqual({ ...DEFAULT_COLOR_KEY, blue: [[31, 35, 93]] });
+    // The yellow sun stays paper, as it did with the default color key.
+    const map = readColors(page, key, 100);
+    expect(new Set(map.cells)).toEqual(new Set([0, keyColorCode("blue")]));
+  });
+
+  it("makes one group of a marker whose hue straddles 0 degrees", () => {
+    // Two pinks a few degrees either side of 0, and a green far away.
+    const page = paint(200, 100, [
+      { x: 10, y: 10, w: 40, h: 60, shade: [200, 60, 110] },
+      { x: 60, y: 10, w: 40, h: 60, shade: [200, 60, 100] },
+      { x: 120, y: 10, w: 60, h: 60, shade: DEFAULT_SHADES.green },
+    ]);
+    const groups = findInkGroups(page, 100);
+    expect(groups).toHaveLength(2);
+    const pink = groups.find((g) => g.hue < 20 || g.hue > 340);
+    // Both pink boxes, 20 by 30 cells each, in the one group.
+    expect(pink?.cells).toBe(1200);
+  });
+
   it("leaves out a mark too small to be a marker", () => {
     const page = paint(200, 100, [
       { x: 10, y: 10, w: 100, h: 60, shade: [180, 66, 59] },
@@ -211,23 +239,18 @@ describe("matchKeyColors", () => {
       "purple",
       "purple",
     ]);
-    expect(colorsOf([2, 358])).toEqual(["purple", "purple"]);
   });
 
-  it("moves the nearer of two groups over the blue and purple border", () => {
-    // A navy read a little past blue's end, beside a purple: the navy is the blue.
-    expect(colorsOf([280, 305])).toEqual(["blue", "purple"]);
-    // A blue-violet read a little short of purple's start, beside a blue.
-    expect(colorsOf([235, 272])).toEqual(["blue", "purple"]);
+  it("keeps two markers of one key color together", () => {
+    // A sky blue and a navy, with no purple on the page.
+    expect(colorsOf([225, 255])).toEqual(["blue", "blue"]);
+    // The castle's two purples, with no blue on the page.
+    expect(colorsOf([282, 349])).toEqual(["purple", "purple"]);
   });
 
-  it("keeps two groups together when the other side is taken or far", () => {
-    expect(colorsOf([230, 280, 340])).toEqual(["blue", "purple", "purple"]);
-    expect(colorsOf([310, 340])).toEqual(["purple", "purple"]);
-    expect(colorsOf([210, 240])).toEqual(["blue", "blue"]);
-    // Only blue and purple swap: a red-violet never turns into deadly red.
-    expect(colorsOf([290, 349])).toEqual(["blue", "purple"]);
-    expect(colorsOf([140, 190])).toEqual(["green", "green"]);
+  it("leaves out hues that are no key color", () => {
+    // Orange, yellow, and the pinks where purple meets red.
+    expect(colorsOf([60, 105, 357, 3])).toEqual([]);
   });
 });
 

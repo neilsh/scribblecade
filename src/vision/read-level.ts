@@ -1,9 +1,9 @@
-import type { KeyColor, LevelMap } from "../level/level-map";
+import { KEY_COLORS, type KeyColor, type LevelMap } from "../level/level-map";
 import { cleanUp } from "./clean-up";
 import { type Corners, flattenPage } from "./flatten";
 import type { Point, RgbaImage } from "./image";
 import { normalizeLight } from "./light";
-import { findColorKey, sameMarker } from "./find-color-key";
+import { findColorKey, hueBetween, sameMarker } from "./find-color-key";
 import { anchorOf, type ColorKey, readColors, type Shade } from "./read-colors";
 
 /*
@@ -78,10 +78,14 @@ export function readLevelMap(page: RgbaImage): LevelMap {
 
 /**
  * A teach tap: `colorKey` changed so the ink at `at` on the evened-out page
- * reads as `color`. When that ink is one of the key's markers, read as
- * another key color, the marker's anchor moves to `color`, so everything
- * drawn with it follows. Otherwise the ink's shade joins `color` as a new
- * anchor. `null` when there is no ink there, only paper.
+ * reads as `color`. When that ink is one of the key's markers (the anchor
+ * it read as is the nearest of all in hue, and near enough to be the same
+ * marker) and reads as another key color, that anchor moves to `color`, so
+ * everything drawn with the marker follows. Otherwise the ink's shade joins
+ * `color` as a new anchor: gray ink, ink between two markers, and ink that
+ * already reads as `color` but sits in a cell that doesn't. The same
+ * `colorKey` comes back when that shade is an anchor of `color` already,
+ * and `null` when there is no ink there, only paper.
  */
 export function teachColor(
   colorKey: ColorKey,
@@ -93,17 +97,28 @@ export function teachColor(
   if (!shade) return null;
   const read = anchorOf(colorKey, shade);
   const anchor = read && colorKey[read.color][read.index];
-  // Black's first anchor stays: black ink is on every page, and a dark
-  // stroke of another marker reads as it.
-  const fixed = read?.color === "black" && read.index === 0;
-  if (!read || !anchor || fixed || read.color === color || !sameMarker(anchor, shade)) {
-    return { ...colorKey, [color]: [...colorKey[color], shade] };
+  if (read && anchor && read.color !== color && isMarkerOf(colorKey, anchor, shade)) {
+    return {
+      ...colorKey,
+      [read.color]: colorKey[read.color].filter((_, index) => index !== read.index),
+      [color]: [...colorKey[color], anchor],
+    };
   }
-  return {
-    ...colorKey,
-    [read.color]: colorKey[read.color].filter((_, index) => index !== read.index),
-    [color]: [...colorKey[color], anchor],
-  };
+  const known = colorKey[color].some((have) => have.every((channel, c) => channel === shade[c]));
+  return known ? colorKey : { ...colorKey, [color]: [...colorKey[color], shade] };
+}
+
+/**
+ * Whether `shade` is ink of the marker `anchor` stands for: the same marker
+ * by hue, with no other anchor of the key nearer in hue. Black's default
+ * anchor is too gray to be anyone's marker, so it never moves.
+ */
+function isMarkerOf(colorKey: ColorKey, anchor: Shade, shade: Shade): boolean {
+  if (!sameMarker(anchor, shade)) return false;
+  const gap = hueBetween(anchor, shade) ?? Infinity;
+  return KEY_COLORS.every((color) =>
+    colorKey[color].every((other) => (hueBetween(other, shade) ?? Infinity) >= gap),
+  );
 }
 
 /**

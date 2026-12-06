@@ -100,5 +100,8 @@ describe("openColorKey", () => {
     expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: undefined })).toBeUndefined();
     expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: [[1, 2]] })).toBeUndefined();
     expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: [1, 2, "3"] })).toBeUndefined();
+    expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: [[1, 2, 256]] })).toBeUndefined();
+    const many = Array.from({ length: 65 }, () => [1, 2, 3]);
+    expect(openColorKey({ ...DEFAULT_COLOR_KEY, red: many })).toBeUndefined();
   });
 });

@@ -650,21 +650,23 @@ What `src/vision/` does today, from the flattened page to the level map:
    set of anchors reads both. Within one photo they are far apart. So each
    cell with ink gives one shade (the middle of its darkest quarter of
    pixels), and the colored ones (OKLab chroma of 0.045 or more) are
-   counted by OKLab hue in 5° bins. Each peak in the smoothed count with
-   at least 12 cells and 0.4% of the colored cells is an **ink group**: one
+   counted by OKLab hue in 5° bins. Each peak in the smoothed count that
+   reaches 12 cells and 0.4% of the colored cells is an **ink group**: one
    marker. Two peaks stay apart only when the count between them dips to
    60% of the lower peak or less. Only hue is grouped, since a stroke's
    soft edge and heavy scribble change how light and strong a marker's
    color is but hardly its hue. A group's shade is the middle shade of its
    darker half. Each group takes the key color whose stretch of hue holds
-   it: red from 5°, green from 75°, blue from 200°, purple from 276° round
-   to 5°. Navy and blue-violet meet at the blue and purple border, so when
-   two groups land on one of those two and the other has none, the group
-   within 25° of the border crosses it. A group within 15° of hue of its
-   key color's default shade keeps that default as its anchor, which the
-   thresholds below were tuned on; any other group's own shade becomes an
-   anchor. Black always keeps its default anchor, and so does a key color
-   with no group, so a mark too small to be a group still reads. On the ten
+   it: red 10° to 50°, green 125° to 200°, blue 200° to 276°, purple 276°
+   to 355°. A group outside them (orange, yellow, the pinks between purple
+   and red) is no key color and gets no anchor, so it reads as it would
+   with the default shades, mostly as paper. A group within 15° of hue of
+   its key color's default shade keeps that default as its anchor, which
+   the thresholds below were tuned on; any other group's own shade becomes
+   an anchor. Black always keeps its default anchor, and so does a key
+   color with no group, so a mark too small to be a group still reads. A
+   page with one navy and no other blue or purple goes by the 276° border
+   alone and can read wrong until taught. On the ten
    fixture photos this finds exactly the markers drawn with: the navy goal
    and teal heroes of `shadow` read blue and green, and the castle's
    red-violet blocks read purple.
@@ -728,10 +730,14 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   page flips back to the colors. A teach tap on a wrong spot, then a color
   choice (shown in place of the buttons), takes the middle shade of the darkest
   quarter of the pixels near the tap. When that ink is one of the page's
-  markers (within 15° of hue of the anchor it read as), that anchor moves
-  to the chosen key color, so everything drawn with that marker follows
-  the one tap. Otherwise, and for ink that read as black's default anchor,
-  the tapped shade is added to the chosen key color as a new anchor. The
+  markers (the anchor it read as is within 15° of its hue, and no other
+  anchor is nearer in hue) and read as another key color, that anchor
+  moves to the chosen key color, so everything drawn with that marker
+  follows the one tap. Otherwise the tapped shade is added to the chosen
+  key color as a new anchor: for gray ink such as black, for ink between
+  two markers, and for ink whose marker already reads as the chosen color.
+  A shade the chosen color already has changes nothing, and the hint says
+  to use the paint brush. The
   page's colors are then read again; a tap on bare paper teaches nothing and says so. Undo drops the
   last teach tap. Teach taps stay with the level while the kid moves
   between the check, edit and play steps; dragging the corners again

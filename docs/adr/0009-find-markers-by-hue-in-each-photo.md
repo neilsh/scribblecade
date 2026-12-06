@@ -22,6 +22,10 @@ reads every photo. Within one photo the navy and the purple are 30° apart.
 - **Hue groups, each with its own shade as anchor.** Found the right
   markers, but shifted thin strokes enough to break the platformer goldens:
   the ink and clean-up thresholds were tuned on the default shades.
+- **A rule moving one of two blues or two purples over the border** when
+  the other key color has no group. Dropped: it never fired on a fixture,
+  and it would turn the darker of two blues purple, or the castle's dome
+  blue on a page with no blue.
 
 ## Consequences
 
@@ -29,7 +33,7 @@ reads every photo. Within one photo the navy and the purple are 30° apart.
   default as its anchor, so the photos that read well before read the same.
 - A teach tap moves a whole marker to another key color. Two markers the
   hue count can't tell apart can't be split by a tap; the paint brush can.
-- A page with a lone navy and no other blue or purple still goes by the
-  border, and can read wrong until taught.
-- The border rule (two groups on blue or purple and none on the other)
-  never fired on the fixtures; it has unit tests only.
+- A navy whose hue reads past 276° reads purple until one teach tap moves
+  it to blue.
+- Hues outside the four stretches (orange, yellow, pinks) get no anchor, so
+  a yellow sun stays paper as before.

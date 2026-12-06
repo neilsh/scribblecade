@@ -78,7 +78,9 @@ export interface LevelStore {
 }
 
 /**
- * A stored color key as today's, or `undefined` when it isn't one. Levels
+ * A stored color key as today's, or `undefined` when it isn't one. A level
+ * read straight from the store may still hold the old shape, whatever its
+ * type says, so open its key with this. Levels
  * saved before a key color could have several anchors kept one shade per
  * key color; that shade becomes its only anchor.
  */
@@ -88,18 +90,23 @@ export function openColorKey(stored: unknown): ColorKey | undefined {
   const anchors = (color: KeyColor): readonly Shade[] | undefined => {
     const value = fields[color];
     if (isShade(value)) return [value];
-    return Array.isArray(value) && value.every(isShade) ? value : undefined;
+    return Array.isArray(value) && value.length <= MAX_ANCHORS && value.every(isShade)
+      ? value
+      : undefined;
   };
   const [black, green, blue, red, purple] = KEY_COLORS.map(anchors);
   if (!black || !green || !blue || !red || !purple) return undefined;
   return { black, green, blue, red, purple };
 }
 
+/** More anchors per key color than any page's markers and teach taps add up to. */
+const MAX_ANCHORS = 64;
+
 function isShade(value: unknown): value is Shade {
   return (
     Array.isArray(value) &&
     value.length === 3 &&
-    value.every((channel) => typeof channel === "number" && Number.isFinite(channel))
+    value.every((channel) => typeof channel === "number" && channel >= 0 && channel <= 255)
   );
 }
 

@@ -23,6 +23,12 @@ export interface CheckSession {
   readonly light: RgbaImage;
   /** Kept with the level, oldest first. */
   readonly teachTaps: TeachTap[];
+  /**
+   * The color key before each teach tap made since the page was opened,
+   * for Undo. Not kept with the level: a tap from before is undone by
+   * teaching the earlier taps again (see `replayTaps`).
+   */
+  readonly earlierKeys: ColorKey[];
   colorKey: ColorKey;
   map: LevelMap;
 }
@@ -113,10 +119,16 @@ export function showCheckScreen(
       hint.textContent = "That looks like paper. Tap right on the ink.";
       return;
     }
+    if (colorKey === session.colorKey) {
+      hint.textContent = "I know that one already. Try the paint brush on the next step.";
+      return;
+    }
     // Kept for Undo only once the page was read with it.
     const tap = { x: at.x, y: at.y, color };
+    const earlier = session.colorKey;
     if (await reread(colorKey, "Better? Tap another wrong spot, or tap Looks good.")) {
       session.teachTaps.push(tap);
+      session.earlierKeys.push(earlier);
       drawInk();
     }
   };
@@ -125,8 +137,10 @@ export function showCheckScreen(
     if (busy || session.teachTaps.length === 0) return;
     forget();
     const kept = session.teachTaps.slice(0, -1);
-    if (await reread(replayTaps(session.light, kept), START_HINT)) {
+    const earlier = session.earlierKeys.at(-1) ?? replayTaps(session.light, kept);
+    if (await reread(earlier, START_HINT)) {
       session.teachTaps.pop();
+      session.earlierKeys.pop();
       drawInk();
     }
   };
