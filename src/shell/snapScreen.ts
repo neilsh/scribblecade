@@ -48,7 +48,9 @@ import {
   shownBackgrounds,
 } from "../level/backgrounds";
 import { showWorldsScreen } from "./worldsScreen";
-import { showGuideScreen } from "./guideScreen";
+import { guideColors, showGuideScreen } from "./guideScreen";
+import { guidePicture } from "./guidePicture";
+import { GUIDES } from "./guides";
 
 /** How long after the kid's last change the level is saved, in milliseconds. */
 const SAVE_DELAY = 800;
@@ -437,7 +439,7 @@ export function mountSnapScreen(root: HTMLElement): void {
   /**
    * Home: every game as a big card, the last one played first, then My
    * levels (once there are any) and How to draw. Tapping a game opens its
-   * start step, and a new level made there plays that game.
+   * game page, and a new level made there plays that game.
    */
   function showHome(): void {
     const shown = ++view;
@@ -494,7 +496,11 @@ export function mountSnapScreen(root: HTMLElement): void {
     });
   }
 
-  /** A game's start step: a photo of a drawing, or a World, makes a new level of it. */
+  /**
+   * A game's page: its name, goal line and start buttons up top, then its
+   * How to draw picture and what each color does. A photo of a drawing, or
+   * a World, makes a new level of it.
+   */
   function showPick(game: GameChoice): void {
     const shown = ++view;
     pickedGame = game;
@@ -527,12 +533,21 @@ export function mountSnapScreen(root: HTMLElement): void {
       fileButton("Pick a photo", false, onFile),
       back,
     ]);
+    const guide = GUIDES.find((g) => g.name === game.name);
     root.replaceChildren(
-      el("div", { className: "snap start" }, [
+      el("div", { className: "snap start game-page" }, [
         el("h1", {}, game.name),
-        el("p", { className: "hint" }, "Snap a photo of your drawing."),
+        el("p", { className: "hint" }, guide?.goal ?? "Snap a photo of your drawing."),
         startButtons,
         message,
+        ...(guide
+          ? [
+              el("div", { className: "guide-body" }, [
+                guidePicture(guide),
+                el("div", {}, [el("h2", {}, "How to draw"), guideColors(guide)]),
+              ]),
+            ]
+          : []),
       ]),
     );
     // Worlds to start a new level from, once there are any.
@@ -748,7 +763,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         el("div", { className: "photo-stage" }, [frame]),
         el("div", { className: "buttons" }, [
           button("New photo", () => {
-            // Back to the start step of the game this photo was for.
+            // Back to the game page of the game this photo was for.
             showPick(pickedGame);
           }),
           done,

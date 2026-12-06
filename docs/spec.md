@@ -24,10 +24,10 @@ play it.
   that build and answers from the cache first; a new build's cache replaces
   the old one once every tab of the old build is closed. The dev server never registers it. `e2e/offline.spec.ts`
   checks the built site opens and plays with the network off.
-  Home and the start step load without the physics engine and PixiJS: each game
+  Home and the game page load without the physics engine and PixiJS: each game
   screen is a dynamic `import()`, so Rapier (about 1.3 MB gzipped, its
   wasm inlined) and the renderer download on first play. Keep Home, the
-  start step and edit screens free of static imports from simulations and the
+  game page and edit screens free of static imports from simulations and the
   renderer; shared values like `DEFAULT_FEEL` live in small modules.
 - **Paper:** plain white paper and printed sheets with a thin black frame
   both work. Use the frame when present, else the paper edge. Corners are
@@ -517,8 +517,11 @@ Home (issue 126, step 1) shows every game as a big card (its How to draw
 picture, name and goal line), the game last picked on this device first,
 then **My levels** once there is a saved level, and **How to draw**. The
 cards scroll when they don't all fit. Tapping a game remembers it as the
-last game and opens its start step: **Take a photo**, **Pick a photo**,
-**Worlds** once there is one, and **Back** to Home. A new level made there
+last game and opens its game page (step 2): the game's name and goal line,
+then its start buttons, **Take a photo**, **Pick a photo**, **Worlds** once
+there is one, and **Back** to Home, then the game's How to draw picture and
+one line per color. The buttons come first so they show without scrolling;
+the guide below scrolls when it doesn't fit. A new level made there
 plays that game; the editor's game button can still change it.
 
 ## How to draw
@@ -966,7 +969,7 @@ terrain gets reused.
   `backgrounds`), one shared set per device, with the shelf's star, hide
   and cap rules: starred first, then newest; beyond 100 unstarred the
   oldest are hidden, not deleted.
-- **Only starts a new level.** A game's start step shows **Worlds** once there
+- **Only starts a new level.** A game's game page shows **Worlds** once there
   is one. That screen shows each world as a picture, with ☆/★ and Hide
   (a second tap, "Sure?", hides it) under it. Tapping one opens the editor
   on white paper with only that black, as an ordinary edit session, saved
