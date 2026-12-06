@@ -142,7 +142,7 @@ The notes below are what the preset was built from.
 ## World rules
 
 - The kid can tweak how high heroes jump and how fast they run: the play
-  screen's ⚙ opens Jump and Speed, three steps each (jumps 0.75, 1 or 1.3
+  screen's Fix it picker (⚙ in the corner on the bare `#play` level) opens Jump and Speed, three steps each (jumps 0.75, 1 or 1.3
   times as high; runs and pushes 0.7, 1 or 1.35 times as fast). The middle
   step is the tuned feel, and the choice is saved with the level.
 - Left, right and top page edges are walls. A hero piece that falls off the
@@ -524,6 +524,18 @@ one line per color. The buttons come first so they show without scrolling;
 the guide below scrolls when it doesn't fit. A new level made there
 plays that game; the editor's game button can still change it.
 
+The play screen (step 3) has **Back**, to the game's page, and **Fix it**
+(🔧), which opens a picker over the game: a big picture for each fix,
+**Wrong shape** (the corners step), **Wrong colors** (the check step) and
+**Draw on it** (the edit step), then the game switch (🎮 and the game's
+name, opening the game picker; the level then plays as the picked game,
+saved) and, in the platformer, **Jump and speed**. A level with no photo
+offers only Draw on it. Wrong colors reads the page again and drops the
+painting, so with painting it asks first (Keep painting / Start over),
+as the editor's Fix colors does. Fix it comes before Edit for the same
+reason: the colors are fixed first, then painted on. The end screen has
+Play again, Fix it and Back.
+
 ## How to draw
 
 Home's **How to draw** button opens a guide (issue 107): one
@@ -560,7 +572,7 @@ its ink, last saved first, with a strip under it showing its game's little
 picture and name (Jump's picture for a platformer on its own rules, named
 "My rules") and when it was saved ("Today", "Yesterday" or a short date).
 Tapping one plays it (or opens the editor if it
-has no hero yet), and Back from play goes on to edit it (Back from the editor goes to the
+has no hero yet), and Fix it, Draw on it, edits it (Back from the editor goes to the
 check step, as for a new photo). Each saved level is one record (version 1, `src/saving/saved-level.ts`)
 with the photo (downscaled as loaded), page and evened page as JPEG files
 (quality 0.9, so a reopened level's pictures are close to, not exactly, the
@@ -755,7 +767,7 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   last teach tap. Teach taps stay with the level while the kid moves
   between the check, edit and play steps; dragging the corners again
   starts the check step over without them. Looks good goes on to the edit
-  step. Back from play returns to the edit step with the edits kept; Fix
+  step. Fix it, Draw on it, from play returns to the edit step with the edits kept; Fix
   colors there returns to the check step and drops the edits.
 - The v1 editor shows the read colors over the faded page, with a paint
   brush for each key color, an eraser, a thin and a thick brush (sized in
@@ -843,11 +855,11 @@ Entities merge same-color cells up to 2 empty or other-color cells apart.
   checked, since what a jump reaches is too hard to tell for sure. No
   fixture had a gap in a wall, so closing gaps waits for a drawing that
   needs it.
-- The play screen has a Restart button beside Back that puts hero pieces,
+- The play screen has a Restart button beside Back and Fix it that puts hero pieces,
   goals and pushables back to their start at any time. Both sit in a strip
   above the page, or stacked at the top of the left buttons' column on a
   sideways touch screen, so they never cover the page. They hide while
-  "You win!" shows, which has its own Play again and Back.
+  "You win!" shows, which has its own Play again, Fix it and Back.
 - Every screen fits the window without scrolling on phones and tablets
   held either way and on desktops, clear of a phone's notch. The photo on
   the corners step and the page on the edit step grow to fill the room the

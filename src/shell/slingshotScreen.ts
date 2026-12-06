@@ -17,6 +17,7 @@ import {
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
 import { watchForTouch } from "./touchControls";
+import { menuCornerButtons, menuEndButtons, type PlayMenu } from "./playMenu";
 
 /** Most simulation steps to run for one animation frame. */
 const MAX_STEPS_PER_FRAME = 5;
@@ -33,13 +34,13 @@ const MIN_PULL = 0.1;
  * Plays a level map as the slingshot (docs/spec.md, Slingshot rules
  * table), filling `root`: the kid drags back anywhere on the page and lets
  * go to throw the waiting shot, and a line shows the aim. A counter shows
- * targets left; "You win!" and "Try again!" end it. With `onBack`, a Back
- * button stops the game and calls it.
+ * targets left; "You win!" and "Try again!" end it. With `menu`, Back, Fix it and
+ * the game switch stop the game and leave (see `PlayMenu`).
  */
 export async function playSlingshot(
   root: HTMLElement,
   map: LevelMap,
-  onBack?: () => void,
+  menu?: PlayMenu,
   photo?: PlayPhoto,
 ): Promise<void> {
   document.body.classList.add("playing");
@@ -57,13 +58,15 @@ export async function playSlingshot(
   let stop = (): void => {
     stopped = true;
   };
-  const goBack = (): void => {
+  const leave = (then: () => void): void => {
+    // Already left: a second tap must not stop the game twice.
+    if (stopped) return;
     stop();
     document.body.classList.remove("playing");
-    onBack?.();
+    then();
   };
   const cornerButtons = el("div", "corner-buttons");
-  if (onBack) cornerButtons.append(button("Back", "corner-button", goBack));
+  if (menu) cornerButtons.append(...menuCornerButtons(root, menu, leave));
   root.append(cornerButtons);
 
   const level = compileSlingshot(map);
@@ -212,7 +215,7 @@ export async function playSlingshot(
     end.replaceChildren(
       el("p", "win-title", title),
       button("Play again", "big-button", playAgain),
-      ...(onBack ? [button("Back", "big-button", goBack)] : []),
+      ...(menu ? menuEndButtons(root, menu, leave) : []),
     );
     end.hidden = false;
     cornerButtons.hidden = true;

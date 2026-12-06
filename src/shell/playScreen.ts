@@ -21,6 +21,7 @@ import type { RgbaImage } from "../vision/image";
 import "./playScreen.css";
 import { showOops } from "./oops";
 import { mountTouchControls, watchForTouch } from "./touchControls";
+import { menuCornerButtons, menuEndButtons, type PickerExtra, type PlayMenu } from "./playMenu";
 
 /** Most simulation steps to run for one animation frame. */
 const MAX_STEPS_PER_FRAME = 5;
@@ -38,8 +39,8 @@ export interface PlayPhoto {
 /**
  * Plays a level map in the platformer, filling `root`, with a goal counter,
  * a "You win!" message, a Restart button, and on touch screens left, right
- * and jump buttons beside the page. With `onBack`, a Back button stops the
- * game and calls it. With `photo`, the ink looks as the kid drew it;
+ * and jump buttons beside the page. With `menu`, Back, Fix it and
+ * the game switch stop the game and leave (see `PlayMenu`). With `photo`, the ink looks as the kid drew it;
  * without, it is drawn flat in each key color. `rules` are the level's rule
  * toggles; seen from above ("steer" or "roll"), the buttons steer in four
  * directions, and rolling, tilting the device rolls the ball too.
@@ -47,7 +48,7 @@ export interface PlayPhoto {
 export async function playLevel(
   root: HTMLElement,
   map: LevelMap,
-  onBack?: () => void,
+  menu?: PlayMenu,
   entityEdits: ReadonlyMap<number, EntityProps> = new Map(),
   photo?: PlayPhoto,
   tweak?: { readonly feel: Feel; readonly onChange: (feel: Feel) => void },
@@ -83,13 +84,17 @@ export async function playLevel(
   let stop = (): void => {
     stopped = true;
   };
-  const goBack = (): void => {
+  const leave = (then: () => void): void => {
+    // Already left: a second tap must not stop the game twice.
+    if (stopped) return;
     stop();
     document.body.classList.remove("playing");
-    onBack?.();
+    then();
   };
   const cornerButtons = el("div", "corner-buttons");
-  if (onBack) cornerButtons.append(button("Back", "corner-button", goBack));
+  // The jump and speed tweak goes in the Fix it picker when there is one.
+  const extras: PickerExtra[] = [];
+  if (menu) cornerButtons.append(...menuCornerButtons(root, menu, leave, extras));
   root.append(cornerButtons);
 
   const level = compilePlatformer(map, entityEdits, rules);
@@ -196,19 +201,21 @@ export async function playLevel(
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     };
     tweaks.append(...rows, button("Done", "big-button", close));
-    cornerButtons.append(
-      button("⚙", "corner-button", () => {
-        tweaks.hidden = false;
-        cornerButtons.hidden = true;
-      }),
-    );
-    cornerButtons.lastElementChild?.setAttribute("aria-label", "Jump and speed");
+    const open = (): void => {
+      tweaks.hidden = false;
+      cornerButtons.hidden = true;
+    };
+    if (menu) extras.push({ label: "⚙ Jump and speed", name: "Jump and speed", onClick: open });
+    else {
+      cornerButtons.append(button("⚙", "corner-button", open));
+      cornerButtons.lastElementChild?.setAttribute("aria-label", "Jump and speed");
+    }
     root.append(tweaks);
   }
   win.append(
     el("p", "win-title", "You win!"),
     button("Play again", "big-button", playAgain),
-    ...(onBack ? [button("Back", "big-button", goBack)] : []),
+    ...(menu ? menuEndButtons(root, menu, leave) : []),
   );
   showGoalsLeft();
   /** `winning`: the step also won, so the win sound plays instead of collect. */
@@ -288,7 +295,8 @@ export async function playLevel(
       renderer.render(transforms);
     } catch (error) {
       stop();
-      showOops(root, error, onBack);
+      document.body.classList.remove("playing");
+      showOops(root, error, menu?.onBack);
       return;
     }
     frameRequest = requestAnimationFrame(frame);

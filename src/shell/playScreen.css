@@ -380,3 +380,23 @@ body.playing #app .ink-meter > div {
 body.playing #app .corner-button[aria-pressed="true"] {
   background: #ffd84d;
 }
+
+/* The Fix it and game pickers over the game: big buttons, as on the end
+   screen, but small enough that their row fits a phone held sideways. */
+body.playing #app .game-picker {
+  font-family: system-ui, sans-serif;
+}
+
+body.playing #app .game-picker .big-button {
+  min-width: 64px;
+  min-height: 56px;
+  padding: 8px 18px;
+  border: 3px solid #222;
+  border-radius: 18px;
+  background: #fff;
+  color: #222;
+  font:
+    600 1.25rem system-ui,
+    sans-serif;
+  cursor: pointer;
+}
