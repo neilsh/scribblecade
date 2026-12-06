@@ -9,8 +9,8 @@ import { checkSlingshot } from "../slingshot/check";
 
 /**
  * What would spoil `map` as a level of `mode`, most important first (see
- * `checkLevel`): the editor's hint, and a doubt about a photo's reading
- * when there is any. `rules` picks Jump, Maze or Roll for the platformer.
+ * `checkLevel`): the editor's hint, and (issue #126, step 6) a reason to
+ * doubt a photo's reading. `rules` picks Jump, Maze or Roll for the platformer.
  */
 export function checkFor(
   mode: GameMode | undefined,

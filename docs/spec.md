@@ -624,7 +624,7 @@ Layers, each testable on its own:
    five key colors, each with one anchor per marker found on the page;
    tap-to-teach moves a marker's anchor to another key color or adds one.
    In v1 the
-   phases are `findPageCorners`, `readPageColors` (which keeps the
+   phases are `findCorners`, `readPageColors` (which keeps the
    evened-out page, so a teach tap reads colors again without flattening
    the photo again) and `buildLevel`; the vision worker runs them.
    Frame removal must not cut drawings that cross the frame.
@@ -731,7 +731,9 @@ step 6). No screen uses them yet.
   fewer than 60% of its rays (the fixtures' whole frames have 72% to 94%).
 - Reading colors: an ink group within 2 degrees of hue of the green/blue
   or blue/purple border, or one in no key color's stretch (orange, yellow,
-  pink).
+  pink). That last ink mostly reads as paper, often rightly (a yellow
+  sun), so it can be a false alarm; and a misread more than 2 degrees off
+  a border is not caught.
 - Building the level: the game's own check (`checkFor`), as the editor's
   hint uses it: no hero, no goal, red at the start, and so on.
 

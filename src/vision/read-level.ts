@@ -11,7 +11,7 @@ import { anchorOf, type ColorKey, readColors, type Shade } from "./read-colors";
  * The vision pipeline's three phases, split where the kid checks the
  * result (docs/spec.md, Architecture):
  *
- * 1. find the page (`findPageCorners` in find-page.ts), then the kid drags
+ * 1. find the page (`findCorners` in doubts.ts), then the kid drags
  *    the corners;
  * 2. `readPageColors`: flatten, even out the light, find the page's markers
  *    (`findColorKey`) and read colors, then the kid checks them and teaches
@@ -50,7 +50,10 @@ export interface PageColors {
   readonly colorKey: ColorKey;
   /** The colors read with it, before clean-up. */
   readonly colors: LevelMap;
-  /** Why the colors may be read wrong (see `inkDoubts`); empty when sure. */
+  /**
+   * Why the colors may be read wrong (see `inkDoubts`); empty when sure.
+   * Read before any teach tap, which may settle them.
+   */
   readonly doubts: readonly Doubt[];
 }
 

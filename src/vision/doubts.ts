@@ -14,7 +14,8 @@ import { type InkGroup, hueFromBorder, matchKeyColors } from "./find-color-key";
  * Ink within this many degrees of hue of a border between two key colors
  * is a doubt. Measured on the fixtures: the nearest correct reads sit 3
  * degrees off the blue/purple border (purples at 279), and a navy at 275,
- * 1 degree off it, read blue only just.
+ * 1 degree off it, read blue only just. So 2 is the most the fixtures
+ * allow, not a measured margin: a misread farther off the border is missed.
  */
 const BORDER_DOUBT = 2;
 /**
@@ -33,7 +34,8 @@ const FAINT_SIDE = 0.6;
  * - `faint-side`: a side's line was met by few of its rays.
  * - `near-border`: a marker's hue sits on the border of two key colors.
  * - `no-key-color`: a marker of no key color (orange, yellow, pink), so
- *   its ink reads as whatever is nearest.
+ *   its ink gets no anchor and mostly reads as
+ *   paper. Often that is right (a yellow sun), so this can be a false alarm.
  */
 export type Doubt =
   | { readonly kind: "no-page" }
