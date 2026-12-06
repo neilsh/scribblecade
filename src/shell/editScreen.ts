@@ -21,8 +21,10 @@ import {
   sameSticker,
   type ShelfSticker,
 } from "../level/repeat-stickers";
-import { type StampSize, stampCells } from "../level/stamp";
-import { cutSticker, type Sticker } from "../level/stickers";
+import { type StampSize, stampCells, stampPlace } from "../level/stamp";
+import { cutSticker, retypeSticker, STICKER_TYPES, type Sticker } from "../level/stickers";
+import { emptyStampInk, pasteInk, photoLook, type StampInk } from "../scene/look";
+import { decodePicture } from "./pictures";
 import { dressSticker } from "./dress-sticker";
 import {
   EMPTY_CELL,
@@ -152,6 +154,15 @@ function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined):
   return own?.[kind] ?? HINTS[kind];
 }
 
+/** What a sticker type is called on its button: its role in the Jump game. */
+const TYPE_NAMES: Readonly<Record<KeyColor, string>> = {
+  black: "Wall",
+  green: "Hero",
+  blue: "Goal",
+  red: "Danger",
+  purple: "Box",
+};
+
 /** The hint with the Stickers tool, when nothing is wrong. */
 const STICKER_HINT = "Pick one of your objects, then tap the page.";
 /** The hint with the Stickers tool when there are none yet. */
@@ -193,6 +204,8 @@ export interface EditSession {
   mode?: GameMode;
   /** The platformer's rule toggles; the Jump preset when missing. */
   rules?: Rules;
+  /** Stickers' real ink stamped on the page; made at the first stamp. */
+  stamped?: StampInk;
   /** The tool and brush size last picked, kept when coming back from play. */
   brush?: { tool: Tool; size: BrushSize };
 }
@@ -328,6 +341,8 @@ export function showEditScreen(
 
   // Painting changes single pixels of the ink layer; a frame puts them on screen.
   const setPixel = (index: number, value: number): void => {
+    // Paint or Undo over a stamp draws flat from then on; a stamp sets its ink after.
+    if (session.stamped) session.stamped.codes[index] = 0;
     writeInk(pixels.data, index, value);
   };
   let drawRequest = 0;
@@ -453,8 +468,26 @@ export function showEditScreen(
     if (event.type === "pointercancel" || !chosen) return;
     const step: UndoStep = new Map();
     const stamped = stampAt(event);
-    if (paintCells(read, edits, stamped, keyColorCode(chosen.color), step, setPixel)) {
+    const code = keyColorCode(chosen.color);
+    if (paintCells(read, edits, stamped, code, step, setPixel)) {
       addUndo(step);
+      // The sticker's real colors go where it was stamped.
+      const real = chosen.ink === undefined ? undefined : inks.get(chosen.ink);
+      if (real) {
+        session.stamped ??= emptyStampInk(
+          session.evenPage.width,
+          session.evenPage.height,
+          read.cells.length,
+        );
+        const { point } = toCells(event);
+        const place = stampPlace(chosen, read.width, read.height, {
+          x: point.x,
+          y: point.y,
+          size: stampSize,
+          flip,
+        });
+        pasteInk(session.stamped, read.width, read.height, real, { ...place, flip }, stamped, code);
+      }
       // A sticker kept from a thing set to stay put makes its stamp stay put.
       const first = stamped[0];
       const thing =
@@ -469,6 +502,19 @@ export function showEditScreen(
     }
   };
 
+  /** Each sticker's real ink, decoded once it is chosen. */
+  const inks = new Map<string, RgbaImage>();
+  const loadInk = (sticker: Sticker | undefined): void => {
+    const url = sticker?.ink;
+    if (url === undefined || inks.has(url)) return;
+    void fetch(url)
+      .then(async (response) => decodePicture(await response.blob()))
+      .then((image) => inks.set(url, image))
+      .catch((error: unknown) => {
+        // Its stamps are then drawn flat in the key color.
+        console.error("Couldn't load the sticker's ink:", error);
+      });
+  };
   const stickerRow = el("div", { className: "tools stickers" });
   /** Shows the shelf and the stamp's size and flip in place of the tools. */
   const showStickers = (): void => {
@@ -482,6 +528,8 @@ export function showEditScreen(
     const before = chosen;
     chosen = before && shown.find((sticker) => sameSticker(sticker, before));
     chosen ??= shown[0];
+    // Every shown sticker's ink loads now, so a stamp right after choosing has it.
+    for (const sticker of shown) loadInk(sticker);
     stickerRow.replaceChildren();
     shown.forEach((sticker, n) => {
       const thumb = toolButton(`Object ${String(n + 1)}`, "", () => {
@@ -517,7 +565,23 @@ export function showEditScreen(
           hide.textContent = "Hide";
         }, DISARM_MS);
       });
-      stickerRow.append(star, hide);
+      // What it plays as: the drawing keeps its colors, the type picks the color key's role.
+      const types: readonly KeyColor[] = STICKER_TYPES;
+      const next = types[(types.indexOf(current.color) + 1) % types.length] ?? "green";
+      const type = toolButton(
+        `Type: ${TYPE_NAMES[current.color]}`,
+        TYPE_NAMES[current.color],
+        () => {
+          chosen = editShelf(current, (sticker) => ({
+            ...sticker,
+            ...retypeSticker(sticker, next),
+          }));
+          showStickers();
+        },
+      );
+      type.classList.add("type");
+      type.style.borderColor = cssColor(INK_COLORS[current.color]);
+      stickerRow.append(star, hide, type);
     }
     for (const [s, label, text] of [
       ["small", "Small", "S"],
@@ -729,8 +793,9 @@ export function showEditScreen(
   /** Shows what can be done to the picked thing, in place of the tools. */
   const showPicked = (): void => {
     pickedRow.hidden = picked === undefined;
-    toolsRow.hidden = picked !== undefined;
-    buttons.hidden = picked !== undefined;
+    // The open shelf keeps the tools and buttons hidden, even after an Undo.
+    toolsRow.hidden = picked !== undefined || tool === "stickers";
+    buttons.hidden = picked !== undefined || tool === "stickers";
     placeHandle();
     pickedRow.replaceChildren();
     if (picked) {
@@ -761,6 +826,7 @@ export function showEditScreen(
               actions.backLabel === undefined ? page : undefined,
               entityEdits,
               session.rules,
+              photoLook(session.evenPage, read, applyEdits(read, edits), session.stamped),
             ),
           );
           keep.textContent = "Kept!";
@@ -1160,10 +1226,10 @@ function visibleShelf(): ShelfSticker[] {
   return shelf.filter((sticker) => sticker.hidden !== true);
 }
 
-/** Stars or hides `target`, keeps the shelf, and returns `target` as it is now. */
+/** Stars, hides or retypes `target`, keeps the shelf, and returns `target` as it is now. */
 function editShelf(
   target: ShelfSticker,
-  change: Partial<Pick<ShelfSticker, "starred" | "hidden">>,
+  change: Parameters<typeof changeSticker>[2],
 ): ShelfSticker | undefined {
   const at = shelf.indexOf(target);
   applyShelfChange((stickers) => changeSticker(stickers, target, change));

@@ -14,7 +14,7 @@ import { DEFAULT_FEEL, type Feel } from "../platformer/feel";
 import { JUMP_RULES, type Rules } from "../platformer/rules";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
-import { photoLook } from "../scene/look";
+import { photoLook, type StampInk } from "../scene/look";
 import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
 import type { RgbaImage } from "../vision/image";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
@@ -26,11 +26,13 @@ import { mountTouchControls, watchForTouch } from "./touchControls";
 const MAX_STEPS_PER_FRAME = 5;
 
 /** The photo a level map was read from, so its ink keeps the marker's shades. */
-interface PlayPhoto {
+export interface PlayPhoto {
   /** The flattened page with its light evened out (see `normalizeLight`). */
   readonly evenPage: RgbaImage;
   /** The level map read from it, before the kid's edits. */
   readonly read: LevelMap;
+  /** Stickers' real ink stamped on the level, if any. */
+  readonly stamped?: StampInk;
 }
 
 /**
@@ -101,7 +103,7 @@ export async function playLevel(
     const scene = platformerScene(level);
     renderer = await createPixiRenderer(
       stage,
-      photo ? { ...scene, look: photoLook(photo.evenPage, photo.read, map) } : scene,
+      photo ? { ...scene, look: photoLook(photo.evenPage, photo.read, map, photo.stamped) } : scene,
     );
   } catch (error) {
     simulation.free();

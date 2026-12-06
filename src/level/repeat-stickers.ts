@@ -1,4 +1,4 @@
-import type { Sticker } from "./stickers";
+import { readAs, type Sticker } from "./stickers";
 import { EMPTY_CELL } from "./level-map";
 
 /** Stickers are compared shrunk to this many cells across and down. */
@@ -47,10 +47,16 @@ export function capShelf(
 export function changeSticker(
   shelf: readonly ShelfSticker[],
   target: ShelfSticker,
-  change: Partial<Pick<ShelfSticker, "starred" | "hidden">>,
+  change:
+    | Partial<Pick<ShelfSticker, "starred" | "hidden">>
+    | ((sticker: ShelfSticker) => ShelfSticker),
 ): ShelfSticker[] {
   return shelf.map((sticker) =>
-    sameSticker(sticker, target) ? { ...sticker, ...change } : sticker,
+    sameSticker(sticker, target)
+      ? typeof change === "function"
+        ? change(sticker)
+        : { ...sticker, ...change }
+      : sticker,
   );
 }
 
@@ -59,7 +65,7 @@ export function sameSticker(a: ShelfSticker, b: ShelfSticker): boolean {
   return (
     a.level === b.level &&
     a.savedAt === b.savedAt &&
-    a.color === b.color &&
+    readAs(a) === readAs(b) &&
     a.box.x === b.box.x &&
     a.box.y === b.box.y
   );
@@ -71,7 +77,7 @@ export function sameSticker(a: ShelfSticker, b: ShelfSticker): boolean {
  * looks alike shrunk to a small grid (see `sameShape`).
  */
 export function isRepeat(a: ShelfSticker, b: ShelfSticker): boolean {
-  if (a.level === b.level && a.color === b.color && sameSpot(a, b)) return true;
+  if (a.level === b.level && readAs(a) === readAs(b) && sameSpot(a, b)) return true;
   return sameShape(a, b);
 }
 
@@ -101,7 +107,7 @@ function sameSpot(old: Sticker, fresh: Sticker): boolean {
  * by `MIN_OVERLAP` or more (shared cells over cells in either).
  */
 export function sameShape(a: Sticker, b: Sticker): boolean {
-  if (a.color !== b.color) return false;
+  if (readAs(a) !== readAs(b)) return false;
   if (!a.box.width || !a.box.height || !b.box.width || !b.box.height) return false;
   const aspectA = a.box.width / a.box.height;
   const aspectB = b.box.width / b.box.height;

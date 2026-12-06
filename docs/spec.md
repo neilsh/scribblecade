@@ -875,6 +875,25 @@ flattened page, about 128 px on the long side (a JPEG data URL), and the
 shelf shows that picture; one without (from before) shows its cells.
 Export and import keep both.
 
+**Real colors and types** (Neil, 2026-12-06): a sticker is a drawing in
+whatever colors it was drawn, saved as a type. Collected or kept, it also
+keeps its own ink as the game draws it (see the look under Architecture),
+cut out with clear paper around it, at most 256 px on the long side (a PNG
+data URL, `ink`). The shelf's **Type** button cycles the chosen sticker
+through Hero, Goal, Danger and Box (green, blue, red, purple; named for
+Jump, since the map stores key colors, never roles): its cells take that
+key color, and "stay put" goes unless it stays purple. It remembers the
+color it was drawn in (`drawnAs`), and finding repeats compares that, so a
+retyped sticker is still replaced, not copied, by a new photo of it. Stamping paints the
+type's key color as before, so the game rules see the type, and also
+pastes the sticker's ink, stretched and flipped like the stamp, into the
+level's **stamped ink**: a picture the size of the evened page plus the key
+color stamped in each cell. A painted cell still holding the color stamped
+there is drawn from that ink instead of flat; any later paint, erase or Undo
+on a cell makes it flat again. A level saves its stamped ink as a PNG
+(`stampInk`) and `[cell, code]` pairs (`stampCodes`), and export keeps both;
+ink that won't decode leaves the stamps flat, never the level unopened.
+
 ## Worlds
 
 Each saved level's black is kept whole as a **Background**, to start new

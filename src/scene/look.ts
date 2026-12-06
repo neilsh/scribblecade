@@ -70,7 +70,12 @@ const NEIGHBORS = [
  * the eight beside it, if that cell is as the photo read it, and moves with
  * it. The level map, and so the physics, stay on the cell grid.
  */
-export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look {
+export function photoLook(
+  page: RgbaImage,
+  read: LevelMap,
+  map: LevelMap,
+  stamped?: StampInk,
+): Look {
   if (read.width !== map.width || read.height !== map.height) {
     throw new Error("The read map and the played map must be the same size.");
   }
@@ -99,6 +104,11 @@ export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look 
       }
       owners[y * width + x] = cell;
       if (code !== read.cells[cell]) {
+        // A stamped sticker's own ink, in its real colors.
+        if (stamped?.codes[cell] === code) {
+          out.set(stamped.image.data.subarray(i, i + 4), i);
+          continue;
+        }
         const color = INK_COLORS[KEY_COLORS[code - 1] ?? "black"];
         out[i] = color >> 16;
         out[i + 1] = (color >> 8) & 0xff;
@@ -119,6 +129,119 @@ export function photoLook(page: RgbaImage, read: LevelMap, map: LevelMap): Look 
     }
   }
   return { image: { width, height, data: out }, columns: map.width, rows: map.height, owners };
+}
+
+/**
+ * Stickers' real ink stamped onto a level: a picture the same size as the
+ * page, and per level map cell the key color code stamped there (0 for
+ * none). `photoLook` draws a painted cell from it, in place of its flat key
+ * color, while the cell still holds the code stamped there.
+ */
+export interface StampInk {
+  readonly image: RgbaImage;
+  readonly codes: Uint8Array;
+}
+
+/** Empty stamped ink for a page `width` by `height` pixels over a map of `cells` cells. */
+export function emptyStampInk(width: number, height: number, cells: number): StampInk {
+  return {
+    image: { width, height, data: new Uint8ClampedArray(width * height * 4) },
+    codes: new Uint8Array(cells),
+  };
+}
+
+/** A sticker's real ink is kept at most this many pixels on its long side. */
+const INK_SIDE = 256;
+
+/**
+ * The pixels of `look` in `box` (level map cells) that belong to `cells`,
+ * clear elsewhere: a thing's own ink in its real colors, cut out of the
+ * page. Shrunk, nearest pixel, to at most `INK_SIDE` on the long side.
+ * Undefined when no pixel shows.
+ */
+export function cutInk(
+  look: Look,
+  box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  cells: ReadonlySet<number>,
+): RgbaImage | undefined {
+  const { image, columns, rows, owners } = look;
+  const x0 = firstPixel(box.x, columns, image.width);
+  const x1 = firstPixel(box.x + box.width, columns, image.width);
+  const y0 = firstPixel(box.y, rows, image.height);
+  const y1 = firstPixel(box.y + box.height, rows, image.height);
+  const spanX = x1 - x0;
+  const spanY = y1 - y0;
+  if (spanX <= 0 || spanY <= 0) return undefined;
+  const scale = Math.min(1, INK_SIDE / Math.max(spanX, spanY));
+  const width = Math.max(1, Math.round(spanX * scale));
+  const height = Math.max(1, Math.round(spanY * scale));
+  const pixelColumns = cellIndexes(image.width, columns);
+  const pixelRows = cellIndexes(image.height, rows);
+  const data = new Uint8ClampedArray(width * height * 4);
+  let any = false;
+  for (let y = 0; y < height; y++) {
+    const py = y0 + Math.floor(((y + 0.5) * spanY) / height);
+    for (let x = 0; x < width; x++) {
+      const px = x0 + Math.floor(((x + 0.5) * spanX) / width);
+      const owner = owners
+        ? (owners[py * image.width + px] ?? -1)
+        : (pixelRows[py] ?? 0) * columns + (pixelColumns[px] ?? 0);
+      if (!cells.has(owner)) continue;
+      const from = (py * image.width + px) * 4;
+      if ((image.data[from + 3] ?? 0) === 0) continue;
+      data.set(image.data.subarray(from, from + 4), (y * width + x) * 4);
+      any = true;
+    }
+  }
+  return any ? { width, height, data } : undefined;
+}
+
+/**
+ * Stamps a sticker's real `ink` onto `stamped`, a map `columns` by `rows`
+ * cells: stretched over the cells `left`, `top`, `width` by `height`
+ * (mirrored when `flip`), drawn only in `cells`, which get `code`.
+ */
+export function pasteInk(
+  stamped: StampInk,
+  columns: number,
+  rows: number,
+  ink: RgbaImage,
+  place: {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+    readonly flip: boolean;
+  },
+  cells: readonly number[],
+  code: number,
+): void {
+  const { image } = stamped;
+  const mine = new Set(cells);
+  for (const cell of cells) stamped.codes[cell] = code;
+  const x0 = firstPixel(Math.max(0, place.left), columns, image.width);
+  const x1 = firstPixel(Math.min(columns, place.left + place.width), columns, image.width);
+  const y0 = firstPixel(Math.max(0, place.top), rows, image.height);
+  const y1 = firstPixel(Math.min(rows, place.top + place.height), rows, image.height);
+  const pixelColumns = cellIndexes(image.width, columns);
+  const pixelRows = cellIndexes(image.height, rows);
+  const across = (place.width * image.width) / columns;
+  const down = (place.height * image.height) / rows;
+  const startX = (place.left * image.width) / columns;
+  const startY = (place.top * image.height) / rows;
+  for (let y = y0; y < y1; y++) {
+    const cy = pixelRows[y] ?? 0;
+    const fy = Math.floor(((y + 0.5 - startY) * ink.height) / down);
+    const sy = Math.min(ink.height - 1, Math.max(0, fy));
+    for (let x = x0; x < x1; x++) {
+      if (!mine.has(cy * columns + (pixelColumns[x] ?? 0))) continue;
+      const fx = Math.floor(((x + 0.5 - startX) * ink.width) / across);
+      const ix = Math.min(ink.width - 1, Math.max(0, fx));
+      const sx = place.flip ? ink.width - 1 - ix : ix;
+      const from = (sy * ink.width + sx) * 4;
+      image.data.set(ink.data.subarray(from, from + 4), (y * image.width + x) * 4);
+    }
+  }
 }
 
 /**

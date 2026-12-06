@@ -70,8 +70,15 @@ _Avoid_: Blob, sprite, component
 A big drawn thing kept to use again: one non-black **Entity** of at least
 500 **Cells**, not touching the **Page** edge and at most 40% of the page
 wide and tall, cut out of a **Level map** as a small grid of **Key colors**.
-Never black: black is always **Terrain**.
+Never black: black is always **Terrain**. It keeps its real ink colors too,
+and its **Sticker type** says which key color it plays as.
 _Avoid_: Stamp, clip art, asset
+
+**Sticker type**:
+What a **Sticker** plays as when stamped: Hero, Goal, Danger or Box, which
+are green, blue, red and purple in the **Color key**. Changing it never
+changes how the sticker looks.
+_Avoid_: Role, kind, category
 
 **Shelf**:
 Where a kid's **Stickers** are kept, across **Levels**: they star favorites

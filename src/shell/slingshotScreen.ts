@@ -4,6 +4,7 @@ import { createFixedStepper } from "../loop/fixed-step";
 import { STEPS_PER_SECOND } from "../platformer/tuning";
 import { createPixiRenderer } from "../renderer/pixi-renderer";
 import { photoLook } from "../scene/look";
+import type { PlayPhoto } from "./playScreen";
 import { type Renderer, TRANSFORM_STRIDE } from "../scene/scene";
 import { compileSlingshot } from "../slingshot/compile";
 import { slingshotScene, targetSpriteId } from "../slingshot/scene";
@@ -13,7 +14,6 @@ import {
   type SlingshotEvent,
   type Vector,
 } from "../slingshot/simulation";
-import type { RgbaImage } from "../vision/image";
 // oxlint-disable-next-line import/no-unassigned-import -- the screen's styles load as a side effect
 import "./playScreen.css";
 import { watchForTouch } from "./touchControls";
@@ -40,7 +40,7 @@ export async function playSlingshot(
   root: HTMLElement,
   map: LevelMap,
   onBack?: () => void,
-  photo?: { readonly evenPage: RgbaImage; readonly read: LevelMap },
+  photo?: PlayPhoto,
 ): Promise<void> {
   document.body.classList.add("playing");
   const stage = el("div", "stage");
@@ -77,7 +77,7 @@ export async function playSlingshot(
     const scene = slingshotScene(level);
     renderer = await createPixiRenderer(
       stage,
-      photo ? { ...scene, look: photoLook(photo.evenPage, photo.read, map) } : scene,
+      photo ? { ...scene, look: photoLook(photo.evenPage, photo.read, map, photo.stamped) } : scene,
     );
   } catch (error) {
     simulation.free();

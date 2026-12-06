@@ -372,6 +372,25 @@ test("a sticker stamps from the open shelf, and Undo takes it back", async ({ pa
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expectFits(page, { picture: ".edit-board" });
 
+  // Type changes what it plays as; the row still fits.
+  const type = page.getByRole("button", { name: /^Type: / });
+  const before = await type.getAttribute("aria-label");
+  await type.click();
+  await expect(page.getByRole("button", { name: /^Type: / })).not.toHaveAttribute(
+    "aria-label",
+    before ?? "",
+  );
+  await expectFits(page, { picture: ".edit-board" });
+  // Four types in all: three more taps bring it back.
+  for (let n = 0; n < 3; n++) {
+    // oxlint-disable-next-line no-await-in-loop -- each tap changes the button
+    await page.getByRole("button", { name: /^Type: / }).click();
+  }
+  await expect(page.getByRole("button", { name: /^Type: / })).toHaveAttribute(
+    "aria-label",
+    before ?? "",
+  );
+
   const undo = page.getByRole("button", { name: "Undo" });
   await expect(undo).toBeDisabled();
   await page.getByRole("button", { name: "Big" }).click();

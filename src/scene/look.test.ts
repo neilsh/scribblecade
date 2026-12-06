@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { levelMapFromRows } from "../level/level-map";
 import type { RgbaImage } from "../vision/image";
-import { cutLook, type Look, photoLook } from "./look";
+import { cutInk, cutLook, emptyStampInk, type Look, pasteInk, photoLook } from "./look";
 import { INK_COLORS } from "./palette";
 
 /** An image from one RGB triple per pixel, rows top to bottom, all opaque. */
@@ -197,5 +197,69 @@ describe("cutLook", () => {
       (_, i, data) => i % 4 === 1 && (data[i + 2] ?? 0) > 0,
     );
     expect(new Set(shownGreens)).toEqual(new Set([GREEN[1]]));
+  });
+});
+
+const ORANGE = [240, 140, 30] as const;
+
+describe("stamped sticker ink", () => {
+  it("cuts a thing's own ink out of the look, clear around it", () => {
+    const page = image([[ORANGE, WHITE, GREEN]]);
+    const map = levelMapFromRows(["r.g"]);
+    const ink = cutInk(
+      photoLook(page, map, map),
+      { x: 0, y: 0, width: 2, height: 1 },
+      new Set([0]),
+    );
+    expect(ink?.width).toBe(2);
+    expect(ink && pixel(ink, 0, 0)).toEqual([...ORANGE, 255]);
+    expect(ink && pixel(ink, 1, 0)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("is undefined when nothing of the thing shows", () => {
+    const page = image([[WHITE]]);
+    const map = levelMapFromRows(["."]);
+    expect(
+      cutInk(photoLook(page, map, map), { x: 0, y: 0, width: 1, height: 1 }, new Set([0])),
+    ).toBeUndefined();
+  });
+
+  it("draws a stamped cell in the sticker's real colors, mirrored when flipped", () => {
+    const page = image([[WHITE, WHITE, WHITE]]);
+    const read = levelMapFromRows(["..."]);
+    const played = levelMapFromRows(["bb."]);
+    const ink = image([[ORANGE, GREEN]]);
+    const stamped = emptyStampInk(3, 1, 3);
+    const code = played.cells[0] ?? 0;
+    pasteInk(
+      stamped,
+      3,
+      1,
+      ink,
+      { left: 0, top: 0, width: 2, height: 1, flip: true },
+      [0, 1],
+      code,
+    );
+    const look = photoLook(page, read, played, stamped).image;
+    expect(pixel(look, 0, 0)).toEqual([...GREEN, 255]);
+    expect(pixel(look, 1, 0)).toEqual([...ORANGE, 255]);
+    expect(pixel(look, 2, 0)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("draws a stamped cell flat once it holds another color", () => {
+    const page = image([[WHITE]]);
+    const read = levelMapFromRows(["."]);
+    const stamped = emptyStampInk(1, 1, 1);
+    pasteInk(
+      stamped,
+      1,
+      1,
+      image([[ORANGE]]),
+      { left: 0, top: 0, width: 1, height: 1, flip: false },
+      [0],
+      levelMapFromRows(["b"]).cells[0] ?? 0,
+    );
+    const look = photoLook(page, read, levelMapFromRows(["r"]), stamped).image;
+    expect(pixel(look, 0, 0)).toEqual([...rgb(INK_COLORS.red), 255]);
   });
 });
