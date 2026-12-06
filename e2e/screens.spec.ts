@@ -427,6 +427,10 @@ test("a picked thing grows with its size handle, and with a pinch", async ({ pag
 
 test("a sticker stamps from the open shelf, and Undo takes it back", async ({ page }) => {
   await openPhoto(page, false);
+  // A level's things wait for its first win, so keep one by hand.
+  await keepAThing(page);
+  // Its stroke goes again; the kept thing stays on the shelf.
+  await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "My objects" }).click();
   const first = page.getByRole("button", { name: "Object 1" });
   await expect(first).toBeVisible();
@@ -602,6 +606,56 @@ async function pickGame(page: Page, name: string): Promise<void> {
   await expect(picker).toBeVisible();
   await picker.getByRole("button", { name, exact: true }).click();
   await expect(picker).toBeHidden();
+}
+
+/** Draws a short purple stroke on the open editor and keeps it with Pick and Keep it. */
+async function keepAThing(page: Page): Promise<void> {
+  const board = await page.locator(".edit-board").boundingBox();
+  if (!board) throw new Error("The board has no box");
+  const at = (x: number, y: number) => ({
+    x: board.x + board.width * x,
+    y: board.y + board.height * y,
+  });
+  await page.getByRole("button", { name: "Purple" }).click();
+  await page.mouse.move(at(0.4, 0.55).x, at(0.4, 0.55).y);
+  await page.mouse.down();
+  await page.mouse.move(at(0.45, 0.55).x, at(0.45, 0.55).y, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Pick" }).click();
+  await page.mouse.click(at(0.42, 0.55).x, at(0.42, 0.55).y);
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+}
+
+test("saving a level puts none of its things on the shelf before a win", async ({ page }) => {
+  await openPhoto(page, false);
+  await page.getByRole("button", { name: "Play!" }).click();
+  // Playing saves the level; its things wait for the first win.
+  await expect.poll(() => storedLevelCount(page)).toBe(1);
+  expect((await storedShelf(page)).all).toBe(0);
+});
+
+/** How many levels are saved on the device. */
+async function storedLevelCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const opening = indexedDB.open("scribblecade");
+        opening.onsuccess = () => {
+          const db = opening.result;
+          if (!db.objectStoreNames.contains("levels")) {
+            db.close();
+            resolve(0);
+            return;
+          }
+          const counting = db.transaction("levels").objectStore("levels").count();
+          counting.onsuccess = () => {
+            db.close();
+            resolve(counting.result);
+          };
+        };
+      }),
+  );
 }
 
 /** The stickers kept on the device: how many, and how many are starred and hidden. */

@@ -22,6 +22,8 @@ export interface PlayMenu {
   readonly game: string;
   /** Plays the level as `game` instead. */
   readonly onSwitchGame: (game: GameChoice) => void;
+  /** The kid won: the level's things go on the My things shelf the first time. */
+  readonly onWin?: () => void;
 }
 
 /**

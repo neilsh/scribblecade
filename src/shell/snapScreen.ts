@@ -63,8 +63,10 @@ interface LevelSource {
   readonly shot?: { readonly photo: RgbaImage; readonly corners: Corners };
   /** The background it was started from, if any. */
   readonly background?: string;
-  /** Whether this level's stickers went on the shelf yet. */
+  /** Whether this level's stickers went on the shelf yet: on its first win. */
   stickersKept?: boolean;
+  /** Whether they are on the shelf for sure: what a save records. */
+  stickersOnShelf?: boolean;
   /** The pictures encoded, once per level. */
   pictures?: Promise<Pick<SavedLevel, "photo" | "page" | "evenPage">> | undefined;
   /** The black last kept as its background, so a save that didn't change it skips that. */
@@ -206,6 +208,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         ...(session.feel ? { feel: session.feel } : {}),
         ...(session.mode ? { mode: session.mode } : {}),
         ...(session.rules ? { rules: session.rules } : {}),
+        stickersKept: source.stickersOnShelf === true,
         ...(session.stamped
           ? {
               stampInk: await encodeClearPicture(session.stamped.image),
@@ -215,26 +218,6 @@ export function mountSnapScreen(root: HTMLElement): void {
       };
       const levelStore = await store;
       await levelStore.put(level);
-      if (!source.stickersKept) {
-        await changeShelf((shelf) =>
-          keepLevelStickers(
-            shelf,
-            collectStickers(session.read).map((sticker) =>
-              dressSticker(
-                sticker,
-                session.read.width,
-                source.shot ? session.page : undefined,
-                session.entityEdits,
-                session.rules,
-                photoLook(session.evenPage, session.read, session.read),
-              ),
-            ),
-            source.id,
-            level.savedAt,
-          ),
-        );
-        source.stickersKept = true;
-      }
       const fixed = applyEdits(session.read, session.edits);
       const black = blackCells(fixed);
       // Only a change to the black can change the background.
@@ -250,6 +233,42 @@ export function mountSnapScreen(root: HTMLElement): void {
       source.pictures = undefined;
       console.error("Couldn't save the level:", error);
     }
+  }
+  /**
+   * Puts the level's things on the shelf the first time it is won, as
+   * they are then: colors fixed and each thing's Type set, so a wrong
+   * guess fixed before winning never lands on the shelf. Saves the level
+   * too, so they are not collected again.
+   */
+  async function keepStickers(session: EditSession, check: CheckSession): Promise<void> {
+    const source = sources.get(session);
+    if (!source || source.stickersKept) return;
+    source.stickersKept = true;
+    try {
+      await changeShelf((shelf) =>
+        keepLevelStickers(
+          shelf,
+          collectStickers(session.read).map((sticker) =>
+            dressSticker(
+              sticker,
+              session.read.width,
+              source.shot ? session.page : undefined,
+              session.entityEdits,
+              session.rules,
+              photoLook(session.evenPage, session.read, session.read),
+            ),
+          ),
+          source.id,
+          Date.now(),
+        ),
+      );
+    } catch (error) {
+      source.stickersKept = false;
+      console.error("Couldn't keep stickers:", error);
+      return;
+    }
+    source.stickersOnShelf = true;
+    await saveNow(session, check);
   }
   function saveSoon(session: EditSession, check: CheckSession): void {
     if (pending && pending.session !== session) flush();
@@ -308,8 +327,9 @@ export function mountSnapScreen(root: HTMLElement): void {
         page: level.page,
         evenPage: level.evenPage,
       }),
-      // Its stickers went on the shelf when it was first saved, and its black too.
-      stickersKept: true,
+      // Levels saved before stickers waited for a win kept them on first save.
+      stickersKept: level.stickersKept ?? true,
+      stickersOnShelf: level.stickersKept ?? true,
       keptBlack: blackCells(applyEdits(level.map, session.edits)),
     });
     const map = applyEdits(session.read, session.edits);
@@ -809,7 +829,13 @@ export function mountSnapScreen(root: HTMLElement): void {
         } else useGame(session, pickedGame);
         if (photo && lastCorners) {
           levelId ??= crypto.randomUUID();
-          sources.set(session, { id: levelId, shot: { photo, corners: lastCorners } });
+          const before = fixing && sources.get(fixing);
+          sources.set(session, {
+            id: levelId,
+            shot: { photo, corners: lastCorners },
+            // Fixing a level that already shelved its things doesn't shelve them again.
+            ...(before?.stickersOnShelf ? { stickersKept: true, stickersOnShelf: true } : {}),
+          });
         }
         showEdit(session, check);
         void saveNow(session, check);
@@ -877,6 +903,9 @@ export function mountSnapScreen(root: HTMLElement): void {
       },
       hasPainting: session.edits.size > 0,
       game: name,
+      onWin: () => {
+        void keepStickers(session, check);
+      },
       onSwitchGame: (game) => {
         rememberGame(game);
         pickedGame = game;

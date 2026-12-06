@@ -942,8 +942,11 @@ the page; a see-through preview follows the finger, and letting go paints
 the sticker's inked cells as edits in one Undo step, never erasing what is
 under its empty cells. From then on it is drawn ink like any other. The
 shelf is kept on the device (IndexedDB store `stickers`, one record), and a
-level's stickers are collected once, when it is first saved, so a reopened
-level's stamps never come back as copies. Beyond 100 unstarred stickers the
+level's stickers are collected once, when it is first won (any game), so
+a wrong color guess fixed before then never lands on the shelf, each
+thing's Type is as the kid set it, and a reopened level's stamps never come
+back as copies. A saved level records whether its stickers were kept
+(`stickersKept`; missing on older saves, which kept them on first save). Beyond 100 unstarred stickers the
 oldest are hidden, not deleted. Export all carries the shelf, and Import
 merges it in. Star (☆/★) and Hide act on the chosen sticker:
 a starred one comes first and the cap never hides it; Hide takes a second

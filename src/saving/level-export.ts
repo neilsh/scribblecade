@@ -169,6 +169,7 @@ function readLevel(record: unknown): SavedLevel | undefined {
     ...stampInkOf(fields.stampInk, fields.stampCodes, map.cells.length),
     ...(isGameMode(fields.mode) ? { mode: fields.mode } : {}),
     ...(fields.rules === undefined ? {} : { rules: validRules(fields.rules) }),
+    ...(typeof fields.stickersKept === "boolean" ? { stickersKept: fields.stickersKept } : {}),
   };
   return level;
 }

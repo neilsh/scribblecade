@@ -253,6 +253,7 @@ export async function playLevel(
         showGoalsLeft();
         break;
       case "won":
+        menu?.onWin?.();
         renderer.effect("win", level.pageWidth / 2, 0, "blue");
         win.hidden = false;
         // "You win!" has its own Play again and Back.

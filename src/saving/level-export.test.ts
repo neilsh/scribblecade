@@ -120,6 +120,12 @@ describe("exporting and importing levels", () => {
     expect(importLevels(await exportLevels([], [sticker])).stickers).toEqual([sticker]);
   });
 
+  it("keeps whether a level's stickers went on the shelf", async () => {
+    const waiting: SavedLevel = { ...level("w", 4), stickersKept: false };
+    const [back] = importLevels(await exportLevels([waiting])).levels;
+    expect(back?.stickersKept).toBe(false);
+  });
+
   it("keeps a level's stamped ink", async () => {
     const stamped: SavedLevel = { ...level("s", 4), stampInk: picture(7), stampCodes: [[0, 3]] };
     const [back] = importLevels(await exportLevels([stamped])).levels;
