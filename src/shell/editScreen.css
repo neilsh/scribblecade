@@ -433,7 +433,8 @@
   }
 }
 
-/* The game picker: every game as a picture card, over the editor. */
+/* The game picker: every game as a picture card, over the editor. The
+   cards also make up the home screen. */
 .game-picker {
   box-sizing: border-box;
   width: min(96vw, 1100px);
@@ -454,14 +455,14 @@
   font-size: 2rem;
 }
 
-.game-picker .game-cards {
+.game-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
   gap: 14px;
   margin-bottom: 14px;
 }
 
-.game-picker .game-card {
+.game-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -476,21 +477,21 @@
   touch-action: manipulation;
 }
 
-.game-picker .game-card[aria-pressed="true"] {
+.game-card[aria-pressed="true"] {
   background: #ffd23f;
 }
 
-.game-picker .game-card .guide-picture {
+.game-card .guide-picture {
   width: 100%;
   border-width: 2px;
 }
 
-.game-picker .game-card-name {
+.game-card-name {
   font-size: 1.5rem;
   font-weight: 700;
 }
 
-.game-picker .game-card-goal {
+.game-card-goal {
   font-size: 1rem;
 }
 

@@ -20,18 +20,7 @@ export function openGamePicker(
     dialog.remove();
   };
   const cards = GAME_CHOICES.map((game) => {
-    const guide = GUIDES.find((g) => g.name === game.name);
-    const picture = guide ? guidePicture(guide) : undefined;
-    // The name is enough for a screen reader; the goal is its description.
-    picture?.setAttribute("aria-hidden", "true");
-    const goalId = `game-goal-${game.name.toLowerCase()}`;
-    const card = el("button", { type: "button", className: "game-card" }, [
-      ...(picture ? [picture] : []),
-      el("span", { className: "game-card-name" }, game.name),
-      el("span", { className: "game-card-goal", id: goalId }, guide?.goal ?? ""),
-    ]);
-    card.setAttribute("aria-label", game.name);
-    card.setAttribute("aria-describedby", goalId);
+    const card = gameCard(game);
     card.setAttribute("aria-pressed", String(game.name === current));
     card.addEventListener("click", () => {
       close();
@@ -52,4 +41,24 @@ export function openGamePicker(
   });
   root.append(dialog);
   dialog.showModal();
+}
+
+/**
+ * A game as a big picture card: its How to draw picture, its name and one
+ * line on how it plays. Used by the picker and the home screen.
+ */
+export function gameCard(game: GameChoice): HTMLButtonElement {
+  const guide = GUIDES.find((g) => g.name === game.name);
+  const picture = guide ? guidePicture(guide) : undefined;
+  // The name is enough for a screen reader; the goal is its description.
+  picture?.setAttribute("aria-hidden", "true");
+  const goalId = `game-goal-${game.name.toLowerCase()}`;
+  const card = el("button", { type: "button", className: "game-card" }, [
+    ...(picture ? [picture] : []),
+    el("span", { className: "game-card-name" }, game.name),
+    el("span", { className: "game-card-goal", id: goalId }, guide?.goal ?? ""),
+  ]);
+  card.setAttribute("aria-label", game.name);
+  card.setAttribute("aria-describedby", goalId);
+  return card;
 }

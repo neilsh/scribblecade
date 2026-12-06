@@ -24,10 +24,10 @@ play it.
   that build and answers from the cache first; a new build's cache replaces
   the old one once every tab of the old build is closed. The dev server never registers it. `e2e/offline.spec.ts`
   checks the built site opens and plays with the network off.
-  The start screen loads without the physics engine and PixiJS: each game
+  Home and the start step load without the physics engine and PixiJS: each game
   screen is a dynamic `import()`, so Rapier (about 1.3 MB gzipped, its
-  wasm inlined) and the renderer download on first play. Keep the start
-  and edit screens free of static imports from simulations and the
+  wasm inlined) and the renderer download on first play. Keep Home, the
+  start step and edit screens free of static imports from simulations and the
   renderer; shared values like `DEFAULT_FEEL` live in small modules.
 - **Paper:** plain white paper and printed sheets with a thin black frame
   both work. Use the frame when present, else the paper edge. Corners are
@@ -511,9 +511,19 @@ cheap and every run is the same.
 - **Buttons:** Pause, and fast-forward (three times as fast).
 - The editor's per-thing choices and the rule toggles don't apply to Herd.
 
+## Home
+
+Home (issue 126, step 1) shows every game as a big card (its How to draw
+picture, name and goal line), the game last picked on this device first,
+then **My levels** once there is a saved level, and **How to draw**. The
+cards scroll when they don't all fit. Tapping a game remembers it as the
+last game and opens its start step: **Take a photo**, **Pick a photo**,
+**Worlds** once there is one, and **Back** to Home. A new level made there
+plays that game; the editor's game button can still change it.
+
 ## How to draw
 
-The start screen's **How to draw** button opens a guide (issue 107): one
+Home's **How to draw** button opens a guide (issue 107): one
 page per game in the game picker (Jump, Maze, Roll, Throw, Pinball, Golf,
 Herd), each with a sample drawing in the five key colors, one line on how
 the game plays, and one short line per color on what it does there. The
@@ -541,7 +551,7 @@ step and warns that paint edits will be lost.
 Saving is automatic: a level is saved when the check step hands it to the
 editor, a moment after each change, before play, and when the app is hidden.
 One photo is one saved level: going back to the corners or check step and
-on again saves over it. Undo history is not saved. The start screen's
+on again saves over it. Undo history is not saved. Home's
 **My levels** opens the gallery: each saved level as its evened page with
 its ink, last saved first, with a strip under it showing its game's little
 picture and name (Jump's picture for a platformer on its own rules, named
@@ -956,12 +966,12 @@ terrain gets reused.
   `backgrounds`), one shared set per device, with the shelf's star, hide
   and cap rules: starred first, then newest; beyond 100 unstarred the
   oldest are hidden, not deleted.
-- **Only starts a new level.** The start screen shows **Worlds** once there
+- **Only starts a new level.** A game's start step shows **Worlds** once there
   is one. That screen shows each world as a picture, with ☆/★ and Hide
   (a second tap, "Sure?", hides it) under it. Tapping one opens the editor
   on white paper with only that black, as an ordinary edit session, saved
   with no photo (see Level format). There is no check step for it: its
-  editor's Back button leaves to the start screen instead of Fix colors.
+  editor's Back button leaves to Home instead of Fix colors.
   Hiding a world never breaks a level made from it.
 
 ## Fixtures and tests

@@ -30,12 +30,14 @@ interface FitOptions {
   readonly picture: string;
   /** Skip the size check, for the play screen, whose canvas also has margins. */
   readonly anySize?: boolean;
+  /** A scrolling area whose controls may sit out of view, so aren't checked. */
+  readonly scroller?: string;
 }
 
 /** Everything that doesn't fit the window, in words; empty when it all fits. */
 async function misfits(page: Page, options: FitOptions): Promise<string[]> {
   return page.evaluate(
-    ({ controls, shownOnly, picture, anySize, minTarget, minShare }) => {
+    ({ controls, shownOnly, picture, anySize, scroller, minTarget, minShare }) => {
       const problems: string[] = [];
       const { innerWidth: width, innerHeight: height } = window;
       const root = document.documentElement;
@@ -43,7 +45,7 @@ async function misfits(page: Page, options: FitOptions): Promise<string[]> {
       if (root.scrollHeight > height) problems.push(`scrolls down: ${root.scrollHeight}px`);
 
       const shown = [...document.querySelectorAll<HTMLElement>(controls)]
-        .filter((node) => node.checkVisibility())
+        .filter((node) => node.checkVisibility() && !(scroller && node.closest(scroller)))
         .map((node) => ({
           node,
           name: node.getAttribute("aria-label") ?? node.textContent.trim(),
@@ -90,6 +92,7 @@ async function misfits(page: Page, options: FitOptions): Promise<string[]> {
       shownOnly: SHOWN_ONLY,
       picture: options.picture,
       anySize: options.anySize ?? false,
+      scroller: options.scroller ?? "",
       minTarget: MIN_TARGET,
       minShare: MIN_PICTURE_SHARE,
     },
@@ -131,9 +134,15 @@ async function waitForSavedLevels(page: Page, count: number): Promise<void> {
     .toBe(count);
 }
 
+/** Taps the Jump card on Home, to its start step. */
+async function startJump(page: Page): Promise<void> {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Jump", exact: true }).click();
+}
+
 /** Opens the photo, lets the page be found, and taps Done, as a kid would. */
 async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
-  await page.goto("./");
+  await startJump(page);
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
   const photo = page.locator("canvas.photo");
   await expect(photo).toBeVisible();
@@ -173,7 +182,7 @@ async function openPhoto(page: Page, hasTouch: boolean): Promise<void> {
 test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
   // A mouse drag stands in for a finger; touch drags need a real device.
   test.skip(hasTouch, "Mouse only");
-  await page.goto("./");
+  await startJump(page);
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
   const done = page.getByRole("button", { name: "Done" });
   await expect(done).toBeEnabled({ timeout: 30_000 });
@@ -197,7 +206,7 @@ test("a dragged corner moves its handle", async ({ page, hasTouch }) => {
 });
 
 test("the check step teaches a color, and Undo takes it back", async ({ page, hasTouch }) => {
-  await page.goto("./");
+  await startJump(page);
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
   const done = page.getByRole("button", { name: "Done" });
   await expect(done).toBeEnabled({ timeout: 30_000 });
@@ -221,10 +230,25 @@ test("the check step teaches a color, and Undo takes it back", async ({ page, ha
   await expect(undo).toBeDisabled();
 });
 
-test("the start screen fits", async ({ page }) => {
+test("Home shows the games, the last one played first", async ({ page }) => {
   await page.goto("./");
-  await expect(page.getByRole("heading", { name: "Scribblecade" })).toBeVisible();
+  const cards = page.locator(".game-cards .game-card");
+  await expect(cards).toHaveCount(7);
+  await expect(cards.first()).toHaveAccessibleName("Jump");
+  await expectFits(page, { picture: ".game-cards", anySize: true, scroller: ".game-cards" });
+  // The first card is in view and big enough to tap.
+  const first = await cards.first().boundingBox();
+  if (!first) throw new Error("The first card has no box");
+  expect(first.height).toBeGreaterThanOrEqual(MIN_TARGET);
+  expect(first.y + first.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
+
+  // A game opens its start step, which fits; Back goes home with it first.
+  await cards.filter({ hasText: "Golf" }).click();
+  await expect(page.getByRole("heading", { name: "Golf" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take a photo" })).toBeVisible();
   await expectFits(page, { picture: "h1", anySize: true });
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(cards.first()).toHaveAccessibleName("Golf");
 });
 
 test("the corners and edit steps fit, with paint and undo", async ({ page, hasTouch }) => {
@@ -650,7 +674,7 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
   await page.reload();
   const myLevels = page.getByRole("button", { name: "My levels" });
   await expect(myLevels).toBeVisible();
-  await expectFits(page, { picture: "h1", anySize: true });
+  await expectFits(page, { picture: ".game-cards", anySize: true, scroller: ".game-cards" });
   await myLevels.click();
   const level = page.getByRole("button", { name: "Level 1" });
   await expect(level).toBeVisible();
@@ -678,7 +702,7 @@ test("a level is saved, and the gallery brings it back after a reload", async ({
 test("a World starts a new level with only its black, saved with no photo", async ({ page }) => {
   await openPhoto(page, false);
   await waitForSavedLevels(page, 1);
-  await page.reload();
+  await startJump(page);
   const worlds = page.getByRole("button", { name: "Worlds" });
   await expect(worlds).toBeVisible();
   await worlds.click();
@@ -705,7 +729,7 @@ test("a World starts a new level with only its black, saved with no photo", asyn
   await waitForSavedLevels(page, 2);
 
   // Hiding the World never breaks the level made from it.
-  await page.goto("./");
+  await startJump(page);
   await page.getByRole("button", { name: "Worlds" }).click();
   // Its black was left as it was, so it made no copy of the World.
   await expect(page.getByRole("button", { name: "World 2", exact: true })).toHaveCount(0);
@@ -713,6 +737,7 @@ test("a World starts a new level with only its black, saved with no photo", asyn
   await hide.click();
   await hide.click();
   await expect(page.getByRole("button", { name: "World 1", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: "My levels" }).click();
   await page.getByRole("button", { name: "Level 1" }).click();
@@ -774,5 +799,5 @@ test("How to draw shows each game's colors, and Back goes home", async ({ page }
   );
   expect(sideways).toBe(false);
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "Scribblecade" })).toBeVisible();
+  await expect(page.getByText("Pick a game!")).toBeVisible();
 });
