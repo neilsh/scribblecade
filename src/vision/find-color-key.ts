@@ -86,6 +86,11 @@ export interface InkGroup {
  * small to form a group still reads.
  */
 export function findColorKey(light: RgbaImage, longEdge: number = LEVEL_MAP_LONG_EDGE): ColorKey {
+  return colorKeyOf(findInkGroups(light, longEdge));
+}
+
+/** The color key for a page's ink groups (see `findColorKey`). */
+export function colorKeyOf(groups: readonly InkGroup[]): ColorKey {
   const anchors: Record<KeyColor, Shade[]> = {
     black: [],
     green: [],
@@ -93,7 +98,7 @@ export function findColorKey(light: RgbaImage, longEdge: number = LEVEL_MAP_LONG
     red: [],
     purple: [],
   };
-  for (const { group, color } of matchKeyColors(findInkGroups(light, longEdge))) {
+  for (const { group, color } of matchKeyColors(groups)) {
     const usual = DEFAULT_SHADES[color];
     const shade = sameMarker(usual, group.shade) ? usual : group.shade;
     if (!anchors[color].includes(shade)) anchors[color].push(shade);
@@ -167,6 +172,21 @@ export function matchKeyColors(
     const range = HUE_RANGES.find(({ from, to }) => group.hue >= from && group.hue < to);
     return range ? [{ group, color: range.color }] : [];
   });
+}
+
+/**
+ * How far `hue` sits from the nearest place where one key color's stretch
+ * of the hue circle meets another's (green and blue, blue and purple), in
+ * degrees. Ink near such a border could have read as either color.
+ */
+export function hueFromBorder(hue: number): number {
+  let gap = Infinity;
+  for (const range of HUE_RANGES) {
+    if (HUE_RANGES.some((other) => other.from === range.to)) {
+      gap = Math.min(gap, hueGap(hue, range.to));
+    }
+  }
+  return gap;
 }
 
 /**

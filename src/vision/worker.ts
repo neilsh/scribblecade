@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { findPageCorners } from "./find-page";
+import { type Doubt, findCorners } from "./doubts";
 import type { Corners } from "./flatten";
 import type { RgbaImage } from "./image";
 import type { LevelMap } from "../level/level-map";
@@ -26,7 +26,12 @@ export type VisionRequest = VisionTask & { readonly id: number };
 
 /** What a task gives. */
 export type VisionResult =
-  | { readonly kind: "find"; readonly corners: Corners | null }
+  | {
+      readonly kind: "find";
+      readonly corners: Corners | null;
+      /** Why the corners may be wrong (see `pageDoubts`); empty when sure. */
+      readonly doubts: readonly Doubt[];
+    }
   | ({ readonly kind: "read"; readonly map: LevelMap } & PageColors)
   | { readonly kind: "recolor"; readonly colors: LevelMap; readonly map: LevelMap };
 
@@ -46,7 +51,7 @@ self.addEventListener("message", (event: MessageEvent<VisionRequest>) => {
         id,
         ok: true,
         kind: "find",
-        corners: findPageCorners(request.photo),
+        ...findCorners(request.photo),
       };
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
       self.postMessage(response);
@@ -65,7 +70,10 @@ self.addEventListener("message", (event: MessageEvent<VisionRequest>) => {
       self.postMessage(response);
       return;
     }
-    const { page, light, colorKey, colors } = readPageColors(request.photo, request.corners);
+    const { page, light, colorKey, colors, doubts } = readPageColors(
+      request.photo,
+      request.corners,
+    );
     const response: VisionResponse = {
       id,
       ok: true,
@@ -74,6 +82,7 @@ self.addEventListener("message", (event: MessageEvent<VisionRequest>) => {
       light,
       colorKey,
       colors,
+      doubts,
       map: buildLevel(colors),
     };
     // The pages are big, so move them instead of copying; the maps are small.

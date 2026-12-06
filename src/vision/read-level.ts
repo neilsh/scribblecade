@@ -3,14 +3,15 @@ import { cleanUp } from "./clean-up";
 import { type Corners, flattenPage } from "./flatten";
 import type { Point, RgbaImage } from "./image";
 import { normalizeLight } from "./light";
-import { findColorKey, hueBetween, sameMarker } from "./find-color-key";
+import { colorKeyOf, findColorKey, findInkGroups, hueBetween, sameMarker } from "./find-color-key";
+import { type Doubt, inkDoubts } from "./doubts";
 import { anchorOf, type ColorKey, readColors, type Shade } from "./read-colors";
 
 /*
  * The vision pipeline's three phases, split where the kid checks the
  * result (docs/spec.md, Architecture):
  *
- * 1. find the page (`findPageCorners` in find-page.ts), then the kid drags
+ * 1. find the page (`findCorners` in doubts.ts), then the kid drags
  *    the corners;
  * 2. `readPageColors`: flatten, even out the light, find the page's markers
  *    (`findColorKey`) and read colors, then the kid checks them and teaches
@@ -49,6 +50,11 @@ export interface PageColors {
   readonly colorKey: ColorKey;
   /** The colors read with it, before clean-up. */
   readonly colors: LevelMap;
+  /**
+   * Why the colors may be read wrong (see `inkDoubts`); empty when sure.
+   * Read before any teach tap, which may settle them.
+   */
+  readonly doubts: readonly Doubt[];
 }
 
 /**
@@ -58,8 +64,9 @@ export interface PageColors {
 export function readPageColors(photo: RgbaImage, corners: Corners): PageColors {
   const page = flattenPage(photo, corners);
   const light = normalizeLight(page);
-  const colorKey = findColorKey(light);
-  return { page, light, colorKey, colors: readColors(light, colorKey) };
+  const groups = findInkGroups(light);
+  const colorKey = colorKeyOf(groups);
+  return { page, light, colorKey, colors: readColors(light, colorKey), doubts: inkDoubts(groups) };
 }
 
 /** Phase 3: cleans the read colors up into the level map (see `cleanUp`). */
