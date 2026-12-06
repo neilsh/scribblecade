@@ -88,6 +88,9 @@ const DRAG_HINT = "Drag the dots to your page's corners, then tap Done.";
  * painting, then play the drawing.
  */
 export function mountSnapScreen(root: HTMLElement): void {
+  // The game picked on Home, for a new level; kept here as well as in
+  // storage, so it holds even when storage is blocked.
+  let pickedGame: GameChoice = lastGame() ?? JUMP;
   const vision = new VisionClient();
   let photo: RgbaImage | undefined;
   // The corners the photo was last read with, to start from on the way back.
@@ -494,6 +497,7 @@ export function mountSnapScreen(root: HTMLElement): void {
   /** A game's start step: a photo of a drawing, or a World, makes a new level of it. */
   function showPick(game: GameChoice): void {
     const shown = ++view;
+    pickedGame = game;
     photo = undefined;
     lastCorners = undefined;
     const message = el("p", { className: "note" });
@@ -591,7 +595,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       map,
     };
     const session = createEditSession({ page: paper, evenPage: paper, map });
-    useLastGame(session);
+    useGame(session, pickedGame);
     // Its black is the world's own: saving it unchanged keeps no new one.
     sources.set(session, { id: levelId, background: world.id, keptBlack: blackCells(map) });
     showEdit(session, check);
@@ -745,7 +749,7 @@ export function mountSnapScreen(root: HTMLElement): void {
         el("div", { className: "buttons" }, [
           button("New photo", () => {
             // Back to the start step of the game this photo was for.
-            showPick(lastGame() ?? JUMP);
+            showPick(pickedGame);
           }),
           done,
         ]),
@@ -775,7 +779,7 @@ export function mountSnapScreen(root: HTMLElement): void {
           evenPage: check.light,
           map: check.map,
         });
-        useLastGame(session);
+        useGame(session, pickedGame);
         if (photo && lastCorners) {
           levelId ??= crypto.randomUUID();
           sources.set(session, { id: levelId, shot: { photo, corners: lastCorners } });
@@ -1008,12 +1012,10 @@ function gamesLastFirst(): GameChoice[] {
   return last ? [last, ...GAME_CHOICES.filter((game) => game !== last)] : [...GAME_CHOICES];
 }
 
-/** A new level plays the game the kid last picked. */
-function useLastGame(session: EditSession): void {
-  const remembered = lastGame();
-  if (!remembered) return;
-  session.mode = remembered.mode;
-  if (remembered.rules) session.rules = remembered.rules;
+/** A new level plays the game the kid picked on Home. */
+function useGame(session: EditSession, game: GameChoice): void {
+  session.mode = game.mode;
+  if (game.rules) session.rules = game.rules;
 }
 
 /** A saved tweak, or the tuned feel if it isn't one this version knows. */
