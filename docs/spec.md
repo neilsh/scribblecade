@@ -542,8 +542,16 @@ Play again, Fix it and Back.
 Home's **Make things** button (Neil, 2026-12-07) makes things for My things
 without making a level: **Take a photo** or **Pick a photo** of drawn
 things, read like a level's photo (the corners and check steps only when in
-doubt). Its things, cut out as the shelf collects them (see My objects),
-show as cards, each with its picture and a type button that cycles Hero,
+doubt). Its things may be drawn in any colors (Neil, 2026-12-07): any ink whose
+darkest channel is 70 or more below white on the evened page counts
+(a cell has ink when 30% of its pixels do),
+orange, yellow and pink too, and black outlines are part of the thing.
+Off-key ink joined to the page's edge (a shadow, a gray edge) is dropped.
+Touching or nearly touching ink (within 2 cells) is one thing, sized as
+the shelf collects stickers (see My objects), outlines included; when
+none is left, the key-color things are kept as a level's are. Each is typed by the key
+color most of its colored cells read as, black aside, or Hero when none
+do. The things show as cards, each with its picture and a type button that cycles Hero,
 Goal, Danger and Box as the shelf's Type does; they keep their real ink.
 **Keep them** puts them all on the shelf, starred, and goes Home, which
 says they were kept (a look-alike replaces one already there, as on the
