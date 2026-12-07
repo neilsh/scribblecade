@@ -33,8 +33,6 @@ jobs:
         run: npm run knip
       - name: Shell scripts
         run: shellcheck scripts/*.sh
-      - name: Tests with coverage
-        run: npm run test:coverage
       - name: Build
         run: npm run build
       - name: Check asset paths under a project URL
@@ -51,9 +49,27 @@ jobs:
         with:
           path: dist
 
-  browser:
-    # Every screen at phone, tablet and desktop sizes (e2e/).
+  test:
+    # Unit tests run beside the other checks: they take about two minutes.
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Tests with coverage
+        run: npm run test:coverage
+
+  browser:
+    # Every screen at phone, tablet and desktop sizes (e2e/), split across
+    # four runners (on one runner this took about nine minutes).
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -64,19 +80,19 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       - name: Upload traces of failed browser tests
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
 
   deploy:
     # Publish main to GitHub Pages once every check above has passed.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, browser]
+    needs: [check, test, browser]
     runs-on: ubuntu-latest
     permissions:
       contents: read
