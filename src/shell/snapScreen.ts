@@ -54,6 +54,8 @@ import { guideColors, showGuideScreen } from "./guideScreen";
 import { guidePicture } from "./guidePicture";
 import { showMakeThingsScreen } from "./makeThingsScreen";
 import type { Sticker } from "../level/stickers";
+import { freeColorThings } from "../level/free-things";
+import { inkCells } from "../vision/ink-cells";
 import { GUIDES } from "./guides";
 import { checkFor } from "./check-level";
 import { canSkipChecks } from "./quick-read";
@@ -1145,8 +1147,10 @@ export function mountSnapScreen(root: HTMLElement): void {
     const { map } = check;
     let things: Sticker[] = [];
     try {
-      const look = photoLook(check.light, map, map);
-      things = collectStickers(map).map((sticker) =>
+      // Any colors: ink outside the key counts too, and keeps its own colors.
+      const free = freeColorThings(map, inkCells(check.light, map.width, map.height));
+      const look = photoLook(check.light, free.map, free.map);
+      things = free.things.map((sticker) =>
         dressSticker(sticker, map.width, check.page, new Map(), undefined, look),
       );
     } catch (error) {

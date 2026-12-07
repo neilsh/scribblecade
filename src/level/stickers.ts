@@ -90,21 +90,32 @@ export function stickerCells(sticker: Sticker, mapWidth: number): number[] {
  * one. Stickers come color by color, each color's in reading order.
  */
 export function collectStickers(map: LevelMap): Sticker[] {
-  const { width, height } = map;
   const stickers: Sticker[] = [];
   for (const color of KEY_COLORS) {
     if (color === "black") continue;
     for (const { bounds: box, cells: members } of findEntities(map, color)) {
-      if (members.length < MIN_STICKER_CELLS) continue;
-      const touchesEdge =
-        box.x === 0 || box.y === 0 || box.x + box.width === width || box.y + box.height === height;
-      const tooBig =
-        box.width > MAX_STICKER_SHARE * width || box.height > MAX_STICKER_SHARE * height;
-      if (touchesEdge || tooBig) continue;
+      if (!stickerSized(map, box, members.length)) continue;
       stickers.push(cutSticker(map, { color, bounds: box, cells: members }));
     }
   }
   return stickers;
+}
+
+/**
+ * Whether ink of `count` cells in `box` is a thing: at least
+ * `MIN_STICKER_CELLS` cells, clear of the page's edge, and at most
+ * `MAX_STICKER_SHARE` of the page wide and tall.
+ */
+export function stickerSized(
+  { width, height }: Pick<LevelMap, "width" | "height">,
+  box: CellRect,
+  count: number,
+): boolean {
+  if (count < MIN_STICKER_CELLS) return false;
+  const touchesEdge =
+    box.x === 0 || box.y === 0 || box.x + box.width === width || box.y + box.height === height;
+  const tooBig = box.width > MAX_STICKER_SHARE * width || box.height > MAX_STICKER_SHARE * height;
+  return !touchesEdge && !tooBig;
 }
 
 /**
