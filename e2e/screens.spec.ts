@@ -207,9 +207,12 @@ test("What I saw plays the photo with no steps, and Fix it opens the check step"
   if (hasTouch) await play.tap();
   else await play.click();
   await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
-  // Back to the game page, and the saved level's Fix it is the play screen's;
-  // a fresh photo's Fix it opens the check step.
+  // Back goes to the level's edit step, though it was never edited.
   await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.locator(".edit-board")).toBeVisible();
+  // The saved level's Fix it is the play screen's; a fresh photo's Fix it
+  // opens the check step.
+  await startJump(page);
   await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
   await page.getByRole("button", { name: "Fix it" }).click({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Looks good!" })).toBeVisible();
@@ -370,7 +373,7 @@ test("the play screen fits, with the right controls", async ({ page, hasTouch, v
   await expectFits(page, { picture: ".edit-board" });
 });
 
-test("the play screen switches game, and Back goes to the game's page", async ({ page }) => {
+test("the play screen switches game, and Back goes to the edit step", async ({ page }) => {
   test.slow();
   await openPhoto(page, false);
   await page.getByRole("button", { name: "Play!" }).click();
@@ -392,7 +395,8 @@ test("the play screen switches game, and Back goes to the game's page", async ({
   await page.getByRole("button", { name: "Play!" }).click();
   await expect(page.locator(".stage canvas")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "Golf" })).toBeVisible();
+  await expect(page.locator(".edit-board")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Game: Golf" })).toBeVisible();
 });
 
 test("a picked thing grows with its size handle, and with a pinch", async ({ page, hasTouch }) => {
@@ -531,8 +535,8 @@ test("the Throw game plays the drawing as a slingshot", async ({ page }) => {
   // whose own Back hides the corner's: take whichever Back is showing.
   await expect(page.getByText(/Try again!|You win!/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  // Back goes to the game\'s page.
-  await expect(page.getByRole("heading", { name: "Throw" })).toBeVisible();
+  // Back goes to the level's edit step.
+  await expect(page.locator(".edit-board")).toBeVisible();
 });
 
 test("the Pinball game plays the drawing with flippers", async ({ page }) => {
@@ -558,8 +562,8 @@ test("the Pinball game plays the drawing with flippers", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.up();
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  // Back goes to the game\'s page.
-  await expect(page.getByRole("heading", { name: "Pinball" })).toBeVisible();
+  // Back goes to the level's edit step.
+  await expect(page.locator(".edit-board")).toBeVisible();
 });
 
 test("the Golf game plays the drawing as mini golf", async ({ page }) => {
@@ -583,8 +587,8 @@ test("the Golf game plays the drawing as mini golf", async ({ page }) => {
   await page.mouse.up();
   await expect(strokes).not.toHaveText("0");
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  // Back goes to the game\'s page.
-  await expect(page.getByRole("heading", { name: "Golf" })).toBeVisible();
+  // Back goes to the level's edit step.
+  await expect(page.locator(".edit-board")).toBeVisible();
 });
 
 test("the Herd game lets the kid draw lines for the walkers", async ({ page }) => {
@@ -615,8 +619,8 @@ test("the Herd game lets the kid draw lines for the walkers", async ({ page }) =
     .poll(() => meter.evaluate((node) => node.getBoundingClientRect().width))
     .toBeLessThan(full);
   await page.getByRole("button", { name: "Back" }).filter({ visible: true }).first().click();
-  // Back goes to the game\'s page.
-  await expect(page.getByRole("heading", { name: "Herd" })).toBeVisible();
+  // Back goes to the level's edit step.
+  await expect(page.locator(".edit-board")).toBeVisible();
 });
 
 test("the game picker shows every game and Back keeps the game", async ({ page }) => {

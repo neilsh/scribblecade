@@ -524,7 +524,8 @@ one line per color. The buttons come first so they show without scrolling;
 the guide below scrolls when it doesn't fit. A new level made there
 plays that game; the editor's game button can still change it.
 
-The play screen (step 3) has **Back**, to the game's page, and **Fix it**
+The play screen (step 3) has **Back**, to the level's edit step (even when the level
+was played straight from a photo or opened from My levels), and **Fix it**
 (🔧), which opens a picker over the game: a big picture for each fix,
 **Wrong shape** (the corners step), **Wrong colors** (the check step) and
 **Draw on it** (the edit step), then the game switch (🎮 and the game's

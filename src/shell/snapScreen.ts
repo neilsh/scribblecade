@@ -969,7 +969,8 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   /**
-   * Plays the fixed map. Back goes to the game's page; Fix it goes to the
+   * Plays the fixed map. Back goes to the level's edit step, even for one
+   * never edited (from My levels or straight from a photo). Fix it goes to the
    * corners, the colors or the edit step; the game switch plays it as
    * another game. The level is saved first.
    */
@@ -985,7 +986,7 @@ export function mountSnapScreen(root: HTMLElement): void {
     const shot = source?.shot;
     const name = gameName(session.mode, session.rules);
     const back = (): void => {
-      showPick(gameNamed(name) ?? pickedGame);
+      showEdit(session, check);
     };
     const menu: PlayMenu = {
       onBack: back,
