@@ -1148,7 +1148,9 @@ export function mountSnapScreen(root: HTMLElement): void {
     let things: Sticker[] = [];
     try {
       // Any colors: ink outside the key counts too, and keeps its own colors.
-      const free = freeColorThings(map, inkCells(check.light, map.width, map.height));
+      let free = freeColorThings(map, inkCells(check.light, map.width, map.height));
+      // Ink joined into one thing too big to keep: the key colors alone, as a level's.
+      if (free.things.length === 0) free = { map, things: collectStickers(map) };
       const look = photoLook(check.light, free.map, free.map);
       things = free.things.map((sticker) =>
         dressSticker(sticker, map.width, check.page, new Map(), undefined, look),

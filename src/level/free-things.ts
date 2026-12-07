@@ -18,6 +18,7 @@ export interface FreeThings {
  */
 export function freeColorThings(map: LevelMap, ink: Uint8Array): FreeThings {
   const { width, height } = map;
+  ink = withoutEdgeInk(map, ink);
   const all: LevelMap = {
     width,
     height,
@@ -59,4 +60,28 @@ function typeOf(map: LevelMap, cells: readonly number[]): KeyColor {
     }
   }
   return best;
+}
+
+/**
+ * `ink` without off-key ink joined to the page's edge, such as a shadow or
+ * the page's own edge left gray: joined to a drawing, it would make the
+ * drawing touch the edge, and so be dropped.
+ */
+function withoutEdgeInk(map: LevelMap, ink: Uint8Array): Uint8Array {
+  const { width, height } = map;
+  const out = ink.slice();
+  const offKey = (i: number): boolean => out[i] === 1 && map.cells[i] === EMPTY_CELL;
+  const stack: number[] = [];
+  for (let x = 0; x < width; x++) stack.push(x, (height - 1) * width + x);
+  for (let y = 0; y < height; y++) stack.push(y * width, y * width + width - 1);
+  for (let i = stack.pop(); i !== undefined; i = stack.pop()) {
+    if (!offKey(i)) continue;
+    out[i] = 0;
+    const x = i % width;
+    if (x > 0) stack.push(i - 1);
+    if (x < width - 1) stack.push(i + 1);
+    if (i >= width) stack.push(i - width);
+    if (i + width < out.length) stack.push(i + width);
+  }
+  return out;
 }

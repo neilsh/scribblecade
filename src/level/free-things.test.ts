@@ -44,4 +44,18 @@ describe("freeColorThings", () => {
     ink[50 * SIZE + 50] = 1;
     expect(freeColorThings({ width: SIZE, height: SIZE, cells }, ink).things).toEqual([]);
   });
+
+  it("drops gray ink along the page's edge, not a thing beside it", () => {
+    const { map, ink } = page(EMPTY_CELL);
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < 9; x++) ink[y * SIZE + x] = 1;
+    const { things } = freeColorThings(map, ink);
+    expect(things).toHaveLength(1);
+    expect(things[0]?.box.x).toBe(10);
+  });
+
+  it("keeps two things apart", () => {
+    const { map, ink } = page(EMPTY_CELL);
+    for (let y = 60; y < 90; y++) for (let x = 60; x < 90; x++) ink[y * SIZE + x] = 1;
+    expect(freeColorThings(map, ink).things).toHaveLength(2);
+  });
 });
