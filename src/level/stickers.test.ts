@@ -5,7 +5,7 @@ import { findPageCorners } from "../vision/find-page";
 import { flattenPage } from "../vision/flatten";
 import { readLevelMap } from "../vision/read-level";
 import { EMPTY_CELL, keyColorCode, type LevelMap, levelMapFromRows } from "./level-map";
-import { collectStickers, cutSticker, retypeSticker, stickerCells } from "./stickers";
+import { collectStickers, cutSticker, nextType, retypeSticker, stickerCells } from "./stickers";
 
 /** A `size` by `size` map, empty but for what `draw` puts in it. */
 function page(size: number, draw: (set: (x: number, y: number, letter: string) => void) => void) {
@@ -163,5 +163,14 @@ describe("retypeSticker", () => {
     };
     expect(retypeSticker(box, "red").staysPut).toBeUndefined();
     expect(retypeSticker(box, "purple").staysPut).toBe(true);
+  });
+});
+
+describe("nextType", () => {
+  it("cycles Hero, Goal, Danger, Box", () => {
+    expect(nextType("green")).toBe("blue");
+    expect(nextType("blue")).toBe("red");
+    expect(nextType("red")).toBe("purple");
+    expect(nextType("purple")).toBe("green");
   });
 });

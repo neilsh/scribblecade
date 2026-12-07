@@ -46,7 +46,13 @@ export function readAs(sticker: Sticker): KeyColor {
 }
 
 /** The types a sticker can be saved as: every key color but black, which is always terrain. */
-export const STICKER_TYPES = KEY_COLORS.filter((color) => color !== "black");
+const STICKER_TYPES = KEY_COLORS.filter((color) => color !== "black");
+
+/** The type after `color`: Hero, Goal, Danger, Box, then Hero again. */
+export function nextType(color: KeyColor): KeyColor {
+  const types: readonly KeyColor[] = STICKER_TYPES;
+  return types[(types.indexOf(color) + 1) % types.length] ?? "green";
+}
 
 /**
  * `sticker` saved as another type: the same drawing and ink, playing as
