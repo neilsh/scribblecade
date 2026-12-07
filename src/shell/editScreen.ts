@@ -23,7 +23,7 @@ import {
 } from "../level/repeat-stickers";
 import { type StampSize, stampCells, stampPlace } from "../level/stamp";
 import { isStarter, STARTER_THINGS } from "../level/starters";
-import { cutSticker, retypeSticker, STICKER_TYPES, type Sticker } from "../level/stickers";
+import { cutSticker, nextType, retypeSticker, type Sticker } from "../level/stickers";
 import { emptyStampInk, pasteInk, photoLook, type StampInk } from "../scene/look";
 import { decodePicture } from "./pictures";
 import { dressSticker } from "./dress-sticker";
@@ -153,7 +153,7 @@ function hintFor(kind: LevelProblem["kind"] | "ok", mode: GameMode | undefined):
 }
 
 /** What a sticker type is called on its button: its role in the Jump game. */
-const TYPE_NAMES: Readonly<Record<KeyColor, string>> = {
+export const TYPE_NAMES: Readonly<Record<KeyColor, string>> = {
   black: "Wall",
   green: "Hero",
   blue: "Goal",
@@ -554,8 +554,7 @@ export function showEditScreen(
         }, DISARM_MS);
       });
       // What it plays as: the drawing keeps its colors, the type picks the color key's role.
-      const types: readonly KeyColor[] = STICKER_TYPES;
-      const next = types[(types.indexOf(current.color) + 1) % types.length] ?? "green";
+      const next = nextType(current.color);
       const type = toolButton(
         `Type: ${TYPE_NAMES[current.color]}`,
         TYPE_NAMES[current.color],
@@ -1250,7 +1249,7 @@ function shelfOrder(stickers: readonly ShelfSticker[]): ShelfSticker[] {
 }
 
 /** A sticker's shelf picture: cropped from its photo, or else drawn one pixel per cell. */
-function stickerPicture(sticker: Sticker): HTMLElement {
+export function stickerPicture(sticker: Sticker): HTMLElement {
   if (sticker.picture) {
     const image = el("img", { className: "thumb-picture" });
     image.src = sticker.picture;

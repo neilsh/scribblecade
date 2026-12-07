@@ -515,7 +515,7 @@ cheap and every run is the same.
 
 Home (issue 126, step 1) shows every game as a big card (its How to draw
 picture, name and goal line), the game last picked on this device first,
-then **My levels** once there is a saved level, and **How to draw**. The
+then **My levels** once there is a saved level, **Make things** and **How to draw**. The
 cards scroll when they don't all fit. Tapping a game remembers it as the
 last game and opens its game page (step 2): the game's name and goal line,
 then its start buttons, **Take a photo**, **Pick a photo**, **From my
@@ -536,6 +536,20 @@ painting, so with painting it asks first (Keep painting / Start over),
 as the editor's Fix colors does. Fix it comes before Edit for the same
 reason: the colors are fixed first, then painted on. The end screen has
 Play again, Fix it and Back.
+
+## Make things
+
+Home's **Make things** button (Neil, 2026-12-07) makes things for My things
+without making a level: **Take a photo** or **Pick a photo** of drawn
+things, read like a level's photo (the corners and check steps only when in
+doubt). Its things, cut out as the shelf collects them (see My objects),
+show as cards, each with its picture and a type button that cycles Hero,
+Goal, Danger and Box as the shelf's Type does; they keep their real ink.
+**Keep them** puts them all on the shelf, starred, and goes Home, which
+says they were kept (a look-alike replaces one already there, as on the
+shelf). With no things found it says to draw each thing
+big, in one color, with space around it. **New photo** and **Back** keep
+nothing.
 
 ## How to draw
 

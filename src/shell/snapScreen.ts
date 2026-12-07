@@ -52,6 +52,8 @@ import { isStarter, STARTER_BACKGROUNDS } from "../level/starters";
 import { showWorldsScreen } from "./worldsScreen";
 import { guideColors, showGuideScreen } from "./guideScreen";
 import { guidePicture } from "./guidePicture";
+import { showMakeThingsScreen } from "./makeThingsScreen";
+import type { Sticker } from "../level/stickers";
 import { GUIDES } from "./guides";
 import { checkFor } from "./check-level";
 import { canSkipChecks } from "./quick-read";
@@ -106,6 +108,10 @@ export function mountSnapScreen(root: HTMLElement): void {
    * to the edit step that the corners or colors step makes afresh.
    */
   let fixing: EditSession | undefined;
+  /** Whether the photo being read is for Make things: its things go on My things, not into a level. */
+  let making = false;
+  /** A line Home shows once, such as what Make things kept. */
+  let homeNote = "";
   const vision = new VisionClient();
   let photo: RgbaImage | undefined;
   // The corners the photo was last read with, to start from on the way back.
@@ -474,10 +480,13 @@ export function mountSnapScreen(root: HTMLElement): void {
    */
   function showHome(): void {
     const shown = ++view;
+    const note = homeNote;
+    homeNote = "";
+    making = false;
     fixing = undefined;
     photo = undefined;
     lastCorners = undefined;
-    const message = el("p", { className: "note" });
+    const message = el("p", { className: "note" }, note);
     const cards = el(
       "div",
       { className: "game-cards" },
@@ -491,6 +500,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       }),
     );
     const homeButtons = el("div", { className: "buttons" }, [
+      button("Make things", showMake),
       button("How to draw", () => {
         ++view;
         showGuideScreen(root, showHome);
@@ -536,34 +546,14 @@ export function mountSnapScreen(root: HTMLElement): void {
   function showPick(game: GameChoice): void {
     const shown = ++view;
     pickedGame = game;
+    making = false;
     fixing = undefined;
     photo = undefined;
     lastCorners = undefined;
     const message = el("p", { className: "note" });
-    const open = async (file: File) => {
-      message.textContent = "Opening…";
-      let loaded: RgbaImage;
-      try {
-        loaded = await loadPhoto(file);
-      } catch (error) {
-        console.error(error);
-        if (shown === view) message.textContent = "Can't open that picture. Try another one.";
-        return;
-      }
-      if (shown !== view) return;
-      photo = loaded;
-      levelId = crypto.randomUUID();
-      void quickRead(loaded);
-    };
-    const onFile = (input: HTMLInputElement) => {
-      const file = input.files?.[0];
-      input.value = "";
-      if (file) void open(file);
-    };
     const back = button("Back", showHome);
     const startButtons = el("div", { className: "buttons" }, [
-      fileButton("Take a photo", true, onFile),
-      fileButton("Pick a photo", false, onFile),
+      ...photoButtons(shown, message),
       button("From my things", () => {
         showWorlds(game);
       }),
@@ -586,6 +576,66 @@ export function mountSnapScreen(root: HTMLElement): void {
           : []),
       ]),
     );
+  }
+
+  /**
+   * Make things (docs/spec.md, Make things): a photo of drawn things, read
+   * like a level's, whose things go straight on My things, each as the type
+   * the kid picks.
+   */
+  function showMake(): void {
+    const shown = ++view;
+    making = true;
+    fixing = undefined;
+    photo = undefined;
+    lastCorners = undefined;
+    const message = el("p", { className: "note" });
+    root.replaceChildren(
+      el("div", { className: "snap start make-page" }, [
+        el("h1", {}, "Make things"),
+        el(
+          "p",
+          { className: "hint" },
+          "Draw heroes, goals, dangers and boxes, in any colors. Snap them, and they go in My things!",
+        ),
+        el("div", { className: "buttons" }, [
+          ...photoButtons(shown, message),
+          button("Back", showHome),
+        ]),
+        message,
+      ]),
+    );
+  }
+
+  /** Take a photo and Pick a photo: the photo picked is read for this screen. */
+  function photoButtons(shown: number, message: HTMLElement): HTMLElement[] {
+    const open = async (file: File) => {
+      message.textContent = "Opening…";
+      let loaded: RgbaImage;
+      try {
+        loaded = await loadPhoto(file);
+      } catch (error) {
+        console.error(error);
+        if (shown === view) message.textContent = "Can't open that picture. Try another one.";
+        return;
+      }
+      if (shown !== view) return;
+      photo = loaded;
+      levelId = crypto.randomUUID();
+      void quickRead(loaded);
+    };
+    const onFile = (input: HTMLInputElement) => {
+      const file = input.files?.[0];
+      input.value = "";
+      if (file) void open(file);
+    };
+    return [fileButton("Take a photo", true, onFile), fileButton("Pick a photo", false, onFile)];
+  }
+
+  /** Back to where the photo was picked: the game's page, or Make things. */
+  function newPhoto(): void {
+    if (making) showMake();
+    else showPick(pickedGame);
   }
 
   /** The kid's Worlds: tapping one starts a new level on its black. */
@@ -789,10 +839,8 @@ export function mountSnapScreen(root: HTMLElement): void {
         hint,
         el("div", { className: "photo-stage" }, [frame]),
         el("div", { className: "buttons" }, [
-          button("New photo", () => {
-            // Back to the game page of the game this photo was for.
-            showPick(pickedGame);
-          }),
+          // Back to where this photo was picked.
+          button("New photo", newPhoto),
           done,
         ]),
       ]),
@@ -842,11 +890,7 @@ export function mountSnapScreen(root: HTMLElement): void {
       el("div", { className: "snap" }, [
         el("p", { className: "hint" }, "Looking at your drawing…"),
         // A slow read never strands the kid: Back drops its late result.
-        el("div", { className: "buttons" }, [
-          button("New photo", () => {
-            showPick(pickedGame);
-          }),
-        ]),
+        el("div", { className: "buttons" }, [button("New photo", newPhoto)]),
       ]),
     );
     let found: Awaited<ReturnType<VisionClient["findCorners"]>>;
@@ -881,6 +925,12 @@ export function mountSnapScreen(root: HTMLElement): void {
       colorKey: result.colorKey,
       map: result.map,
     };
+    if (making) {
+      // Things have no level to check: only the page and colors can be in doubt.
+      if (canSkipChecks(found.doubts, result.doubts, [])) showFound(check);
+      else showCheck(check);
+      return;
+    }
     const session = startSession(check);
     const problems = checkFor(session.mode, session.read, session.rules);
     if (canSkipChecks(found.doubts, result.doubts, problems)) showSeen(session, check);
@@ -939,6 +989,10 @@ export function mountSnapScreen(root: HTMLElement): void {
         return map;
       },
       onDone: () => {
+        if (making) {
+          showFound(check);
+          return;
+        }
         const session = startSession(check);
         showEdit(session, check);
         void saveNow(session, check);
@@ -1080,6 +1134,55 @@ export function mountSnapScreen(root: HTMLElement): void {
           : undefined;
       })
       .catch(fail);
+  }
+
+  /**
+   * The things found on a Make things photo, each cut out with its picture
+   * and real ink; Keep them puts them on My things and goes Home.
+   */
+  function showFound(check: CheckSession): void {
+    const shown = ++view;
+    const { map } = check;
+    let things: Sticker[] = [];
+    try {
+      const look = photoLook(check.light, map, map);
+      things = collectStickers(map).map((sticker) =>
+        dressSticker(sticker, map.width, check.page, new Map(), undefined, look),
+      );
+    } catch (error) {
+      console.error("Couldn't cut out the things:", error);
+    }
+    // One id for the photo, so the shelf finds repeats from it as it does a level's.
+    const from = crypto.randomUUID();
+    showMakeThingsScreen(root, things, {
+      onKeep: (kept) => {
+        // Made on purpose, like Keep it: starred, so they show first and are never hidden.
+        const savedAt = Date.now();
+        void (async () => {
+          try {
+            await changeShelf((shelf) =>
+              kept.reduce<ShelfSticker[]>(
+                (next, thing) =>
+                  addToShelf(next, { ...thing, level: from, savedAt, starred: true }),
+                [...shelf],
+              ),
+            );
+          } catch (error) {
+            console.error("Couldn't keep things:", error);
+            if (shown !== view) return;
+            homeNote = "Oops, I couldn't keep them. Try again.";
+            showHome();
+            return;
+          }
+          if (shown !== view) return;
+          // Look-alikes replace each other on the shelf, so no count is promised.
+          homeNote = kept.length === 1 ? "Kept it in My things!" : "Kept them in My things!";
+          showHome();
+        })();
+      },
+      onNewPhoto: showMake,
+      onBack: showHome,
+    });
   }
 
   /** The corners again, to fix them or pick a new photo. */

@@ -947,3 +947,31 @@ test("How to draw shows each game's colors, and Back goes home", async ({ page }
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByText("Pick a game!")).toBeVisible();
 });
+
+test("Make things keeps a photo's things on My things, each as its type", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Make things" }).click();
+  expect(await misfits(page, { picture: ".make-page h1", anySize: true })).toEqual([]);
+  await page.locator("input[type=file]:not([capture])").setInputFiles(PHOTO);
+  const found = page.getByRole("heading", { name: /I found/ });
+  const looksGood = page.getByRole("button", { name: "Looks good!" });
+  await expect(found.or(looksGood)).toBeVisible({ timeout: 30_000 });
+  if (await looksGood.isVisible()) await looksGood.click();
+  await expect(found).toBeVisible();
+  expect(
+    await misfits(page, { picture: ".make-things h1", anySize: true, scroller: ".thing-cards" }),
+  ).toEqual([]);
+  const cards = page.locator(".thing-card");
+  const count = await cards.count();
+  expect(count).toBeGreaterThan(0);
+  // Type cycles Hero, Goal, Danger, Box.
+  const type = cards.first().getByRole("button");
+  const before = await type.getAttribute("aria-label");
+  await type.click();
+  await expect(cards.first().getByRole("button")).not.toHaveAttribute("aria-label", before ?? "");
+  await page.getByRole("button", { name: /^Keep (it|them)$/ }).click();
+  await expect(page.getByText(/^Kept (it|them) in My things!$/)).toBeVisible();
+  const shelf = await storedShelf(page);
+  expect(shelf.all).toBeGreaterThan(0);
+  expect(shelf.starred).toBe(shelf.all);
+});
