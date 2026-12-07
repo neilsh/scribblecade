@@ -1174,8 +1174,8 @@ export function mountSnapScreen(root: HTMLElement): void {
             return;
           }
           if (shown !== view) return;
-          const count = kept.length === 1 ? "1 thing" : `${String(kept.length)} things`;
-          homeNote = `Kept ${count} in My things!`;
+          // Look-alikes replace each other on the shelf, so no count is promised.
+          homeNote = kept.length === 1 ? "Kept it in My things!" : "Kept them in My things!";
           showHome();
         })();
       },

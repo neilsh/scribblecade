@@ -545,7 +545,8 @@ doubt). Its things, cut out as the shelf collects them (see My objects),
 show as cards, each with its picture and a type button that cycles Hero,
 Goal, Danger and Box as the shelf's Type does; they keep their real ink.
 **Keep them** puts them all on the shelf, starred, and goes Home, which
-says how many were kept. With no things found it says to draw each thing
+says they were kept (a look-alike replaces one already there, as on the
+shelf). With no things found it says to draw each thing
 big, in one color, with space around it. **New photo** and **Back** keep
 nothing.
 
