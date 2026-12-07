@@ -969,9 +969,8 @@ export function mountSnapScreen(root: HTMLElement): void {
   }
 
   /**
-   * Plays the fixed map. Back goes to the level's edit step, even for a
-   * level that was never edited (opened from My levels or played straight
-   * from a photo); Fix it goes to the
+   * Plays the fixed map. Back goes to the level's edit step, even for one
+   * never edited (from My levels or straight from a photo). Fix it goes to the
    * corners, the colors or the edit step; the game switch plays it as
    * another game. The level is saved first.
    */
