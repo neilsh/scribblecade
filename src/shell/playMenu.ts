@@ -7,7 +7,7 @@ type Fix = "shape" | "colors" | "draw";
 
 /** Where the play screen's own buttons lead, beside the game's buttons. */
 export interface PlayMenu {
-  /** The game's page. */
+  /** The level's edit step. */
   readonly onBack: () => void;
   /**
    * The fixes this level offers, in order: a level with no photo has no
@@ -70,7 +70,7 @@ const FIXES: Readonly<Record<Fix, { readonly label: string; readonly picture: st
 };
 
 /**
- * The corner buttons every play screen shares: Back to the game's page and
+ * The corner buttons every play screen shares: Back to the level's edit step and
  * Fix it, a wrench that opens the fix pictures and the game switch. One
  * button for both keeps the corner roomy on a phone. `className` is the
  * screen's corner button class.
